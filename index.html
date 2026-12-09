@@ -805,6 +805,27 @@ body.has-nav .review{padding-bottom:230px}
   .seg.daypick button{flex:1 1 0;font-size:var(--fs-body-sm);min-height:44px;padding:8px 11px}
   .toast{left:16px;right:16px;transform:none;width:auto;min-width:0;max-width:none;border-radius:25px;padding:15px 25px}
 }
+
+/* ---- v36: on wide screens the sections move into a top nav bar; the bottom bar is for phones and tablets ---- */
+.top-acts{display:flex;align-items:center;gap:10px}
+.tnav{display:none}
+@media (min-width:900px){
+  .bar{max-width:none;min-height:90px;padding:0 50px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:20px}
+  .bar .livechip{grid-column:1;justify-self:start;margin:0}
+  .tnav{grid-column:2;display:flex;align-self:stretch;align-items:center}
+  .top-acts{grid-column:3;justify-self:end;gap:20px}
+  .tnav button{border:0;background:none;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:6px 40px;border-radius:16px;font:inherit;font-size:var(--fs-heading);font-weight:400;line-height:1;cursor:pointer;white-space:nowrap}
+  .tnav button svg{width:26px;height:26px;stroke-width:1.8}
+  .tnav button:hover{background:rgba(255,255,255,.45)}
+  .tnav button[aria-current="page"]{align-self:stretch;background:var(--bg);color:var(--orange-ink);font-weight:600;border-radius:0}
+  .bnav{display:none}
+  .sheet-main{margin-top:0;padding-bottom:40px;min-height:calc(100dvh - 90px)}
+  body.has-nav{--navh:0px}
+  .has-nav .savebar{bottom:0}
+  body.has-nav .actionbar{bottom:0;padding-bottom:16px;border-radius:0 0 var(--r) var(--r)}
+  body.has-nav .review{padding-bottom:120px}
+}
+@media (min-width:900px) and (max-width:1099px){ .bar{padding:0 24px} .tnav button{padding:6px 22px} }
 </style>
 </head>
 <body>
@@ -1156,7 +1177,7 @@ const FIREBASE_CONFIG = {
 };
 
 const FB_SDK = 'https://www.gstatic.com/firebasejs/12.12.1/';
-const APP_VERSION = 'v35 · Dec 9';
+const APP_VERSION = 'v36 · Dec 9';
 (function(){ // record what App Check pass the AI requests carry (for troubleshooting)
   const f0 = window.fetch;
   if(!f0) return;
@@ -1736,19 +1757,28 @@ function banner(){
   return msg ? `<div class="banner"><div>${esc(msg)}</div></div>` : '';
 }
 function nowText(){ return S.pretend ? 'Pretend time ' + fmtDT(now()) : 'Now ' + fmtTime(now()); }
+function navModel(){
+  const role = effRole(); if(role !== 'host' && role !== 'owner') return null;
+  const items = role === 'host' ? [['dashboard','Dashboard',IC.home],['recipes','Recipes',IC.book],['helpers','Helpers',IC.people],['chat','Assistant',IC.chat]]
+                     : [['mine','My tasks',IC.home],['recipes','Recipes',IC.book],['help','Help out',IC.people]];
+  const cur = items.some(([k]) => k === S.view) ? S.view : (['editRecipe','recipesAdmin','addDish'].includes(S.view) ? 'recipes' : role === 'host' && S.view === 'kitchen' ? 'recipes' : role === 'host' && ['dinner','schedule'].includes(S.view) ? 'dashboard' : null);
+  return {items, cur};
+}
+const navBtns = m => m.items.map(([k,l,i]) => `<button data-act="go" data-v="${k}" ${m.cur===k?'aria-current="page"':''}>${i}<span>${l}</span></button>`).join('');
 function header(){
+  const m = navModel();
   return `<header class="top"><div class="bar">
     ${liveChip()}
-    <button class="iconbtn" data-act="switch" aria-label="Switch user" title="Switch user">${IC.swap}</button>
-    <button class="iconbtn" data-act="menu" aria-haspopup="dialog" aria-label="Open menu" title="Menu">${IC.menu}</button>
+    ${m ? `<nav class="tnav" aria-label="Sections">${navBtns(m)}</nav>` : ''}
+    <div class="top-acts">
+      <button class="iconbtn" data-act="switch" aria-label="Switch user" title="Switch user">${IC.swap}</button>
+      <button class="iconbtn" data-act="menu" aria-haspopup="dialog" aria-label="Open menu" title="Menu">${IC.menu}</button>
+    </div>
   </div></header>`;
 }
 function bottomNav(){
-  const host = effRole() === 'host';
-  const items = host ? [['dashboard','Dashboard',IC.home],['recipes','Recipes',IC.book],['helpers','Helpers',IC.people],['chat','Assistant',IC.chat]]
-                     : [['mine','My tasks',IC.home],['recipes','Recipes',IC.book],['help','Help out',IC.people]];
-  const cur = items.some(([k]) => k === S.view) ? S.view : (['editRecipe','recipesAdmin','addDish'].includes(S.view) ? 'recipes' : null);
-  return `<nav class="bnav" aria-label="Sections"><div class="bnav-in" style="grid-template-columns:repeat(${items.length},1fr)">${items.map(([k,l,i])=>`<button data-act="go" data-v="${k}" ${cur===k?'aria-current="page"':''}>${i}<span>${l}</span></button>`).join('')}</div></nav>`;
+  const m = navModel(); if(!m) return '';
+  return `<nav class="bnav" aria-label="Sections"><div class="bnav-in" style="grid-template-columns:repeat(${m.items.length},1fr)">${navBtns(m)}</div></nav>`;
 }
 
 /* ============ LANDING ============ */
