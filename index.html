@@ -758,9 +758,7 @@ body.has-nav .review{padding-bottom:230px}
 /* ---- v32: key steps (host only) ---- */
 .chip.keychip{background:var(--ink);color:var(--yellow);display:inline-flex;align-items:center;gap:5px;font-weight:700}
 .chip.keychip svg{width:13px;height:13px}
-.task.keystep{background:linear-gradient(90deg,rgba(57,23,19,.07),rgba(57,23,19,0) 75%);border-radius:14px;padding-left:10px;margin-left:-10px;padding-right:6px}
 .task.keystep .ttitle{font-weight:700}
-.task.keystep.claimed{border-radius:0}
 
 /* ---- v34: task row header, more-actions menu, collapsible cards, dropdowns ---- */
 .trow.tr2{display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:6px}
@@ -826,6 +824,16 @@ body.has-nav .review{padding-bottom:230px}
   body.has-nav .review{padding-bottom:120px}
 }
 @media (min-width:900px) and (max-width:1099px){ .bar{padding:0 24px} .tnav button{padding:6px 22px} }
+
+/* ---- v37: no shading on key-step rows; the Key step pill explains itself on hover (mouse only) ---- */
+.chip.keychip{position:relative}
+@media (hover:hover) and (pointer:fine){
+  .chip.keychip{cursor:help}
+  .chip.keychip::after,.chip.keychip::before{position:absolute;left:50%;transform:translateX(-50%);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .12s ease .15s,visibility 0s linear .27s;z-index:40}
+  .chip.keychip::after{content:attr(data-tip);bottom:calc(100% + 10px);width:max-content;max-width:260px;white-space:normal;background:var(--ink);color:var(--white);font-size:var(--fs-caption);font-weight:500;line-height:1.35;text-align:left;padding:8px 12px;border-radius:10px;box-shadow:0 8px 20px rgba(57,23,19,.2)}
+  .chip.keychip::before{content:"";bottom:calc(100% + 4px);border:6px solid transparent;border-top-color:var(--ink);border-bottom:0}
+  .chip.keychip:hover::after,.chip.keychip:hover::before{opacity:1;visibility:visible;transition-delay:.15s,0s}
+}
 </style>
 </head>
 <body>
@@ -1177,7 +1185,7 @@ const FIREBASE_CONFIG = {
 };
 
 const FB_SDK = 'https://www.gstatic.com/firebasejs/12.12.1/';
-const APP_VERSION = 'v36 · Dec 9';
+const APP_VERSION = 'v37 · Dec 9';
 (function(){ // record what App Check pass the AI requests carry (for troubleshooting)
   const f0 = window.fetch;
   if(!f0) return;
@@ -1338,6 +1346,7 @@ function fromOf(plan, t){
    Chopping, measuring and setting things out are secondary. A step's own "key": true/false (from the Assistant or the
    editor) overrides this. Shown to the host only. */
 let KEYC = null;
+const KEY_TIP = 'Key steps keep dinner on time. If this one runs late, the oven schedule or dinner gets pushed back.';
 const KEY_RULE = `A "key" step is one where running late would push back dinner or the oven schedule: anything that goes in the oven; a step an oven step can't start without (preheating or changing the oven temperature, slicing or assembling what goes in); long stovetop or Instant Pot cooking the meal depends on, like getting the potatoes boiling; and the last steps right before serving. Chopping, peeling, measuring, setting out and other prep are never key. Mark key steps with "key": true.`;
 function keyMap(plan){
   if(KEYC && KEYC.plan === plan) return KEYC.map;
@@ -1694,7 +1703,7 @@ function taskRow(t, opts={}){
   if(opts.carry) chips.push(`<span class="chip late">${I_LATE}From Wednesday</span>`);
   if(opts.showRecipe !== false) chips.push(`<span class="chip" style="--h:${hueOf(plan,t.r)}">${esc(recipeOf(plan,t.r).short)}</span>`);
   const keyStep = isHost() && !done && !t.final && isKey(plan, t);
-  if(keyStep) chips.unshift(`<span class="chip keychip" title="If this runs late, the oven schedule or dinner slips">${I_KEY}Key step</span>`);
+  if(keyStep) chips.unshift(`<span class="chip keychip" data-tip="${esc(KEY_TIP)}">${I_KEY}Key step<span class="sr">: ${esc(KEY_TIP)}</span></span>`);
   if(t.who==='h') chips.push('<span class="chip helper">Helper job</span>');
   else if(ownerOf(t.r) && ownerOf(t.r) !== S.key) chips.push(`<span class="chip helper">${esc(personName(ownerOf(t.r)))}'s dish</span>`);
   if(t.oven) chips.push(`<span class="chip ovenchip">${t.oven.temp}°F · ${rangeDur(t.oven.min, t.oven.max)}</span>`);
