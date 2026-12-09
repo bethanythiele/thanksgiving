@@ -10,7 +10,7 @@
 <style>:root{
   /* Layout: yellow header band, light content sheet with rounded top corners, fixed orange bottom nav (Mastermind), orange slide-in menu */
   --fs-display:2.8rem; --fs-title:1.6rem; --fs-heading:1.25rem; --fs-body:17px; --fs-body-sm:.92rem; --fs-caption:.82rem; --fs-micro:.7rem;
-  --done:#CFC4BE; --live:#2E9E5B; --warn-soft2:#FCEBC6;
+  --done:#CFC4BE; --ask-bg:#FFFBEA; --live:#2E9E5B; --warn-soft2:#FCEBC6;
   --yellow:#F5CB58; --yellow2:#F3E9B5; --orange:#E95322; --orange2:#FFDECF;
   --orange-ink:#B23C12; --ink:#391713; --ink2:#252525; --cream:#F8F8F8; --white:#FFFFFF;
   --bg:#F5F5F5; --muted:#76615C; --line:#EADFD8;
@@ -54,7 +54,7 @@ svg{flex:0 0 auto}
 .banner div{border-radius:14px;padding:10px 14px;font-size:var(--fs-body-sm);background:var(--orange2);color:var(--ink)}
 
 /* Buttons */
-.btn{border:1px solid var(--yellow);background:var(--warn-soft2);color:var(--orange-ink);border-radius:12px;padding:9px 18px;min-height:42px;cursor:pointer;font-weight:600;font-size:var(--fs-body-sm);display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn{border:1px solid transparent;background:var(--orange2);color:var(--orange-ink);border-radius:12px;padding:9px 18px;min-height:42px;cursor:pointer;font-weight:600;font-size:var(--fs-body-sm);display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .btn:hover{filter:brightness(.97)}
 .btn.primary,.btn.heat{border-color:var(--orange);border-radius:15px;background:var(--orange);color:var(--white);font-weight:600;font-size:var(--fs-body)}
 .btn.ghost{background:transparent;border-color:transparent;color:var(--orange-ink)}
@@ -249,7 +249,7 @@ svg{flex:0 0 auto}
 .menu-foot{margin-top:auto}
 .menu-foot .menu-item{border:0}
 .menu-foot .mi-ico{background:transparent;color:var(--cream);border:2px solid var(--cream)}
-.toast{position:fixed;left:50%;bottom:calc(var(--navh, 0px) + var(--barh, 0px) + 16px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--live);color:var(--white);padding:15px 25px;border-radius:999px;z-index:60;font-size:var(--fs-body-sm);font-weight:600;line-height:1.3;text-align:center;width:max-content;max-width:min(92vw,560px);box-shadow:0 8px 24px rgba(57,23,19,.18)}
+.toast{position:fixed;left:50%;bottom:calc(var(--navh, 0px) + var(--barh, 0px) + 16px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--good-soft);color:var(--ink);border:1px solid var(--live);padding:15px 40px;border-radius:15px;z-index:60;font-size:var(--fs-body-sm);font-weight:600;line-height:1.3;text-align:center;width:max-content;min-width:min(373px,92vw);max-width:min(92vw,620px);box-shadow:0 8px 24px rgba(57,23,19,.18)}
 body.has-nav .toast{bottom:calc(var(--navh) + var(--barh, 0px) + 16px)}
 body.has-bar{--barh:76px}
 
@@ -770,7 +770,7 @@ body.has-nav .review{padding-bottom:230px}
 .kebab{width:42px;height:42px;border-radius:14px;border:0;background:var(--cream);color:var(--ink);display:grid;place-items:center;cursor:pointer}
 .kebab:hover,.kebab[aria-expanded="true"]{background:#EFEAE6}
 .kebab svg{width:5px;height:20px}
-.menu-pop{position:fixed;z-index:85;min-width:240px;background:var(--yellow2);border-radius:13px;padding:10px 0;display:grid;gap:8px;box-shadow:0 10px 28px rgba(57,23,19,.18)}
+.menu-pop{position:fixed;z-index:85;min-width:240px;background:var(--ask-bg);border-radius:13px;padding:10px 0;display:grid;gap:8px;box-shadow:0 10px 28px rgba(57,23,19,.18)}
 .menu-pop[hidden]{display:none}
 .menu-pop button{display:flex;align-items:center;gap:10px;padding:5px 20px;border:0;background:none;font:inherit;font-size:var(--fs-body);color:var(--ink);text-align:left;cursor:pointer;white-space:nowrap}
 .menu-pop button:hover,.menu-pop button:focus-visible{background:var(--yellow);outline:none}
@@ -790,11 +790,21 @@ body.has-nav .review{padding-bottom:230px}
 .ctog-h{cursor:pointer}
 .card.closed > :not(.card-h){display:none!important}
 .card.closed{border:1px solid var(--done);box-shadow:0 1px 2px rgba(57,23,19,.05)}
-.dd{position:fixed;z-index:90;background:var(--yellow2);border-radius:13px;padding:10px 0;display:grid;gap:8px;align-content:start;overflow:auto;box-shadow:0 10px 28px rgba(57,23,19,.18);font-size:var(--fs-body);color:var(--ink);line-height:1.4}
+.dd{position:fixed;z-index:90;background:var(--ask-bg);border-radius:13px;padding:10px 0;display:grid;gap:8px;align-content:start;overflow:auto;box-shadow:0 10px 28px rgba(57,23,19,.18);font-size:var(--fs-body);color:var(--ink);line-height:1.4}
 .dd-o{padding:5px 20px;cursor:pointer;white-space:nowrap}
 .dd-o:hover,.dd-o.act{background:rgba(245,203,88,.5)}
 .dd-o.sel{background:var(--yellow)}
 .dd-o.dis{opacity:.45;cursor:default}
+
+/* ---- v35: lighter menus, softer toast, bigger day picker, faded pills on done steps ---- */
+.seg.daypick{display:flex;width:322px;max-width:100%;padding:3px;gap:2px}
+.seg.daypick button{flex:1 1 0;justify-content:center;min-height:44px;padding:8px 11px;font-size:var(--fs-body);white-space:nowrap}
+.task.done .chip,.task.done .pill{opacity:.7}
+@media (max-width:719px){
+  .seg.daypick{width:100%;overflow:visible}
+  .seg.daypick button{flex:1 1 0;font-size:var(--fs-body-sm);min-height:44px;padding:8px 11px}
+  .toast{left:16px;right:16px;transform:none;width:auto;min-width:0;max-width:none;border-radius:25px;padding:15px 25px}
+}
 </style>
 </head>
 <body>
@@ -1146,7 +1156,7 @@ const FIREBASE_CONFIG = {
 };
 
 const FB_SDK = 'https://www.gstatic.com/firebasejs/12.12.1/';
-const APP_VERSION = 'v34 · Dec 8';
+const APP_VERSION = 'v35 · Dec 9';
 (function(){ // record what App Check pass the AI requests carry (for troubleshooting)
   const f0 = window.fetch;
   if(!f0) return;
@@ -1257,7 +1267,7 @@ const S = {
   expanded:new Set(), collapsed:new Set(), closedCards:new Set((() => { try { return JSON.parse(localStorage.getItem('tg-cards') || '[]'); } catch(_) { return []; } })()),
   draft:null,                     // {kind, plan, base, recipeId?, shift?}
   schedDay:null, hjFilter:'open', openTask:null,
-  pretend: lsGet('tg-pretend'), planMode: lsGet('tg-planmode') || 'list', modalTask: null,
+  pretend: lsGet('tg-pretend'), modalTask: null,
   subs:{}, add:null, zoom:'day', landingDishes:null
 };
 if(S.me && S.me.role === 'mm') S.me.role = 'host';
@@ -2342,13 +2352,12 @@ function planCard(tasks, title){
   const dayTasks = tasks.filter(onDay).sort(byListTime(plan));
   const hr = t => new Date(listTime(plan,t)).getHours();
   const groups = [['Morning', t=>hr(t)<12], ['Afternoon', t=>hr(t)>=12&&hr(t)<17], ['Evening', t=>hr(t)>=17]];
-  const mode = S.planMode || 'list';
   const carryHtml = behind.length ? `<div class="group-h carry-h">Behind from Wednesday <span class="sub">${behind.length} still to do</span></div><div class="tasks">${behind.map(t=>taskRow(t,{carry:true, withDay:true})).join('')}</div>` : '';
   const listHtml = carryHtml + (groups.map(([label,f]) => { const g = dayTasks.filter(f); return g.length ? `<div class="group-h">${label}</div><div class="tasks">${g.map(t=>taskRow(t, {viewDay: day})).join('')}</div>` : ''; }).join('') || '<p class="empty">Nothing planned this day.</p>');
   return `<section class="card" aria-labelledby="pl-h">
-    <div class="card-h"><h2 id="pl-h">${esc(title)}</h2><div class="seg" role="group" aria-label="View as"><button data-act="planMode" data-v="list" aria-pressed="${mode==='list'}">${IC.list}<span>List</span></button><button data-act="planMode" data-v="timeline" aria-pressed="${mode==='timeline'}">${IC.tl}<span>Timeline</span></button></div></div>
-    <div class="card-h"><div class="seg" role="group" aria-label="Day"><button data-act="planDay" data-v="wed" aria-pressed="${day==='wed'}">Wednesday</button><button data-act="planDay" data-v="thu" aria-pressed="${day==='thu'}">Thursday</button></div><span class="sub">${DAY_LABEL[day]}</span></div>
-    ${mode === 'timeline' ? gantt(tasks, day) : listHtml}
+    <div class="card-h"><h2 id="pl-h">${esc(title)}</h2><span class="sub">${DAY_LABEL[day]}</span></div>
+    <div class="seg daypick" role="group" aria-label="Day"><button data-act="planDay" data-v="wed" aria-pressed="${day==='wed'}">Wednesday</button><button data-act="planDay" data-v="thu" aria-pressed="${day==='thu'}">Thursday</button></div>
+    ${listHtml}
   </section>`;
 }
 
@@ -2360,107 +2369,6 @@ const KINDS = {
 };
 function fmtShort(ms){ const d = new Date(ms), h = d.getHours(), m = d.getMinutes(); return (h%12||12) + (m ? ':' + String(m).padStart(2,'0') : '') + (h < 12 ? 'am' : 'pm'); }
 function kindOf(t){ return t.oven ? 'oven' : (t.who !== 'h' && Object.values(t.uses||{}).some(q=>q>0)) ? 'stove' : 'prep'; }
-function gantt(tasks, day){
-  const plan = S.plan, nowMs = now(), H = 3600000, M = 60000;
-  const lenOf = t => Math.max(1, t.who === 'h' ? (t.dur||5) : len(t)) * M;
-  // Open helper jobs sit at their suggested start; claimed or done ones end at their deadline
-  const startOf = t => t.who === 'h' ? (isDone(t) || prog(t.id).assignee ? dueOf(plan, t) - lenOf(t) : listTime(plan, t)) : sched(plan, t, true);
-  const all = tasks.filter(t => !t.final && (t.who === 'h' ? dayOf(startOf(t)) === day : t.day === day));
-  const carry = carriedOver(tasks, day).filter(t => t.who !== 'h');
-  const carryIds = new Set(carry.map(t => t.id));
-  const cStart = Math.min(Math.max(nowMs, at(day,'07:00')), at(day,'23:00'));
-  const pos = t => carryIds.has(t.id) ? cStart : startOf(t);
-  const items = all.concat(carry);
-  if(!items.length) return '<p class="empty">Nothing planned this day.</p>';
-  // Time axis: busy stretches get the room; idle stretches (45+ min with nothing going on) shrink to a narrow "break" band
-  const Q = 15*M, ivs = items.map(t => [Math.floor((pos(t) - 5*M)/Q)*Q, Math.ceil((pos(t) + lenOf(t) + 5*M)/Q)*Q]);
-  if(day === 'thu'){ const dz0 = dinnerAt(plan); ivs.push([dz0 - Q, dz0 + Q]); }
-  ivs.sort((x,y) => x[0] - y[0]);
-  const act = []; for(const iv of ivs){ const l = act[act.length-1]; if(l && iv[0] <= l[1] + 45*M) l[1] = Math.max(l[1], iv[1]); else act.push([...iv]); }
-  const GAP = 6, gaps = act.length - 1, activeMs = act.reduce((n,x) => n + x[1] - x[0], 0), perMs = (100 - gaps*GAP) / activeMs;
-  const segs = []; let xx = 0;
-  act.forEach((x, i) => { const w = (x[1]-x[0]) * perMs; segs.push({s:x[0], e:x[1], x0:xx, x1:xx+w}); xx += w; if(i < gaps){ segs.push({s:x[1], e:act[i+1][0], x0:xx, x1:xx+GAP, gap:true}); xx += GAP; } });
-  const a0 = act[0][0], a1 = act[act.length-1][1];
-  const pct = ms => { if(ms <= a0) return 0; if(ms >= a1) return 100; const g = segs.find(z => ms >= z.s && ms <= z.e); return g.x0 + (ms - g.s) / (g.e - g.s) * (g.x1 - g.x0); };
-  // Whole hours first, then the start of each busy stretch if there's room; skip labels the "now" marker would cover
-  const hours = [], starts = [];
-  for(const z of segs){ if(z.gap) continue; starts.push(z.s); for(let x = Math.ceil(z.s/3600000)*3600000; x <= z.e; x += 3600000) hours.push(x); }
-  const nowPx = nowMs > a0 && nowMs < a1 ? pct(nowMs) : -99, taken = [];
-  const fits = px => Math.abs(px - nowPx) >= 9 && taken.every(q => Math.abs(q - px) >= 12);
-  for(const x of [...hours, ...starts]){ const px = pct(x); if(fits(px)) taken.push(px); }
-  const ticks = [], grid = [];
-  for(const x of [...new Set([...hours, ...starts])].sort((p,q) => p - q)){ const px = pct(x); if(!taken.includes(px)) continue; taken.splice(taken.indexOf(px), 1); ticks.push(`<span class="t2-tick" style="left:${px}%">${esc(fmtShort(x))}</span>`); grid.push(`<span class="t2-grid" style="left:${px}%"></span>`); }
-  for(const z of segs) if(z.gap) grid.push(`<span class="t2-gap" style="left:${z.x0}%;width:${z.x1-z.x0}%" title="Nothing scheduled ${esc(fmtShort(z.s))}–${esc(fmtShort(z.e))}"></span>`);
-  const stateOf = t => { const s = prog(t.id);
-    if(s.done) return 'done';
-    if(inOven(t) || started(t)) return 'live';
-    if(carryIds.has(t.id)) return 'carry';
-    if(day === 'wed' && nowMs >= at('thu','00:00') && !t.final) return 'moved';
-    if(!t.optional && (t.who === 'h' ? nowMs > dueOf(plan, t) : nowMs > pos(t) + 10*M)) return 'late';
-    return 'todo'; };
-    // Group by dish, in the plan's dish order; kitchen chores last
-  const order = [...(plan.recipeOrder||[]), ...Object.keys(plan.recipes).filter(r => !(plan.recipeOrder||[]).includes(r))];
-  const byDish = new Map();
-  for(const t of items){ const r = plan.recipes[t.r] ? t.r : '_kitchen'; if(!byDish.has(r)) byDish.set(r, []); byDish.get(r).push(t); }
-  const keys = [...order.filter(r => byDish.has(r)), ...(byDish.has('_kitchen') ? ['_kitchen'] : [])];
-  let doneN = 0; for(const t of items) if(prog(t.id).done) doneN++;
-  const rows = keys.map(r => {
-    const list = byDish.get(r).sort((a,b) => pos(a) - pos(b));
-    const name = r === '_kitchen' ? 'Kitchen' : recipeOf(plan, r).short || recipeOf(plan, r).name;
-    const nd = list.filter(t => prog(t.id).done).length;
-    // Merge back-to-back steps of the same kind into one phase block
-    const blocks = [];
-    for(const t of list){
-      const k = kindOf(t), s = pos(t), e = s + lenOf(t), c = carryIds.has(t.id);
-      const b = blocks.find(x => x.k === k && x.c === c && s <= x.e + 15*M && (k !== 'oven' || x.temp === t.oven.temp));
-      if(b){ b.e = Math.max(b.e, e); b.ts.push(t); } else blocks.push({k, c, s, e, ts:[t], temp: t.oven && t.oven.temp});
-    }
-    blocks.sort((a,b) => a.s - b.s);
-    const ends = [];
-    const bars = blocks.map(bk => {
-      let row = ends.findIndex(x => x <= bk.s); if(row < 0){ row = ends.length; ends.push(bk.e); } else ends[row] = bk.e;
-      const sts = bk.ts.map(stateOf), n = bk.ts.length, dn = sts.filter(x => x === 'done').length;
-      const st = dn === n ? 'done' : sts.includes('live') ? 'live' : sts.some(x => x === 'late' || x === 'carry') ? 'late' : sts.includes('moved') ? 'moved' : 'todo';
-      const w = pct(bk.e) - pct(bk.s), mins = Math.round((bk.e - bk.s)/M);
-      const lab = st === 'done' ? I_CHECK : bk.k === 'oven' && w > 6 ? bk.temp + '°' : w > 9 ? (mins >= 60 ? Math.floor(mins/60)+'h'+(mins%60? mins%60 : '') : mins+'m') : '';
-      const id = bk.k + ':' + bk.ts[0].id; bk.id = id; bk.st = st; bk.dn = dn;
-      return `<button class="t2-bar ${st}${S.gSel===id?' sel':''}" style="--kc:${KINDS[bk.k].color};--p:${Math.round(dn/n*100)}%;left:${pct(bk.s)}%;width:max(8px, ${w}%);top:${row*22}px" data-act="gsel" data-id="${esc(id)}" aria-label="${KINDS[bk.k].label}, ${esc(fmtShort(bk.s))} to ${esc(fmtShort(bk.e))}, ${dn} of ${n} steps done">${lab}</button>`;
-    }).join('');
-    // Status for the dish as a whole
-    const live = list.find(t => stateOf(t) === 'live'), rest = list.filter(t => !prog(t.id).done);
-    let status;
-    if(!rest.length) status = `<span class="t2-st done">${I_CHECK}Done</span>`;
-    else if(live && inOven(live)) status = `<span class="t2-st live">In oven till ~${esc(fmtShort(prog(live.id).inOvenAt + live.oven.min*M))}</span>`;
-    else if(live) status = `<span class="t2-st live">Cooking now</span>`;
-    else if(rest.every(t => stateOf(t) === 'moved')) status = `<span class="t2-st">Moved to Thursday</span>`;
-    else if(rest.some(t => stateOf(t) === 'late' || stateOf(t) === 'carry')) status = `<span class="t2-st late">Behind</span>`;
-    else status = `<span class="t2-st">Next ${esc(fmtShort(pos(rest[0])))}</span>`;
-    const first = pos(list[0]), last = Math.max(...list.map(t => pos(t) + lenOf(t)));
-    const selB = blocks.find(bk => bk.id === S.gSel);
-    const cap = selB ? `<div class="t2-cap"><b>${KINDS[selB.k].label}${selB.temp ? ' at '+selB.temp+'°F' : ''}${selB.c ? ' (left from Wednesday)' : ''}</b> · ${esc(fmtShort(selB.s))}–${esc(fmtShort(selB.e))} · ${selB.dn} of ${selB.ts.length} done<span>${selB.ts.map(t => (prog(t.id).done ? '✓ ' : '') + esc(t.title)).join(' · ')}</span></div>` : '';
-    return `<li class="t2-row${!rest.length?' alldone':''}">
-      <div class="t2-head"><span class="t2-name">${esc(name)}</span><span class="t2-sub tnum">${esc(fmtShort(first))}–${esc(fmtShort(last))} · ${nd}/${list.length} done</span>${status}</div>
-      <div class="t2-track" style="height:${ends.length*22-4}px">${bars}</div>${cap}
-    </li>`;
-  }).join('');
-  const nowIn = nowMs > a0 && nowMs < a1;
-  const nowLine = nowIn ? `<span class="t2-past" style="width:${pct(nowMs)}%"></span><span class="t2-now" style="left:${pct(nowMs)}%"><b>${esc(fmtTime(nowMs))}</b></span>` : '';
-  const dz = dinnerAt(plan), dinLine = day === 'thu' && dz > a0 && dz <= a1 ? `<span class="t2-dinner" style="left:${pct(dz)}%"><b>Dinner</b></span>` : '';
-  const remaining = items.length - doneN, lastEnd = Math.max(...items.map(t => pos(t) + lenOf(t)));
-  const pctDone = Math.round(doneN / items.length * 100);
-  const summary = `<div class="t2-sum"><div class="t2-sum-top"><b>${doneN} of ${items.length} steps done</b><span>${remaining ? `${remaining} left · last one ends ${esc(fmtTime(lastEnd))}` : 'All done for the day'}</span></div><div class="prog"><i style="width:${pctDone}%"></i></div></div>`;
-  const legend = `<div class="legend t2-legend">${Object.values(KINDS).map(x => `<span class="lg"><i style="background:${x.color}"></i>${x.label}</span>`).join('')}<span class="lg"><i class="lg-done"></i>Done</span><span class="lg"><i class="lg-late"></i>Behind</span>${day === 'wed' && nowMs >= at('thu','00:00') ? '<span class="lg"><i class="lg-moved"></i>Moved to Thursday</span>' : ''}</div>`;
-  return `${summary}${legend}
-    <div class="t2">
-      <div class="t2-axis"><div class="t2-plot">${ticks.join('')}</div></div>
-      <div class="t2-body">
-        <div class="t2-lines" aria-hidden="true"><div class="t2-plot">${grid.join('')}${nowLine}${dinLine}</div></div>
-        <ol class="t2-rows">${rows}</ol>
-      </div>
-    </div>
-    <p class="sub t2-hint">Tap a bar to see which steps it covers.</p>`;
-}
-
 /* ============ HOST DASHBOARD ============ */
 /* Up next: never hides a step until it's checked off. Everything that should already have started (or is under way or in the oven) always shows, however many there are; then the next few after that. */
 function upNextKey(plan, t){ return t.who === 'h' && (isDone(t) || prog(t.id).assignee) ? dueOf(plan, t) - (t.dur||5)*60000 : listTime(plan, t); }
@@ -3414,7 +3322,7 @@ function taskModalHtml(id){
     <div class="tasks">${taskRow(t, {forceOpen:true, withDay:true})}</div>`;
 }
 let toastTimer;
-function toast(msg){ const el = document.getElementById('toast'); el.innerHTML = `<div class="toast">${esc(msg)}</div>`; clearTimeout(toastTimer); toastTimer = setTimeout(()=>{ el.innerHTML=''; }, 3200); }
+function toast(msg){ const el = document.getElementById('toast'); el.innerHTML = `<div class="toast">${esc(msg)}</div>`; clearTimeout(toastTimer); toastTimer = setTimeout(()=>{ el.innerHTML=''; }, 5500); }
 
 /* ============ NAVIGATION ============ */
 function go(v, force){
@@ -3539,7 +3447,6 @@ document.addEventListener('click', e => {
     case 'switch': closeModal(); S.view = 'landing'; S.draft = null; render(); window.scrollTo(0,0); break;
     case 'recipeTab': S.recipeTab = v; render(); break;
     case 'planDay': S.planDay = v; render(); break;
-    case 'planMode': S.planMode = v; lsSet('tg-planmode', v); render(); break;
     case 'taskModal': openModal('task', id); break;
     case 'hjFilter': S.hjFilter = v; render(); break;
     case 'expand': { const set = el.dataset.auto ? S.collapsed : S.expanded; set.has(id) ? set.delete(id) : set.add(id); render(); break; }
@@ -3614,7 +3521,6 @@ document.addEventListener('click', e => {
     case 'manualRecipe': manualRecipe(); break;
     case 'fixAI': aiPropose('fix'); break;
     case 'zoom': S.zoom = v; render(); break;
-    case 'gsel': S.gSel = S.gSel === id ? null : id; render(); break;
     case 'addOvenStep': { const t = {id: rid('x-'), r: S.draft.recipeId, day:'thu', t:'15:00', dur:30, who:'mm', title:'Bake', steps:[], uses:{}, oven:{temp:350, slots:1, min:30, max:35, check:''}}; S.draft.plan.tasks.push(t); render(); break; }
     case 'discardAndGo': if(S.draft && S.draft.kind === 'chat') chatSettle('undone'); S.draft = null; afterLeave(v); break;
     case 'pretend': openModal('pretend'); break;
