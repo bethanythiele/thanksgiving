@@ -103,8 +103,6 @@ svg{flex:0 0 auto}
 .alert.warn{background:var(--warn-soft)}
 .alert.info{background:var(--yellow2)}
 .alert p{margin:0;flex:1}
-.alert.crit p::before,.alert.warn p::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:middle;background:var(--warn)}
-.alert.crit p::before{background:var(--crit)}
 .newtag{background:var(--crit);color:#fff;border-radius:6px;padding:1px 6px;font-size:var(--fs-micro);margin-right:4px;font-weight:600}
 
 /* Oven */
@@ -1186,7 +1184,7 @@ const FIREBASE_CONFIG = {
 };
 
 const FB_SDK = 'https://www.gstatic.com/firebasejs/12.12.1/';
-const APP_VERSION = 'v42 · Dec 10';
+const APP_VERSION = 'v43 · Dec 10';
 (function(){ // record what App Check pass the AI requests carry (for troubleshooting)
   const f0 = window.fetch;
   if(!f0) return;
