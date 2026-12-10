@@ -833,6 +833,26 @@ body.has-nav .review{padding-bottom:230px}
   .chip.keychip::before{content:"";bottom:calc(100% + 4px);border:6px solid transparent;border-top-color:var(--ink);border-bottom:0}
   .chip.keychip:hover::after,.chip.keychip:hover::before{opacity:1;visibility:visible;transition-delay:.15s,0s}
 }
+
+/* ---- v46: rehearse banner (pinned to the top) and the menu switch that only shows while rehearsing ---- */
+.rh-bar{position:sticky;top:0;z-index:45;display:flex;align-items:center;gap:10px;background:var(--ink);color:var(--cream);padding:9px 16px;font-size:var(--fs-body-sm);line-height:1.3}
+.rh-bar .rh-ico{display:grid;place-items:center;color:var(--yellow)}
+.rh-bar .rh-ico svg{width:20px;height:20px}
+.rh-bar b{color:var(--yellow);font-weight:600}
+.rh-txt{flex:1;min-width:0}
+.rh-off{border:1px solid rgba(248,248,248,.7);background:none;color:var(--cream);border-radius:999px;padding:5px 12px;font:inherit;font-size:var(--fs-caption);font-weight:600;cursor:pointer;white-space:nowrap}
+.rh-off:hover{background:rgba(248,248,248,.12)}
+@media (min-width:900px){ .rh-bar{justify-content:center;padding:9px 50px} .rh-txt{flex:0 1 auto} }
+@media (max-width:719px){ .rh-note{display:none} }
+.rh-row{display:grid;grid-template-columns:1fr auto;gap:14px;align-items:center;background:rgba(57,23,19,.22);border-radius:18px;padding:14px 16px}
+.rh-row b{display:block;font-size:var(--fs-heading);font-weight:600;color:var(--white)}
+.rh-row span{font-size:var(--fs-caption);color:var(--cream)}
+.sw{position:relative;width:52px;height:30px;border-radius:999px;border:0;background:var(--cream);cursor:pointer;padding:0;transition:background .15s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--orange);transition:transform .15s,background .15s}
+.sw[aria-checked="true"]::after{transform:translateX(22px)}
+.sw[aria-checked="false"]{background:rgba(248,248,248,.3)}
+.sw[aria-checked="false"]::after{background:var(--cream)}
+.sw:focus-visible{outline:2px solid var(--white);outline-offset:3px}
 </style>
 </head>
 <body>
@@ -1184,7 +1204,7 @@ const FIREBASE_CONFIG = {
 };
 
 const FB_SDK = 'https://www.gstatic.com/firebasejs/12.12.1/';
-const APP_VERSION = 'v45 · Dec 10';
+const APP_VERSION = 'v46 · Dec 10';
 (function(){ // record what App Check pass the AI requests carry (for troubleshooting)
   const f0 = window.fetch;
   if(!f0) return;
@@ -1273,11 +1293,16 @@ function geminiSample(){
 }
 
 /* ============ BASICS ============ */
-const YEAR = 2026, MONTH = 10;
-const DAY_DATE = { wed: 25, thu: 26 };
-const DAY_LABEL = { wed: 'Wednesday, Nov 25', thu: 'Thursday, Nov 26' };
-const DAY_SHORT = { wed: 'Wed', thu: 'Thu' };
-function at(day, hm){ const [h,m] = String(hm||'00:00').split(':').map(Number); return new Date(YEAR, MONTH, DAY_DATE[day] || 26, h||0, m||0, 0, 0).getTime(); }
+/* The plan has two days: 'thu' is dinner day and 'wed' is the day before. The host picks the dinner date (plan.date). */
+const DEFAULT_DATE = '2026-11-26';
+function planDate(){ const p = (typeof S !== 'undefined' && S.draft && S.draft.plan) || (typeof S !== 'undefined' && S.plan); return (p && p.date) || DEFAULT_DATE; }
+function dayDate(day){ const [y,m,d] = planDate().split('-').map(Number); return new Date(y, m-1, d - (day === 'wed' ? 1 : 0)); }
+const dayFmt = (day, o) => dayDate(day).toLocaleDateString('en-US', o);
+const DAY_LABEL = new Proxy({}, {get: (_, k) => dayFmt(k, {weekday:'long', month:'short', day:'numeric'})});
+const DAY_SHORT = new Proxy({}, {get: (_, k) => dayFmt(k, {weekday:'short'})});
+const DAY_NAME = new Proxy({}, {get: (_, k) => dayFmt(k, {weekday:'long'})});
+function at(day, hm){ const [h,m] = String(hm||'00:00').split(':').map(Number); const d = dayDate(day === 'wed' ? 'wed' : 'thu'); d.setHours(h||0, m||0, 0, 0); return d.getTime(); }
+const isoDay = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const clone = o => JSON.parse(JSON.stringify(o));
 const rid = p => p + Math.random().toString(36).slice(2, 8);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1311,7 +1336,7 @@ function dur(m){ m = Math.round(m); if(Math.abs(m) < 60) return m + ' min'; cons
 function rangeDur(a,b){ if(a===b) return dur(a); if(a<60 && b<60) return a+'–'+b+' min'; return dur(a)+' – '+dur(b); }
 function relTo(ms){ const d = mins(ms - now()); if(Math.abs(d) <= 1) return 'now'; return d > 0 ? 'in ' + dur(d) : dur(-d) + ' late'; }
 function hm(ms){ const d = new Date(ms); return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0'); }
-function dayOf(ms){ return new Date(ms).getDate() === DAY_DATE.wed ? 'wed' : 'thu'; }
+function dayOf(ms){ return isoDay(new Date(ms)) === isoDay(dayDate('wed')) ? 'wed' : 'thu'; }
 function toMin(hmStr){ const [h,m] = hmStr.split(':').map(Number); return h*60+m; }
 function fromMin(n){ n = Math.max(0, Math.min(23*60+55, n)); return String(Math.floor(n/60)).padStart(2,'0') + ':' + String(n%60).padStart(2,'0'); }
 
@@ -1708,7 +1733,7 @@ function taskRow(t, opts={}){
   const open = opts.forceOpen ? true : opts.open ? !S.collapsed.has(t.id) : S.expanded.has(t.id);
   const sc = displayTime(plan, t);
   const chips = [];
-  if(opts.carry) chips.push(`<span class="chip late">${I_LATE}From Wednesday</span>`);
+  if(opts.carry) chips.push(`<span class="chip late">${I_LATE}From ${DAY_NAME.wed}</span>`);
   if(opts.showRecipe !== false) chips.push(`<span class="chip" style="--h:${hueOf(plan,t.r)}">${esc(recipeOf(plan,t.r).short)}</span>`);
   const keyStep = isHost() && !done && !t.final && isKey(plan, t);
   if(keyStep) chips.unshift(`<span class="chip keychip" data-tip="${esc(KEY_TIP)}">${I_KEY}Key step<span class="sr">: ${esc(KEY_TIP)}</span></span>`);
@@ -1810,7 +1835,7 @@ function renderLanding(){
   return `<div class="band"><span class="app-name">Thanksgiving Game Plan</span><h1 class="band-t">Hello!</h1><span class="nowpill tnum">${I_CLOCK}<span class="nowtxt">${esc(nowText())}</span></span></div>
   <main class="sheet-main"><div class="land">
     <h2 id="land-h">Welcome</h2>
-    <p class="sub" style="margin:0">Dinner is Thursday at ${esc(fmtTime(dinnerAt(plan)))}. Tell us who you are to get started.</p>
+    <p class="sub" style="margin:0">Dinner is ${esc(DAY_LABEL.thu)} at ${esc(fmtTime(dinnerAt(plan)))}. Tell us who you are to get started.</p>
     <form id="land-form" class="land-form" aria-labelledby="land-h">
       <label class="field" for="land-name">Your name<input id="land-name" type="text" maxlength="30" autocomplete="given-name" value="${esc(name)}" placeholder="First name"></label>
       <fieldset class="roles"><legend>How are you pitching in?</legend>
@@ -1957,6 +1982,7 @@ function impactHtml(){
     else { const a = dueOf(base,b), z = dueOf(plan,t); if(a !== z) moved.push(`Helper deadline "${t.title}": by ${fmtDT(a)} → by ${fmtDT(z)}`); }
   }
   for(const b of base.tasks) if(!findTask(plan, b.id)) moved.push(`Removed: "${b.title}"`);
+  if((plan.date || DEFAULT_DATE) !== (base.date || DEFAULT_DATE)) moved.unshift(`Dinner moves to ${DAY_LABEL.thu}. Every step moves with it, and make-ahead prep moves to ${DAY_NAME.wed}.`);
   const finishLine = pf > goal ? `<span class="pill crit">Food ready ${esc(fmtTime(pf))}, ${dur(mins(pf-goal))} after your ${esc(fmtTime(goal))} goal</span>` : `<span class="pill good">Everything ready by ${esc(fmtTime(goal))}</span>`;
   return `<div class="impact">
     <div class="card-h"><h2>What this changes</h2>${dirty() ? '<span class="pill warn">Not saved</span>' : '<span class="pill neutral">No changes yet</span>'}</div>
@@ -2012,7 +2038,7 @@ function taskForm(plan, t){
       <label class="field">Key step<select data-b="${P}keyMode" data-struct="1"><option value="" ${t.key == null ? 'selected' : ''}>Automatic (${keyMap(plan)[t.id] && t.key == null ? 'yes' : t.key == null ? 'no' : '…'})</option><option value="yes" ${t.key === true ? 'selected' : ''}>Yes, it's key</option><option value="no" ${t.key === false ? 'selected' : ''}>No</option></select></label>
       <label class="field">Who does it<select data-b="${P}who" data-struct="1"><option value="mm" ${t.who==='mm'?'selected':''}>Host-only (or the dish's owner)</option><option value="h" ${t.who==='h'?'selected':''}>Helper job</option></select></label>
       ${t.who==='mm' ? `
-        <label class="field">Day<select data-b="${P}day"><option value="wed" ${t.day==='wed'?'selected':''}>Wednesday</option><option value="thu" ${t.day==='thu'?'selected':''}>Thursday</option></select></label>
+        <label class="field">Day<select data-b="${P}day"><option value="wed" ${t.day==='wed'?'selected':''}>${DAY_NAME.wed}</option><option value="thu" ${t.day==='thu'?'selected':''}>${DAY_NAME.thu}</option></select></label>
         <label class="field">Start time<input type="time" data-b="${P}t" value="${esc(t.t)}" ${t.final?'disabled':''}></label>
         ${t.oven ? '' : `<label class="field">Minutes<input type="number" min="0" max="600" data-b="${P}dur" data-type="num" value="${t.dur||0}"></label>`}
         <label class="field check-field"><input type="checkbox" data-b="${P}ovenOn" data-struct="1" ${t.oven?'checked':''}> Uses the oven</label>
@@ -2025,10 +2051,10 @@ function taskForm(plan, t){
         <fieldset class="field wide tools"><legend>Equipment it ties up</legend>${tools.map(x=>`<label class="toolq">${esc(x.name)}<input type="number" min="0" max="9" data-b="${P}uses.${x.id}" data-type="num" value="${(t.uses||{})[x.id]||0}"></label>`).join('')}</fieldset>
       ` : `
         <label class="field">Minutes it takes<input type="number" min="1" max="240" data-b="${P}dur" data-type="num" value="${t.dur||5}"></label>
-        <label class="field">Earliest day<select data-b="${P}from.0"><option value="wed" ${(t.from||[])[0]==='wed'?'selected':''}>Wednesday</option><option value="thu" ${(t.from||[])[0]==='thu'?'selected':''}>Thursday</option></select></label>
+        <label class="field">Earliest day<select data-b="${P}from.0"><option value="wed" ${(t.from||[])[0]==='wed'?'selected':''}>${DAY_NAME.wed}</option><option value="thu" ${(t.from||[])[0]==='thu'?'selected':''}>${DAY_NAME.thu}</option></select></label>
         <label class="field">Earliest time<input type="time" data-b="${P}from.1" value="${esc((t.from||[])[1]||'08:00')}"></label>
         <label class="field wide">Needed for<select data-b="${P}for.id" data-struct="1"><option value="">A fixed time</option>${mmTasks.map(x=>`<option value="${x.id}" ${(t.for||{}).id===x.id?'selected':''}>${esc(DAY_SHORT[x.day]+' '+fmtTime(sched(plan,x))+' · '+x.title)}</option>`).join('')}</select></label>
-        ${(() => { const due = dueOf(plan, t), dsel = b => `<select data-b="${P}${b}"><option value="wed" ${dayOf(due)==='wed'?'selected':''}>Wednesday</option><option value="thu" ${dayOf(due)==='thu'?'selected':''}>Thursday</option></select>`;
+        ${(() => { const due = dueOf(plan, t), dsel = b => `<select data-b="${P}${b}"><option value="wed" ${dayOf(due)==='wed'?'selected':''}>${DAY_NAME.wed}</option><option value="thu" ${dayOf(due)==='thu'?'selected':''}>${DAY_NAME.thu}</option></select>`;
           return t.for && t.for.id
             ? `<label class="field">Needed by<span class="sub" style="font-weight:400">Day · moves with that step</span>${dsel('forAt.day')}</label><label class="field">&nbsp;<span class="sub" style="font-weight:400">Time</span><input type="time" data-b="${P}forAt.time" value="${esc(hm(due))}"></label>`
             : `<label class="field">Needed by<span class="sub" style="font-weight:400">Day</span>${dsel('due.0')}</label><label class="field">&nbsp;<span class="sub" style="font-weight:400">Time</span><input type="time" data-b="${P}due.1" value="${esc(hm(due))}"></label>`; })()}
@@ -2059,7 +2085,7 @@ function renderEditRecipe(){
       <div class="ovengrid">
         <label class="field big-num">Temperature<span class="unit-in"><input type="number" min="150" max="550" step="5" data-b="${P}oven.temp" data-type="num" value="${t.oven.temp}"><i>°F</i></span></label>
         <label class="field big-num bake">Bake time<span class="unit-in"><input type="number" min="1" max="720" data-b="${P}oven.min" data-type="num" value="${t.oven.min}"><i>to</i><input type="number" min="1" max="720" data-b="${P}oven.max" data-type="num" value="${t.oven.max}"><i>min</i></span></label>
-        <label class="field">Day<select data-b="${P}day"><option value="wed" ${t.day==='wed'?'selected':''}>Wednesday</option><option value="thu" ${t.day==='thu'?'selected':''}>Thursday</option></select></label>
+        <label class="field">Day<select data-b="${P}day"><option value="wed" ${t.day==='wed'?'selected':''}>${DAY_NAME.wed}</option><option value="thu" ${t.day==='thu'?'selected':''}>${DAY_NAME.thu}</option></select></label>
         <label class="field">Goes in at<input type="time" data-b="${P}t" value="${esc(t.t)}"></label>
         <label class="field">Sheet-pan spots<input type="number" min="1" max="8" data-b="${P}oven.slots" data-type="num" value="${t.oven.slots||1}"></label>
         <label class="field">Done when<input data-b="${P}oven.check" value="${esc(t.oven.check||'')}"></label>
@@ -2110,19 +2136,37 @@ function renderKitchen(){
 /* ============ EDITOR: dinner time ============ */
 function renderDinner(){
   const d = S.draft;
-  const body = `<section class="card"><div class="fgrid">
-      <label class="field">Dinner on the table, Thursday<input type="time" id="dinner-time" data-dinner="1" value="${esc(d.plan.dinner)}"></label>
-      <label class="field check-field wide"><input type="checkbox" id="dinner-shift" data-dinner="1" ${d.shift!==false?'checked':''}> Move Thursday's afternoon steps with it (recommended)</label>
+  const body = `<section class="card" aria-labelledby="dn-h"><h2 id="dn-h">Dinner on the table</h2><div class="fgrid">
+      <label class="field">Date<input type="date" id="dinner-date" data-dinner="1" value="${esc(d.plan.date || DEFAULT_DATE)}"></label>
+      <label class="field">Time<input type="time" id="dinner-time" data-dinner="1" value="${esc(d.plan.dinner)}"></label>
+      <label class="field check-field wide"><input type="checkbox" id="dinner-shift" data-dinner="1" ${d.shift!==false?'checked':''}> When the time changes, move dinner day's afternoon steps with it (recommended)</label>
     </div>
-    <p class="sub" style="margin:0">Morning steps stay put either way. Helper deadlines follow the steps they're for.</p></section>`;
-  return editorPage('Dinner time', 'Change your goal and see how the afternoon shifts.', body);
+    <p class="sub" style="margin:0">A new date moves the whole plan: make-ahead prep the day before, cooking on the day. Morning steps stay put when only the time changes. Helper deadlines follow the steps they're for.</p></section>
+    ${rehearseCard()}`;
+  return editorPage('Dinner time', 'Set when dinner hits the table, or rehearse the day at a pretend time.', body);
+}
+/* Rehearse: a pretend clock on this device only. Progress you check off still saves for real. */
+function pretendRange(){ const w = dayDate('wed'), t = dayDate('thu'); w.setDate(w.getDate() - 1); t.setDate(t.getDate() + 1); return [isoDay(w) + 'T00:00', isoDay(t) + 'T00:00']; }
+function rehearseCard(){
+  const d = new Date(S.pretend ? now() : at('thu', '15:20')), [lo, hi] = pretendRange();
+  const val = `${isoDay(d)}T${hm(d.getTime())}`;
+  return `<section class="card" aria-labelledby="rh-h"><div class="card-h"><h2 id="rh-h">Rehearse</h2>${S.pretend ? '<span class="pill warn">On</span>' : ''}</div>
+    <p class="sub" style="margin:0">Practice the day at a pretend time and see what every screen would show. The pretend clock keeps running, and only this device sees it. Anything you check off still counts for everyone.</p>
+    <div class="fgrid"><label class="field">Pretend it's<input type="datetime-local" id="pretend-time" value="${val}" min="${lo}" max="${hi}"></label></div>
+    <div class="btns">${S.pretend ? '<button class="btn" data-act="savePretend">Change pretend time</button><button class="btn ghost" data-act="realtime">Back to real time</button>' : '<button class="btn" data-act="savePretend">Start rehearsing</button>'}</div>
+  </section>`;
+}
+function rehearseBar(){
+  if(!S.pretend) return '';
+  return `<div class="rh-bar" role="status"><span class="rh-ico" aria-hidden="true">${IC.replay}</span><span class="rh-txt"><b>Rehearsing</b> · pretend time <span class="rh-time">${esc(fmtDT(now()))}</span><span class="rh-note"> · only on this device</span></span><button class="rh-off" data-act="realtime">Turn off</button></div>`;
 }
 function applyDinner(){
-  const d = S.draft, v = document.getElementById('dinner-time').value, shift = document.getElementById('dinner-shift').checked;
+  const d = S.draft, v = document.getElementById('dinner-time').value, shift = document.getElementById('dinner-shift').checked, dv = document.getElementById('dinner-date').value;
   if(!v) return;
   d.shift = shift;
   const plan = clone(d.base), delta = toMin(v) - toMin(d.base.dinner);
   plan.dinner = v;
+  if(dv && dv !== (d.base.date || DEFAULT_DATE)) plan.date = dv; else if(d.base.date) plan.date = d.base.date;
   if(shift && delta){
     for(const t of plan.tasks){
       if(t.day === 'thu' && toMin(t.t) >= 12*60) t.t = fromMin(toMin(t.t) + delta);
@@ -2194,7 +2238,7 @@ function renderSchedule(){
   }).join('');
   const hours = []; for(let m = startM; m <= endM; m += 60) hours.push(`<div class="hr" style="top:${(m-startM)*PPM}px"><span>${fmtTime(at(day, fromMin(m)))}</span></div>`);
   const body = `<section class="card">
-    <div class="card-h"><div class="seg" role="group" aria-label="Day"><button data-act="schedDay" data-v="wed" aria-pressed="${day==='wed'}">Wednesday</button><button data-act="schedDay" data-v="thu" aria-pressed="${day==='thu'}">Thursday</button></div><span class="sub">Drag a step by its top strip to move it · tap it to set an exact time</span></div>
+    <div class="card-h"><div class="seg" role="group" aria-label="Day"><button data-act="schedDay" data-v="wed" aria-pressed="${day==='wed'}">${DAY_NAME.wed}</button><button data-act="schedDay" data-v="thu" aria-pressed="${day==='thu'}">${DAY_NAME.thu}</button></div><span class="sub">Drag a step by its top strip to move it · tap it to set an exact time</span></div>
     <div class="timeline" style="height:${H+40}px;grid-template-columns:60px minmax(${lanes.reduce((a,[k])=>a+lay[k].w,0)+16}px,1fr)"><div class="hours">${hours.join('')}</div><div class="lanes" style="grid-template-columns:${lanes.map(([k])=>`minmax(${lay[k].w}px,${lay[k].w}fr)`).join(' ')}">${lanesHtml}</div></div>
     <p class="sub" style="margin:0">Helper jobs aren't on the timeline. Their deadlines follow the step they're for, listed under "Steps that moved".</p>
   </section>`;
@@ -2398,11 +2442,11 @@ function planCard(tasks, title){
   const dayTasks = tasks.filter(onDay).sort(byListTime(plan));
   const hr = t => new Date(listTime(plan,t)).getHours();
   const groups = [['Morning', t=>hr(t)<12], ['Afternoon', t=>hr(t)>=12&&hr(t)<17], ['Evening', t=>hr(t)>=17]];
-  const carryHtml = behind.length ? `<div class="group-h carry-h">Behind from Wednesday <span class="sub">${behind.length} still to do</span></div><div class="tasks">${behind.map(t=>taskRow(t,{carry:true, withDay:true})).join('')}</div>` : '';
+  const carryHtml = behind.length ? `<div class="group-h carry-h">Behind from ${DAY_NAME.wed} <span class="sub">${behind.length} still to do</span></div><div class="tasks">${behind.map(t=>taskRow(t,{carry:true, withDay:true})).join('')}</div>` : '';
   const listHtml = carryHtml + (groups.map(([label,f]) => { const g = dayTasks.filter(f); return g.length ? `<div class="group-h">${label}</div><div class="tasks">${g.map(t=>taskRow(t, {viewDay: day})).join('')}</div>` : ''; }).join('') || '<p class="empty">Nothing planned this day.</p>');
   return `<section class="card" aria-labelledby="pl-h">
     <div class="card-h"><h2 id="pl-h">${esc(title)}</h2><span class="sub">${DAY_LABEL[day]}</span></div>
-    <div class="seg daypick" role="group" aria-label="Day"><button data-act="planDay" data-v="wed" aria-pressed="${day==='wed'}">Wednesday</button><button data-act="planDay" data-v="thu" aria-pressed="${day==='thu'}">Thursday</button></div>
+    <div class="seg daypick" role="group" aria-label="Day"><button data-act="planDay" data-v="wed" aria-pressed="${day==='wed'}">${DAY_NAME.wed}</button><button data-act="planDay" data-v="thu" aria-pressed="${day==='thu'}">${DAY_NAME.thu}</button></div>
     ${listHtml}
   </section>`;
 }
@@ -2447,8 +2491,8 @@ function renderDashboard(){
     <div class="prog" role="progressbar" aria-valuenow="${pr.pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Overall progress"><i style="width:${pr.pct}%"></i></div>
     <div class="prog-row"><span><b>${pr.pct}%</b> of the cooking done · ${pr.nd} of ${pr.n} steps</span><span>${esc(countdown)}</span></div>
     <div class="daysplit">
-      <div class="mini"><span>Wednesday</span><b class="tnum">${pw.nd}/${pw.n}</b><div class="prog"><i style="width:${pw.pct}%"></i></div></div>
-      <div class="mini"><span>Thursday</span><b class="tnum">${pt.nd}/${pt.n}</b><div class="prog"><i style="width:${pt.pct}%"></i></div></div>
+      <div class="mini"><span>${DAY_NAME.wed}</span><b class="tnum">${pw.nd}/${pw.n}</b><div class="prog"><i style="width:${pw.pct}%"></i></div></div>
+      <div class="mini"><span>${DAY_NAME.thu}</span><b class="tnum">${pt.nd}/${pt.n}</b><div class="prog"><i style="width:${pt.pct}%"></i></div></div>
     </div>
   </section>`;
   const nextHtml = upNextCard(upNextList(plan.tasks, 4), 'Nothing left on the list.');
@@ -2577,15 +2621,15 @@ function recipePrompt(text, hasImages){
   const plan = S.plan;
   return `You are planning a home Thanksgiving dinner. Read the recipe ${hasImages ? 'in the attached photo(s)' : 'below'} and turn it into structured data plus a cooking schedule that fits around the existing plan.
 
-DINNER: Thursday at ${plan.dinner} (24h). Cooking happens on Wednesday ("wed") and Thursday ("thu").
+DINNER: ${DAY_LABEL.thu} at ${plan.dinner} (24h). Cooking happens on ${DAY_NAME.wed} ("wed", the day before) and ${DAY_NAME.thu} ("thu", dinner day).
 KITCHEN: ${kitchenSummary(plan)}
 EXISTING COOK STEPS (day start-end, oven, tools | dish: step):
 ${scheduleSummary(plan) || '(none yet)'}
 
 RULES
 - Split the recipe into timed cook steps (who "mm") done by the dish's cook, and simple prep jobs (who "h") for helpers: chopping, peeling, measuring, grating, zesting, setting out ingredients, lining pans, washing up. Helpers never do oven work, stovetop cooking, tasting or seasoning decisions.
-- Do on Wednesday whatever the recipe allows to be made ahead (doughs, fillings, sauces, chilling, braises, pies). Do day-of steps on Thursday so the dish is ready, hot or fresh at dinner.
-- The dish must be ready by dinner; its last steps end at or just before ${plan.dinner} Thursday.
+- Do on ${DAY_NAME.wed} whatever the recipe allows to be made ahead (doughs, fillings, sauces, chilling, braises, pies). Do day-of steps on ${DAY_NAME.thu} so the dish is ready, hot or fresh at dinner.
+- The dish must be ready by dinner; its last steps end at or just before ${plan.dinner} on ${DAY_NAME.thu}.
 - Every oven step needs temp (F), min and max minutes, sheet-pan spots (a casserole dish or pie counts as 1) and how to tell it's done. Do not overlap existing oven steps that use a different temperature, and never need more than ${plan.kitchen.ovenSpots} spots at once.
 - Do not book a tool beyond its count at the same time as existing steps. Use the tool ids given.
 - Helper jobs: "for" is the exact title of the cook step they prepare for, "before" is how many minutes before that step it must be done, "from" is the earliest day and time they can start.
@@ -2801,7 +2845,7 @@ function relaxHelpers(plan){
 /* ============ CHANGE ONE STEP'S TIME ============ */
 function taskTimeHtml(id){
   const t = findTask(S.plan, id); if(!t) return '';
-  const ds = (idx, v) => `<select id="${idx}"><option value="wed" ${v==='wed'?'selected':''}>Wednesday</option><option value="thu" ${v==='thu'?'selected':''}>Thursday</option></select>`;
+  const ds = (idx, v) => `<select id="${idx}"><option value="wed" ${v==='wed'?'selected':''}>${DAY_NAME.wed}</option><option value="thu" ${v==='thu'?'selected':''}>${DAY_NAME.thu}</option></select>`;
   let fields;
   if(t.who === 'h'){
     const target = t.for ? findTask(S.plan, t.for.id) : null;
@@ -2997,7 +3041,7 @@ function planRules(plan){
 - Oven: one temperature at a time, at most ${plan.kitchen.ovenSpots} sheet-pan spots.
 - Order: a step can't start before the steps it "needs" are done. Helper jobs ("who":"h") are prep for the cook step they are "for" and must be done "before" minutes ahead of it. When you move a cook step earlier, move its helper jobs' "from" earlier too, and delete helper jobs that no longer make sense.
 - Food: if something is made ahead, add the steps it now needs (cool, cover and refrigerate; reheat, with the tool or oven it uses, before serving) and remove steps that no longer make sense.
-- Everything must be ready by dinner (${plan.dinner} Thursday). Don't change steps marked done unless asked.
+- Everything must be ready by dinner (${plan.dinner} on ${DAY_NAME.thu}). Don't change steps marked done unless asked.
 - Helpers never do oven work, stovetop cooking, tasting or seasoning.
 - Key steps ("key": true in the PLAN) are the ones that push back the oven schedule or dinner if they run late. Protect their times first; move secondary prep around them. ${KEY_RULE} Set "key" on any step you add.
 - Step text: ${STEP_RULE} Any step you add or rewrite must follow this.`;
@@ -3014,7 +3058,7 @@ function proposePrompt(d, kind){
   const plan = d.plan, k = d.recipeId, r = plan.recipes[k], before = recipeText(d.base.recipes[k]), now = recipeText(r), same = before === now;
   const issues = planIssues(plan).map(i => '- ' + i.text).join('\n') || '(none)';
   const task = kind === 'fix'
-    ? `The steps for "${r.name}" (recipe id "${k}") clash with the rest of the plan. Reschedule so there are no conflicts: prefer moving this dish's steps, keep its own order, keep make-ahead steps on Wednesday where possible. Move other dishes' steps only if there's no other way.`
+    ? `The steps for "${r.name}" (recipe id "${k}") clash with the rest of the plan. Reschedule so there are no conflicts: prefer moving this dish's steps, keep its own order, keep make-ahead steps on ${DAY_NAME.wed} where possible. Move other dishes' steps only if there's no other way.`
     : same
     ? `The host asked you to check the plan steps for "${r.name}" (recipe id "${k}") against its recipe and fix anything that doesn't match it or doesn't fit the day. Rewrite any step that makes the cook look at the recipe (for example "whisk the sauce ingredients" without listing them) so it names every ingredient with its amount.\n\nRECIPE:\n"""\n${now}\n"""`
     : `The host edited the recipe for "${r.name}" (recipe id "${k}"). Update that dish's plan steps so they match the new version, and fix any knock-on effects on the rest of the plan.\n\nRECIPE BEFORE THE EDIT:\n"""\n${before}\n"""\n\nRECIPE NOW:\n"""\n${now}\n"""\n\nCompare the two versions and change only what the edit affects: step instructions and quantities, durations, oven temperature and times, equipment, helper prep jobs. Add steps the new recipe needs and delete ones it no longer has.`;
@@ -3168,8 +3212,8 @@ function dishCompare(base, plan, k){
     const pct = ms => (ms - a0) / (a1 - a0) * 100, step = a1 - a0 > 6*H ? 2*H : H;
     const ticks = []; for(let x = a0; x <= a1; x += step) ticks.push(`<span class="t2-tick" style="left:${pct(x)}%">${esc(fmtShort(x))}</span>`);
     const track = bl => { const ends = []; const bars = bl.map(x => { let row = ends.findIndex(e => e <= x.s); if(row < 0){ row = ends.length; ends.push(x.e); } else ends[row] = x.e; const w = pct(x.e) - pct(x.s); return `<span class="t2-bar todo" style="--kc:${KINDS[x.k].color};--p:0%;left:${pct(x.s)}%;width:max(8px, ${w}%);top:${row*22}px">${x.k === 'oven' && w > 8 ? x.temp + '°' : ''}</span>`; }).join(''); return `<div class="t2-track" style="height:${Math.max(1,ends.length)*22-4}px">${bars || '<span class="sub cmp-none">Nothing this day</span>'}</div>`; };
-    if(same) return `<div class="cmp-day"><div class="cmp-dh"><b>${day === 'wed' ? 'Wednesday' : 'Thursday'}</b><span class="sub">No timing changes</span></div></div>`;
-    return `<div class="cmp-day"><div class="cmp-dh"><b>${day === 'wed' ? 'Wednesday' : 'Thursday'}</b></div>
+    if(same) return `<div class="cmp-day"><div class="cmp-dh"><b>${DAY_NAME[day]}</b><span class="sub">No timing changes</span></div></div>`;
+    return `<div class="cmp-day"><div class="cmp-dh"><b>${DAY_NAME[day]}</b></div>
       <div class="cmp"><div class="t2-axis"><div class="t2-plot">${ticks.join('')}</div></div>
       <div class="cmp-row"><span class="cmp-l">Before</span>${track(a)}</div>
       <div class="cmp-row"><span class="cmp-l">After</span>${track(b)}</div></div></div>`;
@@ -3199,7 +3243,7 @@ function renderAIReview(){
   const msgs = A.msgs.slice(1).map((m, i) => m.role === 'user'
     ? `<div class="bubble me">${esc(m.text)}</div>`
     : `<div class="bubble ai">${esc(m.text)}${m.changes && m.changes.length ? `<ul class="chlist">${m.changes.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div>`).join('');
-  const examples = ['Keep the original start time', 'Use the small pot instead', 'Don\'t move the other dishes', 'Make this ahead on Wednesday'];
+  const examples = ['Keep the original start time', 'Use the small pot instead', 'Don\'t move the other dishes', `Make this ahead on ${DAY_NAME.wed}`];
   const chat = `<section class="card chat-card" aria-labelledby="rv-h"><div class="card-h"><h2 id="rv-h">Tell the Assistant what to change</h2></div>
     <p class="sub" style="margin:0">Say what you'd like done differently. The Assistant updates the plan and the changes above refresh.</p>
     <div class="chat-log rv-log" aria-live="polite">${msgs}${A.busy ? '<div class="bubble ai thinking"><span class="spinner" aria-hidden="true"></span>Updating the plan…</div>' : ''}</div>
@@ -3242,8 +3286,8 @@ function render(){
   const nav = role === 'host' || role === 'owner';
   document.body.classList.toggle('has-nav', !!nav);
   if(!S.ready) app.innerHTML = `<div class="band"><h1 class="band-t">Hello!</h1></div><main class="sheet-main">${body}</main>`;
-  else if(landing) app.innerHTML = body;
-  else app.innerHTML = header() + `<main class="sheet-main">${banner()}${body}</main>` + (nav ? bottomNav() : '');
+  else if(landing) app.innerHTML = rehearseBar() + body;
+  else app.innerHTML = rehearseBar() + header() + `<main class="sheet-main">${banner()}${body}</main>` + (nav ? bottomNav() : '');
   enhanceCards();
   { const sb = app.querySelector('.savebar'); document.body.classList.toggle('has-bar', !!sb); document.body.style.setProperty('--barh', sb ? ((sb.querySelector('.savebar-in') || sb).offsetHeight + 12) + 'px' : '0px'); }
   if(focus) restoreFocus(focus);
@@ -3291,20 +3335,18 @@ function openModal(kind, id){
     const role = effRole(), mm = role === 'host';
     const mi = (act, v, icon, label, sub) => `<button class="menu-item" data-act="${act}" ${v?`data-v="${v}"`:''}><span class="mi-ico">${icon}</span><span><b>${label}</b>${sub?`<span>${sub}</span>`:''}</span></button>`;
     const items = mm ? [
-      mi('go','chat',IC.chat,'Assistant','Ask for changes in plain words'),
-      mi('go','addDish',IC.plus2,'Add a dish','Paste a recipe or add a photo'),
-      mi('go','recipesAdmin',IC.book,'Recipes & ingredients','Edit, review or remove recipes'),
+      mi('go','recipesAdmin',IC.book,'Recipes & ingredients','Add a dish, or edit, review and remove recipes'),
       mi('go','schedule',IC.cal,'Schedule','Drag steps to new times'),
-      mi('go','dinner',IC.clock,'Dinner time','Change your goal'),
+      mi('go','dinner',IC.clock,'Dinner time','Change the date or time, or rehearse the day'),
       mi('go','kitchen',IC.pot,'Kitchen setup','Oven space, burners and tools'),
-      mi('go','helpers',IC.clip,'Helper jobs','Progress and who does what'),
-      mi('newJob','',IC.plus2,'New helper job','An errand or anything not in a recipe'),
-      mi('pretend','',IC.replay,'Rehearse', S.pretend ? 'Pretend time is on' : 'Preview a pretend time'),
+      mi('go','helpers',IC.clip,'Helper jobs','Progress, who does what, and new jobs'),
       mi('askReset','',IC.trash,'Clear all progress','Uncheck everything for everyone')
-    ].join('') : [mi('go','addDish',IC.plus2,'Add a dish','Paste a recipe or add a photo')].join('');
+    ].join('') : role === 'owner' ? '' : [mi('go','addDish',IC.plus2,'Add a dish','Paste a recipe or add a photo')].join('');
+    // Only while rehearsing (on any role): a switch at the top to get back to real time
+    const rh = S.pretend ? `<div class="rh-row"><div><b id="rh-sw-l">Rehearse</b><span>Pretend time <span class="rh-time">${esc(fmtDT(now()))}</span>. Only this device sees it.</span></div><button class="sw" role="switch" aria-checked="true" aria-labelledby="rh-sw-l" data-act="realtime"></button></div>` : '';
     m.innerHTML = `<div class="scrim drawer" data-act="scrim"><div class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="dlg-h">
       <div class="drawer-me"><div class="avatar" aria-hidden="true">${esc((S.me && S.me.name || '?').slice(0,1).toUpperCase())}</div><div><b id="dlg-h">${esc(S.me ? S.me.name : 'Menu')}</b><span>${mm ? 'Host' : role === 'owner' ? 'Dish owner' : 'Helper'}</span></div><button class="drawer-close" data-act="close" aria-label="Close menu">×</button></div>
-      ${items ? `<div class="menu">${items}</div>` : ''}
+      ${rh}${items ? `<div class="menu">${items}</div>` : ''}
       <div class="menu menu-foot">${mi('switch','',IC.out,'Switch user','Sign in as someone else on this device')}</div>
       <p class="sub" style="margin:0;color:var(--cream);opacity:.8">${esc(APP_VERSION)}</p>
     </div></div>`;
@@ -3352,7 +3394,7 @@ function openModal(kind, id){
   } else if(kind === 'editTime'){
     const t = findTask(S.draft.plan, id);
     inner = `<h2 id="dlg-h">${esc(t.title)}</h2>
-      <div class="fgrid"><label class="field">Day<select id="et-day"><option value="wed" ${t.day==='wed'?'selected':''}>Wednesday</option><option value="thu" ${t.day==='thu'?'selected':''}>Thursday</option></select></label>
+      <div class="fgrid"><label class="field">Day<select id="et-day"><option value="wed" ${t.day==='wed'?'selected':''}>${DAY_NAME.wed}</option><option value="thu" ${t.day==='thu'?'selected':''}>${DAY_NAME.thu}</option></select></label>
       <label class="field">Start time<input id="et-time" type="time" value="${esc(t.t)}"></label>
       ${t.oven ? '' : `<label class="field">Minutes<input id="et-dur" type="number" min="0" max="600" value="${t.dur||0}"></label>`}</div>
       <div class="btns"><button class="btn primary" data-act="applyTime" data-id="${id}">Apply</button><button class="btn ghost" data-act="close">Cancel</button></div>`;
@@ -3538,7 +3580,7 @@ document.addEventListener('click', e => {
     case 'delTool': S.draft.plan.kitchen.tools.splice(Number(el.dataset.i),1); render(); break;
     case 'schedDay': S.schedDay = v; render(); break;
     case 'editTime': openModal('editTime', id); break;
-    case 'applyTime': { const t = findTask(S.draft.plan, id); t.day = document.getElementById('et-day').value; const tv = document.getElementById('et-time').value; if(tv) t.t = tv; const du = document.getElementById('et-dur'); if(du) t.dur = Math.max(0, Number(du.value)||0); closeModal(); if(t.day !== S.schedDay) toast(`Moved to ${t.day==='wed'?'Wednesday':'Thursday'}.`); render(); break; }
+    case 'applyTime': { const t = findTask(S.draft.plan, id); t.day = document.getElementById('et-day').value; const tv = document.getElementById('et-time').value; if(tv) t.t = tv; const du = document.getElementById('et-dur'); if(du) t.dur = Math.max(0, Number(du.value)||0); closeModal(); if(t.day !== S.schedDay) toast(`Moved to ${DAY_NAME[t.day]}.`); render(); break; }
     case 'discard': if(S.draft){ if(S.draft.mode === 'new'){ S.draft = null; go(isHost() ? 'recipes' : homeView(), true); toast('Dish not added.'); break; } S.draft.plan = clone(S.draft.base); if(S.draft.kind==='dinner') S.draft.shift = true; render(); toast('Changes discarded.'); } break;
     case 'saveDraft': { if(!S.draft) break; const nv = commitDraft(); if(nv){ S.view = nv; window.scrollTo(0,0); } render(); break; }
     case 'saveAndGo': if(S.draft && S.draft.kind === 'chat') chatSettle('applied'); if(S.draft && (dirty() || S.draft.mode === 'new')) commitDraft(); S.draft = null; afterLeave(v); break;
@@ -3570,8 +3612,8 @@ document.addEventListener('click', e => {
     case 'addOvenStep': { const t = {id: rid('x-'), r: S.draft.recipeId, day:'thu', t:'15:00', dur:30, who:'mm', title:'Bake', steps:[], uses:{}, oven:{temp:350, slots:1, min:30, max:35, check:''}}; S.draft.plan.tasks.push(t); render(); break; }
     case 'discardAndGo': if(S.draft && S.draft.kind === 'chat') chatSettle('undone'); S.draft = null; afterLeave(v); break;
     case 'pretend': openModal('pretend'); break;
-    case 'savePretend': { const val = document.getElementById('pretend-time').value; if(val){ S.pretend = {at:new Date(val).getTime(), setAt:Date.now()}; lsSet('tg-pretend', S.pretend); } closeModal(); render(); break; }
-    case 'realtime': S.pretend = null; lsSet('tg-pretend', null); closeModal(); render(); break;
+    case 'savePretend': { const val = document.getElementById('pretend-time').value; if(val){ const was = !!S.pretend; S.pretend = {at:new Date(val).getTime(), setAt:Date.now()}; lsSet('tg-pretend', S.pretend); closeModal(); render(); toast(was ? 'Pretend time changed.' : 'Rehearsing. Turn it off from the banner or the menu.'); } break; }
+    case 'realtime': { const sw = document.querySelector('.sw[data-act=realtime]'); if(sw) sw.setAttribute('aria-checked', 'false'); S.pretend = null; lsSet('tg-pretend', null); setTimeout(() => { closeModal(); render(); toast('Rehearse is off. Back to real time.'); }, sw ? 180 : 0); break; }
     case 'askReset': openModal('reset'); break;
     case 'doReset': resetAll(); closeModal(); break;
     case 'close': closeModal(); break;
@@ -3696,7 +3738,7 @@ function applyUpgrade(){
 function validPlan(p){ return p && p.v === 2 && Array.isArray(p.tasks) && p.recipes && p.kitchen && Array.isArray(p.recipeOrder); }
 async function boot(){
   render();
-  setInterval(() => { if(document.getElementById('modal').innerHTML || drag) return; const a = document.activeElement; if(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) { document.querySelectorAll('.nowtxt').forEach(n => n.textContent = nowText()); return; } render(); }, 15000);
+  setInterval(() => { if(document.getElementById('modal').innerHTML || drag) return; const a = document.activeElement; if(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) { document.querySelectorAll('.nowtxt').forEach(n => n.textContent = nowText()); document.querySelectorAll('.rh-time').forEach(n => n.textContent = fmtDT(now())); return; } render(); }, 15000);
   const C = window.claude;
   const finishLocal = () => {
     S.conn = 'local'; if(!S.key) S.key = localKey();
