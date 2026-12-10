@@ -1186,7 +1186,7 @@ const FIREBASE_CONFIG = {
 };
 
 const FB_SDK = 'https://www.gstatic.com/firebasejs/12.12.1/';
-const APP_VERSION = 'v41 · Dec 10';
+const APP_VERSION = 'v42 · Dec 10';
 (function(){ // record what App Check pass the AI requests carry (for troubleshooting)
   const f0 = window.fetch;
   if(!f0) return;
@@ -1650,6 +1650,15 @@ function prepBlock(plan, t){
   const ready = items.filter(i => i.cls === 'ok').length;
   return `<div class="prepped"><div class="prepped-h"><span class="prepped-t">Prep for this step</span><span>${ready === items.length ? 'All ready' : ready + ' of ' + items.length + ' ready'}</span></div>
     <ul>${items.map(i => `<li class="${i.cls}"><span class="pi" aria-hidden="true">${i.ico}</span><span class="pt"><b>${esc(i.title)}</b> · ${esc(i.txt)}</span></li>`).join('')}</ul></div>`;
+}
+/* What a helper sees after Mark done: who finds out, and what it unblocks */
+function hostKey(){ return Object.keys(S.people).find(k => roleOf(S.people[k]) === 'host') || null; }
+function doneNotice(plan, t){
+  const tg = t.for ? findTask(plan, t.for.id) : null, own = tg && tg.who !== 'h' ? ownerOf(tg.r) : null;
+  const k = own && S.people[own] ? own : hostKey();
+  if(k === S.key) return 'Done. It\'s checked off in the plan.';
+  const name = k ? personName(k) : 'The host';
+  return tg && tg.who !== 'h' ? `Nice work! ${name} will see it's ready for "${tg.title}".` : `Nice work! ${name} will see you've finished.`;
 }
 /* For a helper job: which step it's for, so the prepper knows where it's going */
 function prepForNote(plan, t){
@@ -3491,8 +3500,8 @@ document.addEventListener('click', e => {
     case 'expand': { const set = el.dataset.auto ? S.collapsed : S.expanded; set.has(id) ? set.delete(id) : set.add(id); render(); break; }
     case 'toggle': {
       const t = findTask(plan, id), s = prog(id);
-      if(s.done) saveTask(id, {done:false, doneAt:null, outAt:null});
-      else saveTask(id, Object.assign({done:true, doneAt:now(), doneBy:S.key}, t && t.oven ? {outAt: now()} : {}));
+      if(s.done){ saveTask(id, {done:false, doneAt:null, outAt:null}); if(effRole() === 'h') toast('Marked not done. It\'s back on your list.'); }
+      else { saveTask(id, Object.assign({done:true, doneAt:now(), doneBy:S.key}, t && t.oven ? {outAt: now()} : {})); if(effRole() === 'h' && t) toast(doneNotice(plan, t)); }
       break;
     }
     case 'start': saveTask(id, {startedAt: now()}); break;
