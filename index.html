@@ -787,7 +787,6 @@ body.has-nav .review{padding-bottom:230px}
 .ctog svg{width:20px;height:20px;display:block}
 .ctog-h{cursor:pointer}
 .card.closed > :not(.card-h){display:none!important}
-.card.closed{border:1px solid var(--done);box-shadow:0 1px 2px rgba(57,23,19,.05)}
 .dd{position:fixed;z-index:90;background:var(--ask-bg);border-radius:13px;padding:10px 0;display:grid;gap:8px;align-content:start;overflow:auto;box-shadow:0 10px 28px rgba(57,23,19,.18);font-size:var(--fs-body);color:var(--ink);line-height:1.4}
 .dd-o{padding:5px 20px;cursor:pointer;white-space:nowrap}
 .dd-o:hover,.dd-o.act{background:rgba(245,203,88,.5)}
@@ -1235,7 +1234,7 @@ const FIREBASE_CONFIG = {
 };
 
 const FB_SDK = 'https://www.gstatic.com/firebasejs/12.12.1/';
-const APP_VERSION = 'v49 · Dec 10';
+const APP_VERSION = 'v50 · Dec 10';
 (function(){ // record what App Check pass the AI requests carry (for troubleshooting)
   const f0 = window.fetch;
   if(!f0) return;
