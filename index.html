@@ -214,7 +214,7 @@ svg{flex:0 0 auto}
 .field select.dd-on{outline:2px solid var(--orange)}
 .field input:focus,.field select:focus,.field textarea:focus{outline:2px solid var(--orange);outline-offset:0}
 .check-field{display:flex;align-items:center;gap:10px}
-.check-field input{width:22px;height:22px;min-height:0;accent-color:var(--orange)}
+.check-field input{width:20px;height:20px;min-height:0}
 .formerr{color:var(--crit);margin:0;min-height:1.2em;font-size:var(--fs-body-sm)}
 .q-label{font-weight:500}
 
@@ -265,8 +265,9 @@ body.has-bar{--barh:76px}
 .tform{border-radius:16px;padding:12px 14px;display:grid;gap:12px;background:var(--bg)}
 .tform.open{background:var(--white);outline:2px solid var(--orange)}
 .toolrows{display:grid;gap:10px}
-.toolrow{display:grid;grid-template-columns:2fr 1fr auto auto;gap:10px;align-items:end;border-top:1px solid var(--line);padding-top:10px}
-@media (max-width:520px){.toolrow{grid-template-columns:1fr 90px}}
+.toolrow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) 112px 84px;grid-template-areas:"name count uses del";gap:10px;align-items:end;border-top:1px solid var(--line);padding-top:10px}
+.toolrow .tr-name{grid-area:name}.toolrow .tr-count{grid-area:count;white-space:nowrap}.toolrow .tr-uses{grid-area:uses;padding-bottom:12px;white-space:nowrap}.toolrow .tr-del{grid-area:del;justify-self:end;margin-bottom:4px}
+@media (max-width:560px){.toolrow{grid-template-columns:100px minmax(0,1fr) auto;grid-template-areas:"name name name" "count uses del"}}
 .rlist{display:grid}
 .ritem{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;border-top:1px solid var(--line);padding:12px 0}
 .ritem .tile{width:44px;height:44px;border-radius:14px;background:var(--yellow2);color:var(--orange);display:grid;place-items:center;font-weight:700}
@@ -631,7 +632,7 @@ body.has-nav .review{padding-bottom:230px}
 .pc-name b{font-size:var(--fs-body)}
 .pc-done{display:grid;justify-items:center;line-height:1.1;color:var(--muted);font-size:var(--fs-caption)}
 .pc-done b{font-size:var(--fs-heading);color:var(--ink)}
-.pc-l{margin:0;font-size:var(--fs-caption);font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--orange-ink)}
+.pc-l{margin:0;font-size:var(--fs-caption);font-weight:500;letter-spacing:.03em;text-transform:uppercase;color:var(--muted)}
 .pc-idle{margin:0;color:var(--muted);font-size:var(--fs-body-sm)}
 .pjobs{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .pj{display:flex;align-items:center;gap:10px;background:var(--bg);border-radius:12px;padding:8px 10px}
@@ -853,6 +854,30 @@ body.has-nav .review{padding-bottom:230px}
 .sw[aria-checked="false"]{background:rgba(248,248,248,.3)}
 .sw[aria-checked="false"]::after{background:var(--cream)}
 .sw:focus-visible{outline:2px solid var(--white);outline-offset:3px}
+
+/* v48 consistency pass */
+/* Page headers: title left, Back top-right, never wraps under */
+.card-h.pg-h,.card-h.dlg-h{flex-wrap:nowrap;align-items:flex-start}
+.pg-h > h1,.dlg-h > h2,.pg-h > .pg-t{flex:1 1 auto;min-width:0}
+.pg-h > .btn.link{flex:0 0 auto;margin-top:4px;white-space:nowrap}
+.pg-t{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+/* Dialog close: same × as the menu */
+.x-close{flex:0 0 auto;width:38px;height:38px;border-radius:12px;border:0;background:var(--cream);color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0;margin:-4px -4px 0 0}
+.x-close:hover{background:#EFEAE6}
+.x-close svg{width:18px;height:18px}
+/* Recipes tab: Add a dish sits left, above the dish tabs */
+.rtab-add{margin:0 0 4px}
+/* Recipes & ingredients rows on phones: name full width, buttons underneath */
+@media (max-width:719px){.ritem{grid-template-columns:44px minmax(0,1fr);row-gap:8px}.ritem > .btns{grid-column:2;margin:0}}
+/* Can start later: same badge, neutral */
+.startbadge.later{background:var(--cream);border-radius:12px;padding:8px 12px;font-size:var(--fs-body);width:fit-content;max-width:100%}
+.startbadge.later svg{width:18px;height:18px;flex-basis:18px;color:var(--muted)}
+/* One checkbox and radio style everywhere */
+input[type=checkbox],input[type=radio]{-webkit-appearance:none;appearance:none;width:20px;height:20px;min-height:0;margin:0;padding:0;flex:0 0 20px;border:2px solid var(--orange);border-radius:6px;background:var(--white) center/14px 14px no-repeat;cursor:pointer;vertical-align:-4px}
+input[type=radio]{border-radius:50%}
+input[type=checkbox]:checked{background-color:var(--orange);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E")}
+input[type=radio]:checked{background-color:var(--white);box-shadow:inset 0 0 0 3px var(--white),inset 0 0 0 10px var(--orange)}
+input[type=checkbox]:disabled,input[type=radio]:disabled{opacity:.4;cursor:not-allowed}
 </style>
 </head>
 <body>
@@ -1204,7 +1229,7 @@ const FIREBASE_CONFIG = {
 };
 
 const FB_SDK = 'https://www.gstatic.com/firebasejs/12.12.1/';
-const APP_VERSION = 'v47 · Dec 10';
+const APP_VERSION = 'v48 · Dec 10';
 (function(){ // record what App Check pass the AI requests carry (for troubleshooting)
   const f0 = window.fetch;
   if(!f0) return;
@@ -1863,7 +1888,7 @@ function renderRecipes(){
   const p = progress(t => t.r === cur);
   const sub = `<nav class="subtabs" aria-label="Recipes">${order.map(k=>`<button class="subtab" data-act="recipeTab" data-v="${k}" ${k===cur?'aria-current="page"':''}><span class="tile" aria-hidden="true">${esc((plan.recipes[k].short||'?').slice(0,1).toUpperCase())}</span><span class="lbl">${esc(plan.recipes[k].short)}</span></button>`).join('')}</nav>`;
   const ovenSteps = tasks.filter(t => t.oven);
-  return `<div class="wrap" style="padding-bottom:0">${top}<div class="card-h"><span></span><button class="btn primary small" data-act="go" data-v="addDish">+ Add a dish</button></div></div>${sub}<div class="wrap">
+  return `<div class="wrap" style="padding-bottom:0">${top}<div class="btns team-btns rtab-add"><button class="btn small primary" data-act="go" data-v="addDish">${IC.plus2}Add a dish</button></div></div>${sub}<div class="wrap">
     <section class="card rhead">
       <div class="card-h"><h1>${esc(r.name)}</h1>${canEditRecipe(cur) ? `<button class="btn small secondary" data-act="editRecipe" data-id="${cur}">Edit recipe</button>` : ''}</div>
       ${ownerOf(cur) ? `<div class="sub">Made by ${esc(personName(ownerOf(cur)))}</div>` : ''}
@@ -2007,7 +2032,7 @@ function saveBar(){
 }
 function editorPage(title, sub, body){
   return `<div class="wrap split editor">
-    <div class="col"><section class="card"><div class="card-h"><h1 class="ed-h">${esc(title)}</h1><button class="btn link" data-act="go" data-v="${homeView()}">Back</button></div>${sub ? `<p class="sub" style="margin:0">${sub}</p>` : ''}</section>${body}</div>
+    <div class="col"><section class="card"><div class="card-h pg-h"><h1 class="ed-h">${esc(title)}</h1><button class="btn link" data-act="go" data-v="${homeView()}">Back</button></div>${sub ? `<p class="sub" style="margin:0">${sub}</p>` : ''}</section>${body}</div>
     <aside class="rail"><section class="card" id="impact" aria-live="polite">${impactHtml()}</section></aside>
   </div>${saveBar()}`;
 }
@@ -2016,11 +2041,11 @@ const lines = a => esc((a||[]).join('\n'));
 /* ============ EDITOR: recipes list ============ */
 function renderRecipesAdmin(){
   const plan = S.plan;
-  return `<div class="wrap"><section class="card"><div class="card-h"><h1 class="ed-h">Recipes & ingredients</h1><button class="btn link" data-act="go" data-v="dashboard">Back to dashboard</button></div>
+  return `<div class="wrap"><section class="card"><div class="card-h pg-h"><h1 class="ed-h">Recipes & ingredients</h1><button class="btn link" data-act="go" data-v="dashboard">Back</button></div>
     <p class="sub" style="margin:0">Edit a recipe's ingredients, method and plan steps. Removing a recipe also removes its steps from the plan.</p>
     <div class="btns team-btns"><button class="btn small primary" data-act="go" data-v="addDish">${IC.plus2}Add a dish</button></div>${reviewQueue()}
     <div class="rlist">${plan.recipeOrder.filter(k=>plan.recipes[k]).map(k => { const r = plan.recipes[k], n = plan.tasks.filter(t=>t.r===k).length; return `<div class="ritem"><span class="tile" aria-hidden="true">${esc((r.short||'?').slice(0,1).toUpperCase())}</span><div><b>${esc(r.name)}</b><div class="sub">${n} plan step${n===1?'':'s'} · ${(r.ingredients||[]).reduce((a,g)=>a+g.items.length,0)} ingredients</div></div><div class="btns"><button class="btn small" data-act="editRecipe" data-id="${k}">Edit</button><button class="btn small ghost" data-act="askRemoveRecipe" data-id="${k}">Remove</button></div></div>`; }).join('')}</div>
-    <div class="ritem"><span class="tile" aria-hidden="true">K</span><div><b>Kitchen jobs</b><div class="sub">${plan.tasks.filter(t=>!plan.recipes[t.r]).length} steps not tied to a recipe, like dishes</div></div><div class="btns"><button class="btn small" data-act="editRecipe" data-id="general">Edit</button></div></div>
+    <div class="ritem"><span class="tile" aria-hidden="true">K</span><div><b>Kitchen jobs</b><div class="sub">${plan.tasks.filter(t=>!plan.recipes[t.r]).length} steps not tied to a recipe, like dishes</div></div><div class="btns"><button class="btn small secondary" data-act="editRecipe" data-id="general">Edit</button></div></div>
   </section></div>`;
 }
 
@@ -2128,7 +2153,7 @@ function renderKitchen(){
       <label class="field">Sheet-pan spots in the oven<input type="number" min="1" max="12" data-b="k.ovenSpots" data-type="num" value="${plan.kitchen.ovenSpots}"></label></div></section>
     <section class="card"><div class="card-h"><h2>Burners, pots, pans and tools</h2><button class="btn small secondary" data-act="addTool">Add one</button></div>
       <p class="sub" style="margin:0">Only count burners that are useful for cooking. Set something to 0 to see which steps would be stuck without it.</p>
-      <div class="toolrows">${plan.kitchen.tools.map((x,i)=>{ const n = plan.tasks.filter(t=>(t.uses||{})[x.id]).length; return `<div class="toolrow"><label class="field">Name<input data-b="tool.${i}.name" value="${esc(x.name)}"></label><label class="field">How many<input type="number" min="0" max="20" data-b="tool.${i}.count" data-type="num" value="${x.count}"></label><div class="sub">${n} step${n===1?'':'s'} use it</div><button class="btn small ghost" data-act="delTool" data-i="${i}">Remove</button></div>`; }).join('')}</div>
+      <div class="toolrows">${plan.kitchen.tools.map((x,i)=>{ const n = plan.tasks.filter(t=>(t.uses||{})[x.id]).length; return `<div class="toolrow"><label class="field tr-name">Name<input data-b="tool.${i}.name" value="${esc(x.name)}"></label><label class="field tr-count">How many<input type="number" min="0" max="20" data-b="tool.${i}.count" data-type="num" value="${x.count}"></label><div class="sub tr-uses">${n} step${n===1?' uses':'s use'} it</div><button class="btn small ghost tr-del" data-act="delTool" data-i="${i}">Remove</button></div>`; }).join('')}</div>
     </section>`;
   return editorPage('Kitchen setup', 'Your oven space and equipment. The plan checks every step against this.', body);
 }
@@ -2238,7 +2263,9 @@ function renderSchedule(){
   }).join('');
   const hours = []; for(let m = startM; m <= endM; m += 60) hours.push(`<div class="hr" style="top:${(m-startM)*PPM}px"><span>${fmtTime(at(day, fromMin(m)))}</span></div>`);
   const body = `<section class="card">
-    <div class="card-h"><div class="seg" role="group" aria-label="Day"><button data-act="schedDay" data-v="wed" aria-pressed="${day==='wed'}">${DAY_NAME.wed}</button><button data-act="schedDay" data-v="thu" aria-pressed="${day==='thu'}">${DAY_NAME.thu}</button></div><span class="sub">Drag a step by its top strip to move it · tap it to set an exact time</span></div>
+    <div class="card-h"><h2>Timeline</h2><span class="sub">${DAY_LABEL[day]}</span></div>
+    <div class="seg daypick" role="group" aria-label="Day"><button data-act="schedDay" data-v="wed" aria-pressed="${day==='wed'}">${DAY_NAME.wed}</button><button data-act="schedDay" data-v="thu" aria-pressed="${day==='thu'}">${DAY_NAME.thu}</button></div>
+    <p class="sub" style="margin:0">Drag a step by its top strip to move it · tap it to set an exact time</p>
     <div class="timeline" style="height:${H+40}px;grid-template-columns:60px minmax(${lanes.reduce((a,[k])=>a+lay[k].w,0)+16}px,1fr)"><div class="hours">${hours.join('')}</div><div class="lanes" style="grid-template-columns:${lanes.map(([k])=>`minmax(${lay[k].w}px,${lay[k].w}fr)`).join(' ')}">${lanesHtml}</div></div>
     <p class="sub" style="margin:0">Helper jobs aren't on the timeline. Their deadlines follow the step they're for, listed under "Steps that moved".</p>
   </section>`;
@@ -2246,7 +2273,10 @@ function renderSchedule(){
 }
 
 /* ============ HELPER VIEW ============ */
-function startBadge(plan, t){
+function startBadge(plan, t, mode){
+  const from = fromOf(plan, t);
+  if(from > now() && !prog(t.id).done) return `<div class="startbadge later">${I_CLOCK}<b>Can start ${esc(fmtRel(from))}</b></div>`;
+  if(mode && mode !== 'open') return '';
   const q = helperQueue(plan)[t.id]; if(!q) return '';
   if(startsNow(q.start)) return `<div class="startbadge go">${I_CLOCK}<b>Start now</b>${q.tight ? '<span> · it\'s getting tight</span>' : ''}</div>`;
   if(fromOf(plan, t) <= now()) return `<div class="startbadge">${I_CLOCK}<b>Ready now</b><span> · suggested start ${esc(fmtTime(q.start))}</span></div>`;
@@ -2259,14 +2289,12 @@ function jobCard(t, mode){
   if(mode === 'mine') btns = `<button class="btn primary" data-act="toggle" data-id="${t.id}">Mark done</button>`;
   else if(mode === 'done') btns = `<button class="btn small ghost" data-act="toggle" data-id="${t.id}">Undo</button>`;
   else btns = `<button class="btn primary" data-act="claim" data-id="${t.id}">I'll do it</button>`;
-  const startNote = !s.done && from > nowMs ? `<div class="sub">Can start ${esc(fmtRel(from))}</div>` : '';
   return `<div class="job${mode==='mine'?' mine':''}${mode==='done'?' done':''}">
     <div class="trow"><div class="tmeta"><span class="chip" style="--h:${hueOf(plan,t.r)}">${esc(recipeOf(plan,t.r).short)}</span><span class="chip">about ${t.dur} min</span></div>${mode === 'mine' ? moreMenu([['ghost', 'release', 'Give it back', IC.giveBack]], t.id) : ''}</div>
     <h3>${esc(t.title)}</h3>
-    ${mode==='open' ? startBadge(plan, t) : ''}
+    ${mode==='done' ? '' : startBadge(plan, t, mode)}
     ${mode==='done' ? '' : viLink(t.id, open, mode==='mine')}
     ${mode==='done' ? `<div class="sub">Done ${s.doneAt ? esc(fmtRel(s.doneAt)) : ''}</div>` : neededBy(due, false)}
-    ${startNote}
     ${open && mode!=='done' ? `${prepBlock(plan, t)}<ol>${t.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>${prepForNote(plan, t)}${t.notes&&t.notes.length?`<div class="note"><ul>${t.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></div>`:''}` : ''}
     <div class="btns">${btns}</div>
   </div>`;
@@ -2327,7 +2355,7 @@ function offersCard(){
 function askModalHtml(id){
   const t = findTask(S.plan, id); if(!t) return '';
   const people = canBeAsked(), o = offerOf(t);
-  return `<div class="card-h"><h2 id="dlg-h">Ask someone</h2><button class="btn small ghost" data-act="close">Close</button></div>
+  return `<div class="card-h dlg-h"><h2 id="dlg-h">Ask someone</h2>${xClose()}</div>
     <p class="sub" style="margin:0"><b>${esc(t.title)}</b> · needed by ${esc(fmtDT(dueOf(S.plan, t)))}. It becomes theirs once they accept.</p>
     ${people.length ? `<div class="pick-people">${people.map(([k,p]) => `<button class="pperson${o && o.to === k ? ' on' : ''}" data-act="doAsk" data-id="${t.id}" data-v="${esc(k)}"><span class="avatar sm" style="background:${colorFor(k)}" aria-hidden="true">${esc((p.name||'?').slice(0,1).toUpperCase())}</span><span><b>${esc(p.name||'Someone')}</b><span class="sub">${o && o.to === k ? 'Already asked · waiting' : busyText(k)}</span></span></button>`).join('')}</div>`
       : '<p class="empty">Nobody else has joined yet.</p>'}`;
@@ -2335,7 +2363,7 @@ function askModalHtml(id){
 function askPersonModalHtml(k){
   const plan = S.plan, p = S.people[k]; if(!p) return '';
   const open = plan.tasks.filter(t => t.who === 'h' && !isDone(t) && !prog(t.id).assignee).sort(byListTime(plan));
-  return `<div class="card-h"><h2 id="dlg-h">Ask ${esc(p.name)} to…</h2><button class="btn small ghost" data-act="close">Close</button></div>
+  return `<div class="card-h dlg-h"><h2 id="dlg-h">Ask ${esc(p.name)} to…</h2>${xClose()}</div>
     <p class="sub" style="margin:0">Pick a job. It becomes ${esc(p.name)}'s once they accept. Jobs at the top should start soonest.</p>
     <div class="pick-jobs">${open.length ? open.map(t => { const o = offerOf(t), q = helperQueue(plan)[t.id]; return `<button class="pjob" data-act="doAsk" data-id="${t.id}" data-v="${esc(k)}"><b>${esc(t.title)}</b><span class="sub">${q && startsNow(q.start) ? '<span class="go">Start now</span> · ' : ''}${esc(recipeOf(plan,t.r).short)} · about ${t.dur||5} min · due ${esc(fmtDT(dueOf(plan,t)))}${o ? ' · asked ' + esc(personName(o.to)) : ''}</span></button>`; }).join('') : '<p class="empty">No open jobs right now. You can make a new one.</p>'}</div>
     <div class="btns"><button class="btn" data-act="newJob" data-v="${esc(k)}">New job for ${esc(p.name)}</button></div>`;
@@ -2344,7 +2372,7 @@ function askPersonModalHtml(k){
 function newJobModalHtml(toKey){
   const nowMs = now(), round = ms => Math.ceil(ms / 300000) * 300000;
   const people = canBeAsked();
-  return `<div class="card-h"><h2 id="dlg-h">New helper job</h2><button class="btn small ghost" data-act="close">Close</button></div>
+  return `<div class="card-h dlg-h"><h2 id="dlg-h">New helper job</h2>${xClose()}</div>
     <div class="fgrid nj">
       <label class="field wide">What needs doing<input id="nj-title" type="text" maxlength="90" placeholder="e.g. Grocery run: heavy cream and chives"></label>
       <label class="field wide">Details <span class="sub" style="font-weight:400">optional, one per line</span><textarea id="nj-steps" rows="3" placeholder="Where to go, what to get, how much…"></textarea></label>
@@ -2395,6 +2423,7 @@ function effRole(){
   if(r === 'owner' || myDishes().length || mySubs().some(([,x]) => x.own)) return 'owner';
   return 'h';
 }
+const xClose = () => `<button class="x-close" data-act="close" aria-label="Close">${IC.x}</button>`;
 function homeView(){ const r = effRole(); return r === 'host' ? 'dashboard' : r === 'owner' ? 'mine' : 'helper'; }
 
 /* ============ SHARED CARDS ============ */
@@ -2529,7 +2558,7 @@ function renderOwner(){
   const pend = mySubs();
   const names = mine.map(r => plan.recipes[r].short);
   const hero = mine.length ? `<section class="card hero" aria-labelledby="eta-h">
-    <div class="hero-top"><div><div class="eta-label" id="eta-h">${esc(names.join(', '))} ready by</div><div class="eta tnum">${cook.length && cook.every(isDone) ? 'Done' : esc(fmtTime(eta))}</div></div><div>${eta > dz ? `<span class="pill crit">${dur(mins(eta-dz))} after dinner</span>` : `<span class="pill good">In time for dinner at ${esc(fmtTime(dz))}</span>`}</div></div>
+    <div class="hero-top"><div><div class="eta-label" id="eta-h">${esc(names.join(', '))} ${cook.length && cook.every(isDone) ? (names.length > 1 ? 'are ready' : 'is ready') : 'ready by'}</div><div class="eta tnum">${cook.length && cook.every(isDone) ? 'Done' : esc(fmtTime(eta))}</div></div><div>${eta > dz ? `<span class="pill crit">${dur(mins(eta-dz))} after dinner</span>` : `<span class="pill good">In time for dinner at ${esc(fmtTime(dz))}</span>`}</div></div>
     <div class="prog" aria-label="Your progress"><i style="width:${p.pct}%"></i></div>
     <div class="prog-row"><span><b>${p.pct}%</b> done · ${p.nd} of ${p.n} steps</span></div>
   </section>` : '';
@@ -2554,7 +2583,7 @@ function renderAddDish(){
   const A = S.add || (S.add = {mode: gemini ? 'link' : 'text', text:'', url:'', files:[], own: !isHost(), busy:false, status:'', error:''});
   const photo = A.mode === 'photo', link = A.mode === 'link', canLink = !!gemini;
   return `<div class="wrap"><section class="card add-card">
-    <div class="card-h"><h1 class="ed-h">Add a dish</h1><span class="pill neutral">Step 1 of 2</span></div>
+    <div class="card-h pg-h"><div class="pg-t"><h1 class="ed-h">Add a dish</h1><span class="pill neutral">Step 1 of 2</span></div><button class="btn link" data-act="go" data-v="${S.addFrom || homeView()}">Back</button></div>
     <p class="sub" style="margin:0">${canLink ? 'Paste a link to the recipe, paste the recipe itself, or add a photo of it.' : 'Paste a recipe or add a photo of it.'} The planner reads it, writes the steps and fits it into the cooking schedule. You'll review everything before it's saved.</p>
     <div class="seg" role="group" aria-label="How to add it">${canLink ? `<button data-act="addMode" data-v="link" aria-pressed="${link}">Link</button>` : ''}<button data-act="addMode" data-v="text" aria-pressed="${A.mode === 'text'}">Paste text</button><button data-act="addMode" data-v="photo" aria-pressed="${photo}">Photo</button><button data-act="addMode" data-v="claude" aria-pressed="${A.mode === 'claude'}">Claude</button></div>
     ${A.mode === 'claude' ? claudeSteps(A) : photo ? `<label class="field" for="add-files">Recipe photos or screenshots (up to 4)<input id="add-files" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label>
@@ -2587,7 +2616,7 @@ function claudeSteps(A){
 function renderImportDish(){
   const A = S.add || (S.add = {code:'', own: !isHost(), error:'', showPrompt:false});
   return `<div class="wrap"><section class="card add-card">
-    <div class="card-h"><h1 class="ed-h">Add a dish</h1><span class="pill neutral">Step 1 of 2</span></div>
+    <div class="card-h pg-h"><div class="pg-t"><h1 class="ed-h">Add a dish</h1><span class="pill neutral">Step 1 of 2</span></div><button class="btn link" data-act="go" data-v="${S.addFrom || homeView()}">Back</button></div>
     ${claudeSteps(A)}
     ${isHost() ? '' : `<label class="check-field"><input type="checkbox" id="add-own" ${A.own?'checked':''}> I'm making this dish</label>`}
     <div class="actionbar">
@@ -2866,7 +2895,7 @@ function taskTimeHtml(id){
         : `<label class="field">Minutes<input id="tt-dur" type="number" min="0" max="720" value="${t.dur||0}"></label>`}
     </div>`;
   }
-  return `<div class="card-h"><h2 id="dlg-h">Change time</h2><button class="btn small ghost" data-act="close">Close</button></div>
+  return `<div class="card-h dlg-h"><h2 id="dlg-h">Change time</h2>${xClose()}</div>
     <p class="sub" style="margin:0"><b>${esc(t.title)}</b> · ${esc(recipeOf(S.plan, t.r).short)}</p>
     ${fields}
     <div id="tt-preview" aria-live="polite">${ttPreview(id)}</div>
@@ -3222,7 +3251,7 @@ function dishCompare(base, plan, k){
 function renderAIReview(){
   const d = S.draft, A = d.ai, plan = d.plan, base = d.base, k = d.recipeId, r = plan.recipes[k];
   const editMode = (d.mode || 'edit') === 'edit';
-  const head = `<section class="card"><div class="card-h"><h1 class="ed-h">Review the changes</h1><button class="btn link" data-act="aiBack">Back to editor</button></div>
+  const head = `<section class="card"><div class="card-h pg-h"><h1 class="ed-h">Review the changes</h1><button class="btn link" data-act="aiBack">Back</button></div>
     <p class="sub" style="margin:0">${A.kind === 'fix' ? 'The Assistant rescheduled ' : 'The Assistant updated the plan for '}<b>${esc(r.name)}</b>. Nothing is saved until you approve it. Not quite right? Tell the Assistant below, or go back to the editor and change steps yourself.</p></section>`;
   if(A.busy && !A.msgs.length) return `<div class="wrap review">${head}<section class="card"><div class="thinking-row"><span class="spinner" aria-hidden="true"></span><div><b>${A.kind === 'fix' ? 'Working out new times…' : 'Reading your changes and updating the steps…'}</b><p class="sub" style="margin:0">This usually takes 10 to 30 seconds.</p></div></div><div class="btns"><button class="btn" data-act="reviewStop">Stop</button></div></section></div>`;
   if(A.error && !A.msgs.length) return `<div class="wrap review">${head}<section class="card"><div class="alert crit"><p>${esc(A.error)}</p></div><div class="btns"><button class="btn primary" data-act="aiRetry">Try again</button><button class="btn ghost" data-act="aiDiscard">Back to editor</button></div></section></div>`;
@@ -3405,7 +3434,7 @@ function openModal(kind, id){
 function closeModal(){ document.getElementById('modal').innerHTML = ''; S.modalTask = null; }
 function taskModalHtml(id){
   const t = findTask(S.plan, id); if(!t) return '';
-  return `<div class="card-h"><h2 id="dlg-h">${esc(t.title)}</h2><button class="btn small ghost" data-act="close">Close</button></div>
+  return `<div class="card-h dlg-h"><h2 id="dlg-h">${esc(t.title)}</h2>${xClose()}</div>
     ${t.who==='h' ? neededBy(dueOf(S.plan,t), isDone(t)) : ''}
     <div class="tasks">${taskRow(t, {forceOpen:true, withDay:true})}</div>`;
 }
@@ -3423,7 +3452,7 @@ function go(v, force){
   else if(v === 'schedule'){ startDraft('schedule'); }
   else if(v === 'chat'){ if(S.draft && S.draft.kind !== 'chat') S.draft = null; }
   else if(!editorViews.includes(v)) S.draft = null;
-  if(v === 'addDish') S.add = null;
+  if(v === 'addDish'){ S.add = null; S.addFrom = S.view !== 'addDish' && !editorViews.includes(S.view) ? S.view : null; }
   if(v === 'chat') S.chatScroll = true;
   S.view = v; window.scrollTo(0,0); render();
 }
