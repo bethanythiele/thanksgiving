@@ -889,6 +889,12 @@ input[type=checkbox]:disabled,input[type=radio]:disabled{opacity:.4;cursor:not-a
 .wrap.split > .backrow{grid-column:1/-1}
 .btn.link.backlink{gap:6px;padding:6px 0;text-underline-offset:3px}
 .backlink svg{width:16px;height:16px;flex:0 0 16px}
+
+/* v52: Kitchen setup sections; a note under each pot, pan or tool says which steps use it */
+.toolrow .tr-note{grid-column:1/-1;margin:-4px 0 0;font-size:var(--fs-caption);color:var(--muted);line-height:1.35}
+.toolrow .tr-note.waiting{color:var(--warn);font-weight:600}
+h2 .opt{font-size:var(--fs-caption);font-weight:500;color:var(--muted);margin-left:6px}
+.savebar-in > span .spinner{display:inline-block;vertical-align:-3px;margin-right:6px}
 </style>
 </head>
 <body>
@@ -908,13 +914,14 @@ const DEFAULT_PLAN = {
   dinner: '17:00',
   kitchen: {
     ovenSpots: 4,
-    tools: [
-      {id:'burnerGood', name:'Big burner', count:2},
-      {id:'burnerTiny', name:'Small burner', count:2},
+    burners: 4,
+    pots: [
       {id:'bigPot', name:'Large stock pot', count:1},
       {id:'smallPot', name:'Small stock pot', count:2},
       {id:'bigSkillet', name:'Large skillet', count:1},
-      {id:'smallSkillet', name:'Small skillet', count:1},
+      {id:'smallSkillet', name:'Small skillet', count:1}
+    ],
+    tools: [
       {id:'ip', name:'Instant Pot', count:1},
       {id:'airfryer', name:'Air fryer', count:1}
     ]
@@ -1050,7 +1057,7 @@ const DEFAULT_PLAN = {
     {id:'w-season', day:'wed', t:'10:00', dur:30, r:'brisket', who:'mm',
      title:'Season the brisket and whisk the sauce',
      steps:["Preheat the oven to 275°F.", "Pat the 5-lb brisket dry with paper towels.", "Rub the dry rub all over it: 2½ tsp kosher salt, 1½ tsp black pepper, 2 tsp paprika, 1½ tsp garlic powder and 1 tsp onion powder (a helper may have mixed this already).", "Let it sit on the counter 20–30 minutes.", "Meanwhile, whisk the sauce in a bowl until smooth: 1 can (15 oz) tomato sauce, 1 can (6 oz) tomato paste, ⅓ cup pure maple syrup (or dark brown sugar), ⅓ cup apple cider vinegar, 2 tbsp Worcestershire sauce, 1 tbsp Dijon mustard, 1 tsp chili powder and ¼ tsp ground allspice (or nutmeg)."]},
-    {id:'w-sear', day:'wed', t:'10:30', dur:15, r:'brisket', who:'mm', uses:{bigSkillet:1, burnerGood:1}, needs:['w-season'],
+    {id:'w-sear', day:'wed', t:'10:30', dur:15, r:'brisket', who:'mm', uses:{bigSkillet:1, burner:1}, needs:['w-season'],
      title:'Sear the brisket and build the braise',
      steps:["Heat 2 tbsp neutral high-heat oil (avocado, canola or grapeseed) in the large skillet over medium-high until shimmering.", "Sear the brisket fat side down 4–5 min, flip and sear 3–4 min, then move it to a platter. If it won't lie flat, cut it in half to sear.", "Lower the heat to medium. Add the 2 sliced onions and 4 smashed garlic cloves and cook 3 min.", "Pour in 1 cup dry red wine (Cabernet or Merlot) or apple cider and scrape up the browned bits.", "Spread the onions and garlic in the foil pan. Lay the brisket on top, fat side up. Pour the maple-tomato sauce over it and tuck 6 thyme sprigs, 3 rosemary sprigs and 2 bay leaves into the sides.", "Pour about 2 cups low-sodium beef broth around the edges, not over the top, so the liquid comes ⅓–½ of the way up the brisket. Don't submerge it. Add up to 1 more cup if needed."],
      notes:FOIL},
@@ -1062,7 +1069,7 @@ const DEFAULT_PLAN = {
     {id:'w-peelgarlic', day:'wed', t:'10:45', dur:15, r:'mash', who:'h', from:['wed','08:00'], for:{id:'w-confit', before:0},
      title:'Peel garlic for the confit',
      steps:["Break about 3 heads of garlic into cloves and peel every clove.", "Trim off any hard root ends.", "Put them in a small bowl next to the stove."]},
-    {id:'w-confit', day:'wed', t:'11:00', dur:45, r:'mash', who:'mm', uses:{smallPot:1, burnerTiny:1},
+    {id:'w-confit', day:'wed', t:'11:00', dur:45, r:'mash', who:'mm', uses:{smallPot:1, burner:1},
      title:'Make the garlic confit',
      steps:["Put the peeled garlic cloves (about 3 heads) in a small pot and pour in enough olive oil to cover them completely.", "Set it on a small burner at the lowest heat for 30–45 min, until the cloves are soft and golden. The oil should barely bubble. Turn it down if it sizzles.", "Let it cool, then refrigerate the cloves in their oil in a covered jar. Garlic in oil must stay in the fridge."]},
     {id:'w-squash', day:'wed', t:'11:30', dur:20, r:'veg', who:'h', from:['wed','09:00'], for:{id:'t-pan1toss', before:10},
@@ -1108,7 +1115,7 @@ const DEFAULT_PLAN = {
     {id:'t-leekprep', day:'thu', t:'08:45', dur:10, r:'beans', who:'h', from:['thu','07:30'], for:{id:'t-leeks', before:5},
      title:'Slice and wash the leeks',
      steps:["Use only the white and light green parts of 2 leeks.", "Halve them lengthwise, then slice crosswise into thin half-moons (about ⅛ inch).", "Swish them in a bowl of cold water to loosen the dirt.", "Lift them out onto a clean towel and pat completely dry."]},
-    {id:'t-blanch', day:'thu', t:'08:45', dur:25, r:'beans', who:'mm', uses:{bigPot:1, burnerGood:1},
+    {id:'t-blanch', day:'thu', t:'08:45', dur:25, r:'beans', who:'mm', uses:{bigPot:1, burner:1},
      title:'Blanch and chill the green beans',
      steps:["Fill the large stock pot with water, salt it generously (about 2 tbsp kosher salt) and bring to a boil.", "Add the 2 lbs trimmed green beans and cook 3–4 min until bright green and crisp-tender.", "Move them straight into the ice bath for 2 minutes.", "Drain, pat dry, and refrigerate in a container lined with paper towel."]},
     {id:'t-artichokes', day:'thu', t:'09:00', dur:10, r:'pinwheels', who:'h', from:['thu','07:30'], for:{id:'t-logs', before:0},
@@ -1120,7 +1127,7 @@ const DEFAULT_PLAN = {
     {id:'t-parchment', day:'thu', t:'09:10', dur:3, r:'pinwheels', who:'h', from:['thu','07:30'], for:{id:'t-logs', before:0},
      title:'Line two baking sheets with parchment',
      steps:["Line two rimmed baking sheets with parchment paper.", "Set them aside for the pinwheels."]},
-    {id:'t-leeks', day:'thu', t:'09:15', dur:15, r:'beans', who:'mm', uses:{bigSkillet:1, burnerGood:1},
+    {id:'t-leeks', day:'thu', t:'09:15', dur:15, r:'beans', who:'mm', uses:{bigSkillet:1, burner:1},
      title:'Fry the crispy leeks',
      steps:["Put ½ cup neutral oil and the sliced, dried leeks (2 medium) in the large skillet over medium heat.", "Fry 5–7 min, stirring now and then, until pale golden and crisp. Pull them just before they look fully browned, because they keep darkening.", "Lift onto a paper-towel-lined plate and sprinkle with flaky sea salt right away.", "Leave uncovered at room temperature until dinner."]},
     {id:'t-logs', day:'thu', t:'09:30', dur:30, r:'pinwheels', who:'mm',
@@ -1143,13 +1150,13 @@ const DEFAULT_PLAN = {
     {id:'t-maple', day:'thu', t:'14:30', dur:3, r:'veg', who:'h', from:['thu','12:00'], for:{id:'t-combine', before:8},
      title:'Whisk the maple-vinegar sauce',
      steps:["Whisk 1 tbsp maple syrup, 1 tbsp apple cider vinegar and ½ tsp salt in a small bowl.", "Set it next to the oven."]},
-    {id:'t-ciderbrew', day:'thu', t:'14:30', dur:20, r:'cider', who:'mm', uses:{bigPot:1, burnerGood:1},
+    {id:'t-ciderbrew', day:'thu', t:'14:30', dur:20, r:'cider', who:'mm', uses:{bigPot:1, burner:1},
      title:'Start the cider',
      steps:["In the large stock pot over medium heat, melt 2 tsp unsalted butter (or coconut oil) with 1½ tbsp pure maple syrup.", "Add 3 halved Fuyu persimmons cut side down and sear 4–5 min until deeply browned.", "Pour in 12 cups (3 quarts) unfiltered apple cider.", "Add the spice bowl (3 cinnamon sticks, 2 star anise pods, 4–5 whole cloves and 2 strips orange peel) and ¾ tsp vanilla bean paste or pure vanilla extract.", "Bring it just to a bare simmer. Don't let it boil."]},
     {id:'t-chives', day:'thu', t:'14:40', dur:5, r:'mash', who:'h', from:['thu','14:00'], for:{id:'t-mashfin', before:5},
      title:'Chop the chives',
      steps:["Finely chop about ¾ of the container of fresh chives.", "Put them in a small bowl next to the Instant Pot."]},
-    {id:'t-ciderstep', day:'thu', t:'14:50', dur:25, r:'cider', who:'mm', uses:{bigPot:1, burnerGood:1}, needs:['t-ciderbrew'],
+    {id:'t-ciderstep', day:'thu', t:'14:50', dur:25, r:'cider', who:'mm', uses:{bigPot:1, burner:1}, needs:['t-ciderbrew'],
      title:'Steep the cider',
      steps:["Turn the heat to Low, cover and steep 20–30 min.", "Don't let it boil, or the cloves and star anise turn bitter."]},
     {id:'t-slice', day:'thu', t:'15:00', dur:20, r:'brisket', who:'mm',
@@ -1161,7 +1168,7 @@ const DEFAULT_PLAN = {
      title:'Reheat the brisket',
      steps:["Set the covered foil pan on a sheet pan and slide it into the 325°F oven.", "Bake 35–45 minutes, until it's bubbling at the edges."],
      out:['Keep the foil and lid on while the oven heats to 425°F.'], notes:FOIL},
-    {id:'t-ciderfin', day:'thu', t:'15:20', dur:10, r:'cider', who:'mm', uses:{smallPot:2, burnerTiny:2}, needs:['t-ciderstep'],
+    {id:'t-ciderfin', day:'thu', t:'15:20', dur:10, r:'cider', who:'mm', uses:{smallPot:2, burner:2}, needs:['t-ciderstep'],
      title:'Finish the cider and move it to the small pots',
      steps:["Stir in 1–1½ tbsp fresh lemon juice. Taste and add more maple syrup if it needs sweetness.", "Strain out the whole spices so the long hold doesn't turn bitter.", "Split the cider between the two small pots. Cover them and keep them on the small burners at the lowest setting."]},
     {id:'t-dairy', day:'thu', t:'15:20', dur:3, r:'mash', who:'h', from:['thu','15:00'], for:{id:'t-mash', before:35},
@@ -1170,7 +1177,7 @@ const DEFAULT_PLAN = {
     {id:'t-rinse', day:'thu', t:'15:22', dur:3, r:'mash', who:'h', from:['thu','15:15'], for:{id:'t-potatoes', before:0},
      title:'Rinse the large stock pot',
      steps:["Once Bethany has moved the cider out, rinse the large stock pot.", "Put it back on the big burner for the potatoes."]},
-    {id:'t-potatoes', day:'thu', t:'15:25', dur:40, r:'mash', who:'mm', uses:{bigPot:1, burnerGood:1},
+    {id:'t-potatoes', day:'thu', t:'15:25', dur:40, r:'mash', who:'mm', uses:{bigPot:1, burner:1},
      title:'Boil the potatoes',
      steps:["Put the quartered potatoes in the large stock pot and cover them by 1 inch with cold water. Salt it generously (about 2 tbsp kosher salt).", "Bring to a boil on high, then lower to a gentle boil for 17–20 min, until a fork slides in with no resistance."]},
     {id:'t-station', day:'thu', t:'15:30', dur:10, r:'cider', who:'h', from:['thu','15:00'], due:['thu','15:55'],
@@ -1207,7 +1214,7 @@ const DEFAULT_PLAN = {
     {id:'t-cbwarm', day:'thu', t:'16:35', dur:3, r:'cornbread', who:'mm', uses:{airfryer:1}, optional:true,
      title:'Warm the cornbread (optional)',
      steps:["Warm the cornbread in the air fryer at 325°F for 2–3 minutes.", "Wrap it in a towel to keep it warm."]},
-    {id:'t-beansfin', day:'thu', t:'16:47', dur:8, r:'beans', who:'mm', uses:{bigSkillet:1, burnerGood:1}, needs:['t-blanch','t-leeks'],
+    {id:'t-beansfin', day:'thu', t:'16:47', dur:8, r:'beans', who:'mm', uses:{bigSkillet:1, burner:1}, needs:['t-blanch','t-leeks'],
      title:'Finish the green beans',
      steps:["Melt 3 tbsp unsalted butter in the large skillet over medium heat. Cook 2–3 min, swirling, until golden and nutty.", "Lower to medium-low. Add the 4 sliced garlic cloves and stir 30–45 seconds.", "Add the blanched green beans, ½ tsp kosher salt and ½ tsp black pepper. Toss 2–3 min until hot.", "Off the heat, toss in the lemon juice (1½–2 tbsp) and zest (from half a lemon).", "Pile onto the platter, spoon the brown butter over the top and finish with the crispy leeks."]},
     {id:'t-brfinal', day:'thu', t:'16:50', dur:10, r:'brisket', who:'mm', needs:['t-reheat'],
@@ -1240,7 +1247,7 @@ const FIREBASE_CONFIG = {
 };
 
 const FB_SDK = 'https://www.gstatic.com/firebasejs/12.12.1/';
-const APP_VERSION = 'v51 · Dec 10';
+const APP_VERSION = 'v52 · Dec 10';
 (function(){ // record what App Check pass the AI requests carry (for troubleshooting)
   const f0 = window.fetch;
   if(!f0) return;
@@ -1412,7 +1419,7 @@ function keyMap(plan){
   if(KEYC && KEYC.plan === plan) return KEYC.map;
   const M = 60000, live = plan.tasks.filter(t => !t.final), deps = {}, dz = dinnerAt(plan), memo = {};
   for(const y of live) for(const id of [...(y.needs || []), ...(y.after ? [y.after.id] : [])]) (deps[id] = deps[id] || []).push(y);
-  const toolHeat = new Set(plan.kitchen.tools.filter(x => /burner|stove|instant|air ?fryer|griddle|slow cooker|grill/i.test(x.name) || /^(burner|ip$|airfryer)/i.test(x.id)).map(x => x.id));
+  const toolHeat = new Set([BURNER, ...(plan.kitchen.tools || []).filter(x => /instant|pressure|air ?fryer|griddle|slow cook|grill|fryer|rice cooker|toaster/i.test(x.name) || /^(ip|airfryer)$/i.test(x.id)).map(x => x.id)]);
   const latestEnd = t => { if(memo[t.id] != null) return memo[t.id]; memo[t.id] = dz; let v = dz; for(const y of deps[t.id] || []) if(y.who === 'mm' && !y.optional) v = Math.min(v, latestEnd(y) - len(y)*M); return memo[t.id] = v; };
   const map = {};
   for(const t of live){
@@ -1474,10 +1481,42 @@ const inOven = t => { const s = prog(t.id); return !!(t.oven && s.inOvenAt && !s
 const started = t => { const s = prog(t.id); return !!(s.startedAt && !s.done); };
 const active = t => inOven(t) || started(t);
 const weight = t => Math.max(2, Math.min(30, t.dur || 3));
-function toolMap(plan){ return Object.fromEntries(plan.kitchen.tools.map(x => [x.id, x])); }
+/* Kitchen equipment. Burners are one count, like oven spaces; a stovetop step uses {burner: n}.
+   Pots and pans, and tools, are optional lists of the things the cook could run short of. Anything not listed
+   isn't tracked, so the plan assumes there's enough of it. */
+const BURNER = 'burner';
+const isLegacyBurner = k => k !== BURNER && /^burner/i.test(k);
+function equip(plan){
+  const k = plan.kitchen || {};
+  return [{id:BURNER, name:'Burners', count: Number(k.burners) || 0, kind:'burner'}, ...(k.pots || []).map(x => Object.assign({kind:'pot'}, x)), ...(k.tools || []).map(x => Object.assign({kind:'tool'}, x))];
+}
+function toolMap(plan){ return Object.fromEntries(equip(plan).map(x => [x.id, x])); }
+const equipLabel = (x, q) => x.id === BURNER ? `${q} burner${q === 1 ? '' : 's'}` : (q > 1 ? q + ' × ' : '') + x.name;
 function usesList(plan, t){
   const tm = toolMap(plan);
-  return Object.entries(t.uses || {}).filter(([,q]) => q > 0).map(([k,q]) => (q > 1 ? q + ' × ' : '') + (tm[k] ? tm[k].name : 'Missing tool'));
+  return Object.entries(t.uses || {}).filter(([k,q]) => q > 0 && tm[k]).map(([k,q]) => equipLabel(tm[k], q));
+}
+/* Keep only equipment the kitchen lists; old big/small burner ids fold into the burner count. */
+function normUses(plan, u){
+  const ids = new Set(equip(plan).map(x => x.id)), o = {};
+  for(const [k, q] of Object.entries(u || {})){ const kk = isLegacyBurner(k) ? BURNER : k, n = Math.round(Number(q)); if(ids.has(kk) && n > 0) o[kk] = Math.min(9, (o[kk] || 0) + n); }
+  return o;
+}
+/* Plans saved before Dec 10 kept burners, pots, pans and tools in one list. Split them up. */
+function upgradeKitchen(plan){
+  if(!plan || !plan.kitchen || plan.kitchen.burners != null) return null;
+  const p = clone(plan), burnerIds = new Set(), pots = [], tools = [];
+  let burners = 0;
+  for(const x of p.kitchen.tools || []){
+    const n = (x.name || '') + ' ' + x.id;
+    if(/burner|stove ?top/i.test(n)){ burnerIds.add(x.id); burners += Number(x.count) || 0; }
+    else if(!/instant|pressure|slow cook|crock|rice cooker|air ?fryer|mixer|processor|blender|griddle|grill|toaster|microwave|kettle/i.test(n) && /pot|pan|skillet|dutch|wok|saut|casserole|roaster/i.test(n)) pots.push(x);
+    else tools.push(x);
+  }
+  p.kitchen = {ovenSpots: p.kitchen.ovenSpots || 4, burners: burners || 4, pots, tools};
+  const fix = u => { const o = {}; let b = 0; for(const [k, q] of Object.entries(u || {})){ if(burnerIds.has(k) || isLegacyBurner(k)) b += Number(q) || 0; else o[k] = q; } if(b) o[BURNER] = b; return o; };
+  for(const t of p.tasks){ if(t.uses) t.uses = fix(t.uses); if(t.wasCook && t.wasCook.uses) t.wasCook.uses = fix(t.wasCook.uses); }
+  return p;
 }
 function personName(key){ const p = S.people[key]; return (p && p.name) || 'A helper'; }
 function colorFor(key){ let h = 0; for(const c of String(key)) h = (h*31 + c.charCodeAt(0)) >>> 0; return `hsl(${HUES[h % HUES.length]} 55% 42%)`; }
@@ -1489,23 +1528,23 @@ function planIssues(plan){
   const iv = plan.tasks.filter(t => t.who === 'mm' && !t.final).map(t => ({t, s: sched(plan, t), e: endOf(plan, t)}));
   const tm = toolMap(plan);
   for(const {t} of iv) for(const [k, q] of Object.entries(t.uses || {})){
-    if(!q) continue;
     const tool = tm[k];
-    if(!tool || tool.count < q) add('crit', `"${t.title}" needs ${q} × ${tool ? tool.name.toLowerCase() : 'a tool you removed'}, but your kitchen has ${tool ? tool.count : 0}.`, [t.id]);
+    if(!q || !tool || tool.count >= q) continue;
+    add('crit', k === BURNER ? `"${t.title}" needs ${q === 1 ? 'a burner' : q + ' burners'}, but your stove has ${tool.count}.` : `"${t.title}" needs ${q} × ${tool.name.toLowerCase()}, but your kitchen has ${tool.count}.`, [t.id]);
   }
-  for(const tool of plan.kitchen.tools){
+  for(const tool of equip(plan)){
     const users = iv.filter(x => (x.t.uses || {})[tool.id]);
     for(const a of users){
       const act = users.filter(b => b.s <= a.s && a.s < b.e);
       const q = act.reduce((n, b) => n + (b.t.uses[tool.id] || 0), 0);
-      if(q > tool.count && act.length > 1) add('crit', `${tool.name}: ${act.map(b => `"${b.t.title}"`).join(' and ')} overlap at ${fmtDT(a.s)}. You have ${tool.count}.`, act.map(b => b.t.id));
+      if(q > tool.count && act.length > 1) add('crit', tool.id === BURNER ? `Not enough burners at ${fmtDT(a.s)}: ${act.map(b => `"${b.t.title}"`).join(' and ')} need ${q}. Your stove has ${tool.count}.` : `${tool.name}: ${act.map(b => `"${b.t.title}"`).join(' and ')} overlap at ${fmtDT(a.s)}. You have ${tool.count}.`, act.map(b => b.t.id));
     }
   }
   const ov = iv.filter(x => x.t.oven);
   for(const a of ov){
     const act = ov.filter(b => b.s <= a.s && a.s < b.e);
     const slots = act.reduce((n, b) => n + (b.t.oven.slots || 1), 0);
-    if(slots > plan.kitchen.ovenSpots) add('crit', `Oven over capacity at ${fmtDT(a.s)}: ${slots} sheet-pan spots needed (${act.map(b => recipeOf(plan, b.t.r).short).join(', ')}), room for ${plan.kitchen.ovenSpots}.`, act.map(b => b.t.id));
+    if(slots > plan.kitchen.ovenSpots) add('crit', `Oven over capacity at ${fmtDT(a.s)}: ${slots} oven spaces needed (${act.map(b => recipeOf(plan, b.t.r).short).join(', ')}), room for ${plan.kitchen.ovenSpots}.`, act.map(b => b.t.id));
     const temps = [...new Set(act.map(b => b.t.oven.temp))];
     if(temps.length > 1) add('crit', `Oven temperature clash at ${fmtDT(a.s)}: ${act.map(b => `${recipeOf(plan, b.t.r).short} ${b.t.oven.temp}°F`).join(' vs ')}.`, act.map(b => b.t.id));
   }
@@ -1563,7 +1602,7 @@ function liveAlerts(f){
   const mine = f || (() => true);
   const short = t => recipeOf(plan, t.r).short;
   if(ov.temps.length > 1) out.push({lv:'crit', text:`The oven has food needing different temperatures: ${ov.items.map(t => `${short(t)} at ${t.oven.temp}°F`).join(', ')}.`});
-  if(ov.slots > spots) out.push({lv:'crit', text:`The oven is over capacity: ${ov.slots} sheet-pan spots in use, room for ${spots}.`});
+  if(ov.slots > spots) out.push({lv:'crit', text:`The oven is over capacity: ${ov.slots} spaces in use, room for ${spots}.`});
   for(const t of ov.items.filter(mine)){
     const s = prog(t.id), el = mins(nowMs - s.inOvenAt);
     if(t.oven.mid && el >= t.oven.mid.at && !s.midDone) out.push({lv:'warn', text:`${t.oven.mid.label} (${el} min in).`, act:'mid', id:t.id, btn:'Done'});
@@ -1574,7 +1613,7 @@ function liveAlerts(f){
   if(nx && mine(nx) && sched(plan,nx,true) - nowMs <= 10*60000){
     if(ov.items.length && !ov.temps.includes(nx.oven.temp)) out.push({lv:'warn', text:`"${nx.title}" needs ${nx.oven.temp}°F at ${fmtTime(sched(plan,nx,true))}, but the oven still has ${ov.items.map(t=>short(t).toLowerCase()).join(' and ')} at ${ov.temps.join('/')}°F.`});
     const free = Math.max(0, spots - ov.slots);
-    if(ov.slots + (nx.oven.slots||1) > spots) out.push({lv:'warn', text:`"${nx.title}" needs ${nx.oven.slots} sheet-pan spot${nx.oven.slots>1?'s':''} at ${fmtTime(sched(plan,nx,true))}. ${free===0 ? 'None are free yet' : 'Only '+free+' '+(free===1?'is':'are')+' free'}, so something has to come out first.`});
+    if(ov.slots + (nx.oven.slots||1) > spots) out.push({lv:'warn', text:`"${nx.title}" needs ${nx.oven.slots} oven space${nx.oven.slots>1?'s':''} at ${fmtTime(sched(plan,nx,true))}. ${free===0 ? 'None are free yet' : 'Only '+free+' '+(free===1?'is':'are')+' free'}, so something has to come out first.`});
   }
   const tm = toolMap(plan), seen = new Set();
   for(const p of plan.tasks){
@@ -1587,7 +1626,7 @@ function liveAlerts(f){
       const used = holders.reduce((n,o) => n + o.uses[k], 0);
       if(holders.length && used + need > tm[k].count && !seen.has(k)){
         seen.add(k);
-        out.push({lv:'warn', text:`${tm[k].name} is still in use for "${holders[0].title}" (started ${fmtTime(prog(holders[0].id).startedAt)}). "${p.title}" needs it at ${fmtTime(ps)}.`});
+        out.push({lv:'warn', text: k === BURNER ? `Every burner is in use (${holders.slice(0,2).map(o => `"${o.title}"`).join(', ')}${holders.length > 2 ? ' and more' : ''}). "${p.title}" needs ${need === 1 ? 'one' : need} at ${fmtTime(ps)}.` : `${tm[k].name} is still in use for "${holders[0].title}" (started ${fmtTime(prog(holders[0].id).startedAt)}). "${p.title}" needs it at ${fmtTime(ps)}.`});
       }
     }
   }
@@ -1615,7 +1654,7 @@ function saveTask(id, patch){
   S.tasks[id] = next; persist('tasks/' + id, next); render();
 }
 function savePerson(key, data){ S.people[key] = Object.assign({}, S.people[key], data); persist('people/' + key, S.people[key]); }
-function savePlan(plan){ S.plan = plan; persist('plan/current', {plan, at: Date.now(), by: S.key}); render(); }
+function savePlan(plan){ if(plan && plan.kitchen && plan.kitchen.burners != null) for(const t of plan.tasks || []) if(t.uses) t.uses = normUses(plan, t.uses); S.plan = plan; persist('plan/current', {plan, at: Date.now(), by: S.key}); render(); }
 function persist(path, data){
   if(!db){ lsSet('tg-local2', {tasks:S.tasks, people:S.people, plan:S.plan}); lsSet('tg-subs', S.subs); return; }
   const q = queues[path] || (queues[path] = {busy:false, next:null});
@@ -2038,9 +2077,11 @@ function saveBar(){
   let label = 'You have unsaved changes', btns;
   if(mode === 'new'){ label = isHost() ? 'Ready to add it?' : 'The host reviews new dishes before they join the plan.'; btns = `<button class="btn ghost" data-act="discard">Cancel</button><button class="btn primary" data-act="saveDraft">${isHost() ? 'Add to plan' : 'Send to host'}</button>`; }
   else if(mode === 'review'){ label = 'Accept this dish into the plan?'; btns = `<button class="btn ghost" data-act="declineSub">Decline</button><button class="btn primary" data-act="saveDraft">Accept</button>`; }
+  else if(d.kind === 'kitchen' && d.matching){ label = 'Finding the steps that use your new equipment…'; btns = `<button class="btn" data-act="stopMatch">Stop</button>`; }
+  else if(d.kind === 'kitchen' && !S.noAI && equipToMatch(d).length){ label = d.matchErr || 'Find the recipe steps that use your new equipment?'; btns = `<button class="btn ghost" data-act="discard">Discard</button><button class="btn" data-act="saveDraft">Save as is</button><button class="btn primary" data-act="matchEquip">Match with the Assistant</button>`; }
   else if(recipeChanged(d) && !S.noAI){ label = 'You changed the recipe. Update the plan steps to match?'; btns = `<button class="btn ghost" data-act="discard">Discard</button><button class="btn" data-act="saveDraft">Save as is</button><button class="btn primary" data-act="aiUpdate">Update steps with the Assistant</button>`; }
   else { if(!dt) label = 'No unsaved changes'; btns = `<button class="btn ghost" data-act="discard" ${dt?'':'disabled'}>Discard</button><button class="btn primary" data-act="saveDraft" ${dt?'':'disabled'}>Save changes</button>`; }
-  return `<div class="savebar" role="region" aria-label="Save changes"><div class="savebar-in"><span>${esc(label)}</span><div class="btns">${btns}</div></div></div>`;
+  return `<div class="savebar" role="region" aria-label="Save changes"><div class="savebar-in"><span>${d && d.matching ? '<span class="spinner" aria-hidden="true"></span> ' : ''}${esc(label)}</span><div class="btns">${btns}</div></div></div>`;
 }
 function editorPage(title, sub, body){
   return `<div class="wrap split editor">${backLink(S.view)}
@@ -2064,7 +2105,7 @@ function renderRecipesAdmin(){
 /* ============ EDITOR: one recipe ============ */
 function taskForm(plan, t){
   const open = S.openTask === t.id;
-  const tools = plan.kitchen.tools;
+  const tools = [...(plan.kitchen.pots || []), ...(plan.kitchen.tools || [])];
   const mmTasks = plan.tasks.filter(x => x.who==='mm' && x.id !== t.id).sort((a,b)=>sched(plan,a)-sched(plan,b));
   const P = 't.' + t.id + '.';
   const summary = t.who==='h' ? `Helper job · needed by ${fmtDT(dueOf(plan,t))}` : `${fmtDT(sched(plan,t))} · ${dur(len(t))}${t.oven ? ` · oven ${t.oven.temp}°F` : ''}`;
@@ -2081,11 +2122,12 @@ function taskForm(plan, t){
         <label class="field check-field"><input type="checkbox" data-b="${P}ovenOn" data-struct="1" ${t.oven?'checked':''}> Uses the oven</label>
         ${t.oven ? `
           <label class="field">Oven °F<input type="number" min="150" max="550" step="5" data-b="${P}oven.temp" data-type="num" value="${t.oven.temp}"></label>
-          <label class="field">Sheet-pan spots<input type="number" min="1" max="8" data-b="${P}oven.slots" data-type="num" value="${t.oven.slots||1}"></label>
+          <label class="field">Oven spaces<input type="number" min="1" max="8" data-b="${P}oven.slots" data-type="num" value="${t.oven.slots||1}"></label>
           <label class="field">Bake, min<input type="number" min="1" max="720" data-b="${P}oven.min" data-type="num" value="${t.oven.min}"></label>
           <label class="field">Bake, max<input type="number" min="1" max="720" data-b="${P}oven.max" data-type="num" value="${t.oven.max}"></label>
           <label class="field wide">Done when<input data-b="${P}oven.check" value="${esc(t.oven.check||'')}"></label>` : ''}
-        <fieldset class="field wide tools"><legend>Equipment it ties up</legend>${tools.map(x=>`<label class="toolq">${esc(x.name)}<input type="number" min="0" max="9" data-b="${P}uses.${x.id}" data-type="num" value="${(t.uses||{})[x.id]||0}"></label>`).join('')}</fieldset>
+        <label class="field">Burners it uses<input type="number" min="0" max="12" data-b="${P}uses.burner" data-type="num" value="${(t.uses||{}).burner||0}"></label>
+        ${tools.length ? `<fieldset class="field wide tools"><legend>Pots, pans and tools it ties up</legend>${tools.map(x=>`<label class="toolq">${esc(x.name || 'Unnamed')}<input type="number" min="0" max="9" data-b="${P}uses.${x.id}" data-type="num" value="${(t.uses||{})[x.id]||0}"></label>`).join('')}</fieldset>` : ''}
       ` : `
         <label class="field">Minutes it takes<input type="number" min="1" max="240" data-b="${P}dur" data-type="num" value="${t.dur||5}"></label>
         <label class="field">Earliest day<select data-b="${P}from.0"><option value="wed" ${(t.from||[])[0]==='wed'?'selected':''}>${DAY_NAME.wed}</option><option value="thu" ${(t.from||[])[0]==='thu'?'selected':''}>${DAY_NAME.thu}</option></select></label>
@@ -2124,7 +2166,7 @@ function renderEditRecipe(){
         <label class="field big-num bake">Bake time<span class="unit-in"><input type="number" min="1" max="720" data-b="${P}oven.min" data-type="num" value="${t.oven.min}"><i>to</i><input type="number" min="1" max="720" data-b="${P}oven.max" data-type="num" value="${t.oven.max}"><i>min</i></span></label>
         <label class="field">Day<select data-b="${P}day"><option value="wed" ${t.day==='wed'?'selected':''}>${DAY_NAME.wed}</option><option value="thu" ${t.day==='thu'?'selected':''}>${DAY_NAME.thu}</option></select></label>
         <label class="field">Goes in at<input type="time" data-b="${P}t" value="${esc(t.t)}"></label>
-        <label class="field">Sheet-pan spots<input type="number" min="1" max="8" data-b="${P}oven.slots" data-type="num" value="${t.oven.slots||1}"></label>
+        <label class="field">Oven spaces<input type="number" min="1" max="8" data-b="${P}oven.slots" data-type="num" value="${t.oven.slots||1}"></label>
         <label class="field">Done when<input data-b="${P}oven.check" value="${esc(t.oven.check||'')}"></label>
       </div></div>`; }).join('') : '<p class="empty">This dish doesn\'t use the oven.</p>'}
   </section>`;
@@ -2159,15 +2201,89 @@ function renderEditRecipe(){
 }
 
 /* ============ EDITOR: kitchen ============ */
+/* The Assistant reads every cook step and picks the ones that tie up each new pot, pan or tool. */
+function equipPrompt(plan, items){
+  const steps = plan.tasks.filter(t => t.who === 'mm' && !t.final).map(t => `- ${t.id} | ${recipeOf(plan, t.r).short} | ${t.title} | ${(t.steps || []).join(' ')}`).join('\n');
+  return `You are helping plan a home Thanksgiving dinner. The cook listed pots, pans and tools they could run short of. For each item, find the cook steps that tie it up.
+
+ITEMS (id | name | how many the cook has):
+${items.map(x => `- ${x.id} | ${str(x.name)} | ${x.count}`).join('\n')}
+
+COOK STEPS (id | dish | title | instructions):
+${steps || '(none yet)'}
+
+RULES
+- Only pick a step if it needs this exact item: the instructions name it or clearly mean it, or the job only works with it (boiling 5 lb of potatoes needs a big stock pot; melting a little butter doesn't).
+- The cook has plenty of ordinary pots, pans, bowls and utensils, and only listed what they could run short of. Don't give an item to a step that an ordinary pot or pan would handle.
+- "n" is how many of the item the step uses at the same time. It's usually 1.
+- Use only the item ids and step ids above. Leave "steps" empty for an item no step needs.
+
+Reply with only JSON in this shape: {"matches":[{"item":"item id","steps":[{"id":"step id","n":1}]}]}`;
+}
+function applyEquipMatches(plan, items, j){
+  const ids = new Set(items.map(x => x.id)), byId = Object.fromEntries(plan.tasks.map(t => [t.id, t])), hit = new Set();
+  for(const t of plan.tasks) if(t.uses) for(const k of ids) delete t.uses[k];
+  for(const m of (j && Array.isArray(j.matches) ? j.matches : [])){
+    const id = str(m && m.item); if(!ids.has(id)) continue;
+    for(const x of (Array.isArray(m.steps) ? m.steps : [])){
+      const t = byId[str(x && typeof x === 'object' ? x.id : x)]; if(!t || t.who !== 'mm' || t.final) continue;
+      t.uses = t.uses || {}; t.uses[id] = clampInt(x && x.n, 1, 9, 1); hit.add(t.id);
+    }
+  }
+  return hit.size;
+}
+async function matchEquip(){
+  const d = S.draft; if(!d || d.kind !== 'kitchen' || d.matching) return;
+  syncInputs();
+  const items = equipToMatch(d).map(x => ({id:x.id, name:str(x.name), count:x.count})); if(!items.length) return;
+  const sample = await getSample();
+  if(!sample || !sample.json){ d.matchErr = 'The Assistant isn\'t available right now. You can set this in each recipe\'s step editor.'; render(); return; }
+  d.matching = {ctl: new AbortController()}; d.matchErr = ''; render();
+  try{
+    const j = await sample.json(equipPrompt(d.plan, items), {signal: d.matching.ctl.signal});
+    const n = applyEquipMatches(d.plan, items, j);
+    d.matched = d.matched || {}; for(const x of items) d.matched[x.id] = x.name;
+    toast(n ? `Matched to ${n} step${n === 1 ? '' : 's'}. Check the list, then save.` : 'No steps need it, so it won\'t limit the plan.');
+  }catch(e){ if(!(e && e.code === 'cancelled')) d.matchErr = aiErrText(e); }
+  finally{ d.matching = null; if(S.draft === d) render(); }
+}
+/* Pots, pans and tools added in this draft that the Assistant hasn't matched to steps yet */
+function equipToMatch(d){
+  const bk = d.base.kitchen || {}, had = new Set([...(bk.pots || []), ...(bk.tools || [])].map(x => x.id)), m = d.matched || {};
+  return [...(d.plan.kitchen.pots || []), ...(d.plan.kitchen.tools || [])].filter(x => str(x.name) && !had.has(x.id) && m[x.id] !== str(x.name));
+}
+function equipRows(kind, list, plan){
+  const waiting = new Set(equipToMatch(S.draft).map(x => x.id));
+  return list.map((x, i) => {
+    const users = plan.tasks.filter(t => t.who === 'mm' && !t.final && (t.uses || {})[x.id] > 0), n = users.length;
+    const note = waiting.has(x.id) ? (S.noAI ? 'Set which steps use it in each recipe\'s step editor.' : 'New. Not matched to steps yet.')
+      : n ? 'Used for ' + users.slice(0, 4).map(t => `${recipeOf(plan, t.r).short}: ${t.title}`).join(' · ') + (n > 4 ? ` · and ${n - 4} more` : '') : '';
+    return `<div class="toolrow">
+      <label class="field tr-name">Name<input data-b="${kind}.${i}.name" value="${esc(x.name)}" placeholder="${kind === 'pot' ? 'e.g. Big stock pot' : 'e.g. Instant Pot'}"></label>
+      <label class="field tr-count">How many<input type="number" min="1" max="20" data-b="${kind}.${i}.count" data-type="num" value="${x.count}"></label>
+      <div class="sub tr-uses">${n} step${n === 1 ? ' uses' : 's use'} it</div>
+      <button class="btn small ghost tr-del" data-act="delEquip" data-v="${kind}" data-i="${i}">Remove</button>
+      ${note ? `<p class="tr-note${waiting.has(x.id) ? ' waiting' : ''}">${esc(note)}</p>` : ''}
+    </div>`;
+  }).join('');
+}
 function renderKitchen(){
-  const plan = S.draft.plan;
-  const body = `<section class="card"><h2>Oven</h2><div class="fgrid">
-      <label class="field">Sheet-pan spots in the oven<input type="number" min="1" max="12" data-b="k.ovenSpots" data-type="num" value="${plan.kitchen.ovenSpots}"></label></div></section>
-    <section class="card"><div class="card-h"><h2>Burners, pots, pans and tools</h2><button class="btn small secondary" data-act="addTool">Add one</button></div>
-      <p class="sub" style="margin:0">Only count burners that are useful for cooking. Set something to 0 to see which steps would be stuck without it.</p>
-      <div class="toolrows">${plan.kitchen.tools.map((x,i)=>{ const n = plan.tasks.filter(t=>(t.uses||{})[x.id]).length; return `<div class="toolrow"><label class="field tr-name">Name<input data-b="tool.${i}.name" value="${esc(x.name)}"></label><label class="field tr-count">How many<input type="number" min="0" max="20" data-b="tool.${i}.count" data-type="num" value="${x.count}"></label><div class="sub tr-uses">${n} step${n===1?' uses':'s use'} it</div><button class="btn small ghost tr-del" data-act="delTool" data-i="${i}">Remove</button></div>`; }).join('')}</div>
+  const plan = S.draft.plan, k = plan.kitchen, pots = k.pots || [], tools = k.tools || [];
+  const body = `<section class="card" aria-labelledby="kov-h"><h2 id="kov-h">Oven</h2><div class="fgrid">
+      <label class="field">Spaces in the oven<input type="number" min="1" max="12" data-b="k.ovenSpots" data-type="num" value="${k.ovenSpots}"></label></div>
+      <p class="sub" style="margin:0">How many dishes fit in at once. A sheet pan, casserole dish or pie each take one space.</p></section>
+    <section class="card" aria-labelledby="kst-h"><h2 id="kst-h">Stovetop</h2><div class="fgrid">
+      <label class="field">Burners<input type="number" min="0" max="12" data-b="k.burners" data-type="num" value="${k.burners}"></label></div>
+      <p class="sub" style="margin:0">How many pots and pans you can have on the heat at once. Only count burners that are useful for cooking.</p></section>
+    <section class="card" aria-labelledby="kpp-h"><div class="card-h"><h2 id="kpp-h">Pots and pans <span class="opt">Optional</span></h2><button class="btn small secondary" data-act="addEquip" data-v="pot">Add a pot or pan</button></div>
+      <p class="sub" style="margin:0">Only list the ones you could run short of, like your one big stock pot. Anything you leave off isn't tracked, so the plan assumes you have plenty.</p>
+      ${pots.length ? `<div class="toolrows">${equipRows('pot', pots, plan)}</div>` : '<p class="empty">Nothing listed, so pots and pans won\'t limit the plan.</p>'}
+    </section>
+    <section class="card" aria-labelledby="ktl-h"><div class="card-h"><h2 id="ktl-h">Tools <span class="opt">Optional</span></h2><button class="btn small secondary" data-act="addEquip" data-v="tool">Add a tool</button></div>
+      <p class="sub" style="margin:0">Appliances and tools you only have one or two of, like an Instant Pot, air fryer or stand mixer.</p>
+      ${tools.length ? `<div class="toolrows">${equipRows('tool', tools, plan)}</div>` : '<p class="empty">Nothing listed, so tools won\'t limit the plan.</p>'}
     </section>`;
-  return editorPage('Kitchen setup', 'Your oven space and equipment. The plan checks every step against this.', body);
+  return editorPage('Kitchen setup', 'Your oven, stovetop and the equipment you could run short of. The plan checks every step against this.', body);
 }
 
 /* ============ EDITOR: dinner time ============ */
@@ -2470,7 +2586,7 @@ function ovenCard(){
     </div>`;
   }).join('');
   return `<section class="card" aria-labelledby="ov-h">
-    <div class="card-h"><h2 id="ov-h">Oven</h2><span class="pill ${ov.items.length?'heat':'neutral'}">${ov.temps.length ? ov.temps.map(x=>x+'°F').join(' + ') : 'Empty'} · ${ov.slots}/${spots} spots</span></div>
+    <div class="card-h"><h2 id="ov-h">Oven</h2><span class="pill ${ov.items.length?'heat':'neutral'}">${ov.temps.length ? ov.temps.map(x=>x+'°F').join(' + ') : 'Empty'} · ${ov.slots}/${spots} spaces</span></div>
     <div class="slots" style="grid-template-columns:repeat(${Math.min(spots,2)},1fr)">${slotsHtml.join('')}</div>
     ${ovenItems}
     ${nx ? `<div class="sub">Next in: <b>${esc(nx.title)}</b> · ${esc(fmtRel(sched(plan,nx,true)))}, ${nx.oven.temp}°F</div>` : ''}
@@ -2664,11 +2780,18 @@ function importDish(){
 function scheduleSummary(plan, skipRecipe){
   return plan.tasks.filter(t => t.who==='mm' && !t.final && t.r !== skipRecipe).sort((a,b)=>sched(plan,a)-sched(plan,b)).map(t => {
     const s = sched(plan,t), e = endOf(plan,t), u = Object.entries(t.uses||{}).filter(([,q])=>q>0).map(([k,q])=>k+(q>1?'×'+q:'')).join(',');
-    return `- ${t.day} ${hm(s)}-${hm(e)}${t.oven ? ` OVEN ${t.oven.temp}F ${t.oven.slots||1} spot(s)` : ''}${u ? ' uses '+u : ''} | ${recipeOf(plan,t.r).short}: ${t.title}`;
+    return `- ${t.day} ${hm(s)}-${hm(e)}${t.oven ? ` OVEN ${t.oven.temp}F ${t.oven.slots||1} oven space(s)` : ''}${u ? ' uses '+u : ''} | ${recipeOf(plan,t.r).short}: ${t.title}`;
   }).join('\n');
 }
 const STEP_RULE = `Every step must stand on its own, for someone who never opens the recipe. Name each ingredient it uses with its amount (write "1 can (15 oz) tomato sauce, ⅓ cup maple syrup, …", never "the sauce ingredients" or "the spice mix"), plus the heat or oven temperature, the pot, pan or tool, how long, and how to tell it's done. If a helper prepped something earlier, still name it with its amount. Keep the recipe's exact quantities. Short, imperative lines someone can follow at the counter.`;
-function kitchenSummary(plan){ return `Oven: ${plan.kitchen.ovenSpots} sheet-pan spots, one temperature at a time.\nTools (id: name, count): ` + plan.kitchen.tools.map(x => `${x.id}: ${x.name}, ${x.count}`).join('; '); }
+function kitchenSummary(plan){
+  const k = plan.kitchen, list = a => (a || []).map(x => `${x.id}: ${x.name}, ${x.count}`).join('; ');
+  return `Oven: ${k.ovenSpots} spaces (a sheet pan, casserole dish or pie each take one), one temperature at a time.
+Stove: ${k.burners} burners. A stovetop step puts {"burner": how many burners} in "uses".
+Pots and pans the cook could run short of (id: name, count): ${list(k.pots) || 'none listed, so pots and pans are not tracked'}.
+Tools (id: name, count): ${list(k.tools) || 'none listed'}.
+Only put a pot, pan or tool in "uses" when the step needs that exact item. The cook has plenty of anything not listed.`;
+}
 function recipePrompt(text, hasImages){
   const plan = S.plan;
   return `You are planning a home Thanksgiving dinner. Read the recipe ${hasImages ? 'in the attached photo(s)' : 'below'} and turn it into structured data plus a cooking schedule that fits around the existing plan.
@@ -2682,15 +2805,15 @@ RULES
 - Split the recipe into timed cook steps (who "mm") done by the dish's cook, and simple prep jobs (who "h") for helpers: chopping, peeling, measuring, grating, zesting, setting out ingredients, lining pans, washing up. Helpers never do oven work, stovetop cooking, tasting or seasoning decisions.
 - Do on ${DAY_NAME.wed} whatever the recipe allows to be made ahead (doughs, fillings, sauces, chilling, braises, pies). Do day-of steps on ${DAY_NAME.thu} so the dish is ready, hot or fresh at dinner.
 - The dish must be ready by dinner; its last steps end at or just before ${plan.dinner} on ${DAY_NAME.thu}.
-- Every oven step needs temp (F), min and max minutes, sheet-pan spots (a casserole dish or pie counts as 1) and how to tell it's done. Do not overlap existing oven steps that use a different temperature, and never need more than ${plan.kitchen.ovenSpots} spots at once.
-- Do not book a tool beyond its count at the same time as existing steps. Use the tool ids given.
+- Every oven step needs temp (F), min and max minutes, oven spaces (a sheet pan, casserole dish or pie each take one) and how to tell it's done. Do not overlap existing oven steps that use a different temperature, and never need more than ${plan.kitchen.ovenSpots} spaces at once.
+- Do not book burners, pots, pans or tools beyond their count at the same time as existing steps. Use only the ids given.
 - Helper jobs: "for" is the exact title of the cook step they prepare for, "before" is how many minutes before that step it must be done, "from" is the earliest day and time they can start.
 - ${STEP_RULE}
 - ${KEY_RULE}
 - Times are 24h "HH:MM" in multiples of 5. Minutes are whole numbers.
 
 Reply with only JSON in this shape:
-{"name":"Full dish name","short":"1-2 word name","meta":["yield","oven temp and time","make-ahead note"],"notes":["anything the cook must not miss"],"ingredients":[{"g":"group name","items":["1 cup flour"]}],"steps":[{"h":"short title","x":"instructions"}],"tasks":[{"title":"","who":"mm","key":true,"day":"thu","t":"14:00","dur":20,"steps":["line"],"uses":{"bigPot":1},"oven":{"temp":350,"min":40,"max":45,"slots":1,"check":"golden and set"},"for":null,"before":0,"from":["thu","08:00"]}]}
+{"name":"Full dish name","short":"1-2 word name","meta":["yield","oven temp and time","make-ahead note"],"notes":["anything the cook must not miss"],"ingredients":[{"g":"group name","items":["1 cup flour"]}],"steps":[{"h":"short title","x":"instructions"}],"tasks":[{"title":"","who":"mm","key":true,"day":"thu","t":"14:00","dur":20,"steps":["line"],"uses":{"burner":1},"oven":{"temp":350,"min":40,"max":45,"slots":1,"check":"golden and set"},"for":null,"before":0,"from":["thu","08:00"]}]}
 Use "oven": null for steps that don't use the oven. If this isn't a recipe, reply {"error":"what's wrong, in one short sentence"}.
 ${hasImages ? '' : `\nRECIPE:\n"""\n${text.slice(0, 60000)}\n"""`}`;
 }
@@ -2699,7 +2822,7 @@ const arr = v => Array.isArray(v) ? v.map(str).filter(Boolean) : [];
 const clampInt = (v, lo, hi, d) => { const n = Math.round(Number(v)); return isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 const validHM = v => { const m = /^(\d{1,2}):(\d{2})$/.exec(str(v)); if(!m) return null; const h = +m[1], mi = +m[2]; return h < 24 && mi < 60 ? fromMin(h*60 + Math.round(mi/5)*5) : null; };
 function aiTasks(list, k, plan){
-  const toolIds = new Set(plan.kitchen.tools.map(x => x.id)), byTitle = {};
+  const byTitle = {};
   const items = (Array.isArray(list) ? list : []).slice(0, 40).map((x, i) => { const id = 'x-' + k.slice(2) + '-' + i + Math.random().toString(36).slice(2,5); byTitle[str(x.title).toLowerCase()] = id; return {x, id}; });
   let prevCook = null;
   return items.map(({x, id}) => {
@@ -2711,7 +2834,7 @@ function aiTasks(list, k, plan){
       const from = Array.isArray(x.from) && validHM(x.from[1]) ? [x.from[0] === 'wed' ? 'wed' : 'thu', validHM(x.from[1])] : [day, '08:00'];
       return Object.assign(base, {who:'h', dur:d, from}, f ? {for:{id:f, before: clampInt(x.before, -60, 600, 0)}} : {due:[day, fromMin(toMin(t) + d)]});
     }
-    const uses = {}; for(const [kk, q] of Object.entries(x.uses || {})) if(toolIds.has(kk) && Number(q) > 0) uses[kk] = Math.min(9, Math.round(Number(q)));
+    const uses = normUses(plan, x.uses);
     let oven = null;
     if(x.oven && Number(x.oven.temp)){ oven = {temp: clampInt(x.oven.temp, 150, 550, 350), slots: clampInt(x.oven.slots, 1, 8, 1), min: clampInt(x.oven.min, 1, 720, 30), check: str(x.oven.check)}; oven.max = Math.max(oven.min, clampInt(x.oven.max, 1, 720, oven.min)); }
     const needs = prevCook ? [prevCook] : []; prevCook = id;
@@ -2775,6 +2898,7 @@ function setOwner(rk, key){
 }
 function commitDraft(){
   const d = S.draft; if(!d) return null;
+  if(d.kind === 'kitchen'){ const k = d.plan.kitchen; k.pots = (k.pots || []).filter(x => str(x.name)); k.tools = (k.tools || []).filter(x => str(x.name)); }
   const mode = d.mode || 'edit';
   if(mode === 'new' && !isHost()){
     const r = d.plan.recipes[d.recipeId], tasks = d.plan.tasks.filter(t => t.r === d.recipeId);
@@ -2820,7 +2944,7 @@ function reviewQueue(){
 function canEditTask(t){ return isHost() || myDishes().includes(t.r); }
 function applyOps(plan, ops, why){
   const W = (op, t) => { if(why && t && op.why) why[t.id] = str(op.why).slice(0, 200); };
-  const lines = [], toolIds = new Set(plan.kitchen.tools.map(x => x.id));
+  const lines = [];
   const find = ref => { if(!ref) return null; const r = str(typeof ref === 'object' ? ref.id : ref); return plan.tasks.find(t => t.id === r) || plan.tasks.find(t => t.title.toLowerCase() === r.toLowerCase()) || null; };
   const setFields = (t, f) => {
     if(f.title != null && str(f.title)) t.title = str(f.title);
@@ -2831,7 +2955,7 @@ function applyOps(plan, ops, why){
     if(f.dur != null) t.dur = clampInt(f.dur, 0, 720, t.dur || 0);
     if(Array.isArray(f.steps)) t.steps = arr(f.steps);
     if(Array.isArray(f.notes)) t.notes = arr(f.notes);
-    if(f.uses && typeof f.uses === 'object'){ const u = {}; for(const [k,q] of Object.entries(f.uses)) if(toolIds.has(k) && Number(q) > 0) u[k] = Math.min(9, Math.round(Number(q))); t.uses = u; }
+    if(f.uses && typeof f.uses === 'object') t.uses = normUses(plan, f.uses);
     if('oven' in f){
       if(f.oven && Number(f.oven.temp)){ const p0 = t.oven || {}; const o = {temp: clampInt(f.oven.temp,150,550,350), slots: clampInt(f.oven.slots,1,8,p0.slots||1), min: clampInt(f.oven.min,1,720,p0.min||30), check: str(f.oven.check) || p0.check || ''}; o.max = Math.max(o.min, clampInt(f.oven.max,1,720,p0.max||o.min)); if(p0.mid) o.mid = p0.mid; t.oven = o; t.dur = o.min; }
       else delete t.oven;
@@ -2965,10 +3089,10 @@ function ttPreview(id){
 
 /* ============ PLAN ASSISTANT ============ */
 function planForAI(plan){
-  const tools = plan.kitchen.tools.map(x => ({id:x.id, name:x.name, count:x.count}));
+  const pick = a => (a || []).map(x => ({id:x.id, name:x.name, count:x.count}));
   return JSON.stringify({
     dinner: 'thu ' + plan.dinner,
-    kitchen: {ovenSpots: plan.kitchen.ovenSpots, tools},
+    kitchen: {ovenSpaces: plan.kitchen.ovenSpots, burners: plan.kitchen.burners, pots: pick(plan.kitchen.pots), tools: pick(plan.kitchen.tools)},
     recipes: Object.fromEntries(plan.recipeOrder.filter(k => plan.recipes[k]).map(k => [k, plan.recipes[k].name])),
     tasks: plan.tasks.map(t => {
       const o = {id:t.id, r:t.r, who:t.who, title:t.title};
@@ -3089,8 +3213,8 @@ async function chatSend(textArg){
 
 /* ============ AI REVIEW: propose recipe-driven plan changes, then approve ============ */
 function planRules(plan){
-  return `- Equipment: each tool has a count. Two steps can't use more than that at once. If a change keeps a pot or burner busy longer, move or change the steps that needed it.
-- Oven: one temperature at a time, at most ${plan.kitchen.ovenSpots} sheet-pan spots.
+  return `- Equipment: the stove has ${plan.kitchen.burners} burners (\"uses\": {\"burner\": n}), and each listed pot, pan and tool has a count. Steps running at the same time can't use more than that. Pots and pans that aren't listed aren't tracked. If a change keeps a burner, pot or tool busy longer, move or change the steps that needed it.
+- Oven: one temperature at a time, at most ${plan.kitchen.ovenSpots} oven spaces (a sheet pan, casserole dish or pie each take one).
 - Order: a step can't start before the steps it "needs" are done. Helper jobs ("who":"h") are prep for the cook step they are "for" and must be done "before" minutes ahead of it. When you move a cook step earlier, move its helper jobs' "from" earlier too, and delete helper jobs that no longer make sense.
 - Food: if something is made ahead, add the steps it now needs (cool, cover and refrigerate; reheat, with the tool or oven it uses, before serving) and remove steps that no longer make sense.
 - Everything must be ready by dinner (${plan.dinner} on ${DAY_NAME.thu}). Don't change steps marked done unless asked.
@@ -3207,11 +3331,11 @@ function syncInputs(){ /* commit any half-typed field before leaving the editor 
 
 /* What changed, step by step: base = saved plan, plan = proposal */
 function stepDiff(base, plan, k){
-  const toolName = id => (plan.kitchen.tools.find(x => x.id === id) || {}).name || id;
-  const usesTxt = u => Object.entries(u||{}).filter(([,q]) => q > 0).map(([id,q]) => (q > 1 ? q + '× ' : '') + toolName(id).toLowerCase()).join(', ') || 'nothing';
+  const tm = toolMap(plan);
+  const usesTxt = u => Object.entries(u||{}).filter(([id,q]) => q > 0 && tm[id]).map(([id,q]) => equipLabel(tm[id], q).toLowerCase()).join(', ') || 'nothing';
   const lenTxt = (p, t) => t.who === 'h' ? dur(t.dur||5) : dur(len(t));
   const whenTxt = (p, t) => t.who === 'h' ? 'Needed by ' + fmtDT(dueOf(p, t)) : fmtDT(sched(p, t));
-  const ovenTxt = o => o ? `${o.temp}°F, ${o.min === o.max ? o.min : o.min + '–' + o.max} min${(o.slots||1) > 1 ? ', ' + o.slots + ' spots' : ''}` : 'no oven';
+  const ovenTxt = o => o ? `${o.temp}°F, ${o.min === o.max ? o.min : o.min + '–' + o.max} min${(o.slots||1) > 1 ? ', ' + o.slots + ' oven spaces' : ''}` : 'no oven';
   const out = {mine:[], other:[]};
   const push = (t, x) => (t.r === k ? out.mine : out.other).push(x);
   for(const t of plan.tasks){
@@ -3503,6 +3627,7 @@ function applyBind(el){
   else if(parts[0] === 'ing'){ setPath(plan.recipes[d.recipeId].ingredients, parts.slice(1), val); }
   else if(parts[0] === 'step'){ setPath(plan.recipes[d.recipeId].steps, parts.slice(1), val); }
   else if(parts[0] === 'k'){ setPath(plan.kitchen, parts.slice(1), val); }
+  else if(parts[0] === 'pot'){ setPath(plan.kitchen.pots, parts.slice(1), val); }
   else if(parts[0] === 'tool'){ setPath(plan.kitchen.tools, parts.slice(1), val); }
   else if(parts[0] === 't'){
     const t = findTask(plan, parts[1]); if(!t) return false;
@@ -3629,8 +3754,10 @@ document.addEventListener('click', e => {
     case 'delGroup': S.draft.plan.recipes[S.draft.recipeId].ingredients.splice(Number(el.dataset.i),1); render(); break;
     case 'addMethod': S.draft.plan.recipes[S.draft.recipeId].steps.push({h:'New step', x:''}); render(); break;
     case 'delMethod': S.draft.plan.recipes[S.draft.recipeId].steps.splice(Number(el.dataset.i),1); render(); break;
-    case 'addTool': S.draft.plan.kitchen.tools.push({id: rid('tool-'), name:'New tool', count:1}); render(); break;
-    case 'delTool': S.draft.plan.kitchen.tools.splice(Number(el.dataset.i),1); render(); break;
+    case 'addEquip': { syncInputs(); const k = S.draft.plan.kitchen, pot = v === 'pot', list = pot ? (k.pots = k.pots || []) : (k.tools = k.tools || []); list.push({id: rid(pot ? 'pot-' : 'tool-'), name:'', count:1}); render(); const f = document.querySelector(`[data-b="${v}.${list.length - 1}.name"]`); if(f) f.focus(); break; }
+    case 'delEquip': { syncInputs(); const k = S.draft.plan.kitchen, list = v === 'pot' ? k.pots : k.tools, x = list && list.splice(Number(el.dataset.i), 1)[0]; if(x) for(const t of S.draft.plan.tasks) if(t.uses) delete t.uses[x.id]; render(); break; }
+    case 'matchEquip': matchEquip(); break;
+    case 'stopMatch': if(S.draft && S.draft.matching) S.draft.matching.ctl.abort(); break;
     case 'schedDay': S.schedDay = v; render(); break;
     case 'editTime': openModal('editTime', id); break;
     case 'applyTime': { const t = findTask(S.draft.plan, id); t.day = document.getElementById('et-day').value; const tv = document.getElementById('et-time').value; if(tv) t.t = tv; const du = document.getElementById('et-dur'); if(du) t.dur = Math.max(0, Number(du.value)||0); closeModal(); if(t.day !== S.schedDay) toast(`Moved to ${DAY_NAME[t.day]}.`); render(); break; }
@@ -3783,10 +3910,10 @@ function upgradeSteps(plan){
   p.stepsV = 2;
   return {plan: p, n};
 }
-function applyUpgrade(){
-  const u = upgradeSteps(S.plan); if(!u) return;
-  S.plan = u.plan;
-  if(S.conn !== 'readonly') persist('plan/current', {plan: u.plan, at: Date.now(), by: S.key || 'upgrade'});
+function applyUpgrade(kitchenChanged){
+  const u = upgradeSteps(S.plan);
+  if(u) S.plan = u.plan;
+  if((u || kitchenChanged) && S.conn !== 'readonly') persist('plan/current', {plan: S.plan, at: Date.now(), by: S.key || 'upgrade'});
 }
 function validPlan(p){ return p && p.v === 2 && Array.isArray(p.tasks) && p.recipes && p.kitchen && Array.isArray(p.recipeOrder); }
 async function boot(){
@@ -3795,7 +3922,7 @@ async function boot(){
   const C = window.claude;
   const finishLocal = () => {
     S.conn = 'local'; if(!S.key) S.key = localKey();
-    const l = lsGet('tg-local2'); if(l){ S.tasks = l.tasks || {}; S.people = l.people || {}; if(validPlan(l.plan)){ S.plan = l.plan; applyUpgrade(); } }
+    const l = lsGet('tg-local2'); if(l){ S.tasks = l.tasks || {}; S.people = l.people || {}; if(validPlan(l.plan)){ const k = upgradeKitchen(l.plan); S.plan = k || l.plan; applyUpgrade(!!k); } }
     S.subs = lsGet('tg-subs') || {};
     afterIdentity(); S.ready = true; render();
   };
@@ -3829,7 +3956,7 @@ async function boot(){
     loaded(); render();
   };
   listen('plan', () => db.doc('plan/current').onSnapshot(snap => {
-    if(snap.exists && validPlan((snap.data()||{}).plan)){ S.plan = snap.data().plan; if(!snap.metadata.fromCache) applyUpgrade(); }
+    if(snap.exists && validPlan((snap.data()||{}).plan)){ const raw = snap.data().plan, k = upgradeKitchen(raw); S.plan = k || raw; if(!snap.metadata.fromCache) applyUpgrade(!!k); }
     if(!snap.metadata.fromCache){ gotPlan = true; heard(); }
     loaded(); render();
   }, e => { gotPlan = true; loaded(); listenFailed('plan', e); }));
