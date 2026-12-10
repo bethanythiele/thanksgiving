@@ -350,6 +350,7 @@ body.has-bar{--barh:76px}
 
 /* ---- v6: landing dishes, add dish, oven-first editor, Gantt timeline ---- */
 .dishpick{display:grid;gap:8px;padding:2px 0 6px 0}
+.dishpick-h{margin:10px 2px 0;font-size:var(--fs-body-sm);font-weight:600;color:var(--muted)}
 .dish{display:grid;grid-template-columns:22px 40px 1fr;gap:10px;align-items:center;background:var(--white);border:2px solid var(--yellow2);border-radius:14px;padding:8px 12px;cursor:pointer}
 .dish input{width:20px;height:20px;accent-color:var(--orange)}
 .dish .tile{width:40px;height:40px;border-radius:12px;background:var(--yellow2);color:var(--orange);display:grid;place-items:center;font-weight:700}
@@ -1185,7 +1186,7 @@ const FIREBASE_CONFIG = {
 };
 
 const FB_SDK = 'https://www.gstatic.com/firebasejs/12.12.1/';
-const APP_VERSION = 'v40 · Dec 9';
+const APP_VERSION = 'v41 · Dec 10';
 (function(){ // record what App Check pass the AI requests carry (for troubleshooting)
   const f0 = window.fetch;
   if(!f0) return;
@@ -1797,9 +1798,8 @@ function renderLanding(){
   const name = S.landingName ?? ((S.me && S.me.name) || saved.name || S.suggestedName || '');
   const myK = keyFor(name), picked = S.landingDishes || dishesOf(myK);
   const dishes = plan.recipeOrder.filter(k => plan.recipes[k]);
-  const dishList = `<div class="dishpick" role="group" aria-label="Dishes you're making">${dishes.map(k => { const o = ownerOf(k), taken = o && o !== myK;
-      return `<label class="dish${picked.includes(k)?' on':''}${taken?' taken':''}"><input type="checkbox" name="dish" value="${k}" ${picked.includes(k)?'checked':''} ${taken?'disabled':''}><span class="tile" aria-hidden="true">${esc((plan.recipes[k].short||'?').slice(0,1).toUpperCase())}</span><span><b>${esc(plan.recipes[k].short)}</b>${taken ? `<span class="sub">${esc(personName(o))} is making this</span>` : ''}</span></label>`; }).join('')}
-      <label class="dish add${S.landingNew?' on':''}"><input type="checkbox" name="newdish" ${S.landingNew?'checked':''}><span class="tile" aria-hidden="true">+</span><span><b>Add a new dish</b><span class="sub">You'll add the recipe next</span></span></label></div>`;
+  const dishList = `<div class="dishpick" role="group" aria-label="Dishes you're making"><label class="dish add${S.landingNew?' on':''}"><input type="checkbox" name="newdish" ${S.landingNew?'checked':''}><span class="tile" aria-hidden="true">+</span><span><b>Add a new dish</b><span class="sub">You'll add the recipe next</span></span></label>${dishes.length ? `<p class="dishpick-h">Or select from existing dishes</p>` : ''}${dishes.map(k => { const o = ownerOf(k), taken = o && o !== myK;
+      return `<label class="dish${picked.includes(k)?' on':''}${taken?' taken':''}"><input type="checkbox" name="dish" value="${k}" ${picked.includes(k)?'checked':''} ${taken?'disabled':''}><span class="tile" aria-hidden="true">${esc((plan.recipes[k].short||'?').slice(0,1).toUpperCase())}</span><span><b>${esc(plan.recipes[k].short)}</b>${taken ? `<span class="sub">${esc(personName(o))} is making this</span>` : ''}</span></label>`; }).join('')}</div>`;
   return `<div class="band"><span class="app-name">Thanksgiving Game Plan</span><h1 class="band-t">Hello!</h1><span class="nowpill tnum">${I_CLOCK}<span class="nowtxt">${esc(nowText())}</span></span></div>
   <main class="sheet-main"><div class="land">
     <h2 id="land-h">Welcome</h2>
