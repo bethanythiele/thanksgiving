@@ -895,6 +895,9 @@ input[type=checkbox]:disabled,input[type=radio]:disabled{opacity:.4;cursor:not-a
 .toolrow .tr-note.waiting{color:var(--warn);font-weight:600}
 h2 .opt{font-size:var(--fs-caption);font-weight:500;color:var(--muted);margin-left:6px}
 .savebar-in > span .spinner{display:inline-block;vertical-align:-3px;margin-right:6px}
+/* v53: steps that use a pot, pan or tool show as pills */
+.toolrow .tr-steps{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:-2px}
+.toolrow .tr-steps .pill{white-space:normal;max-width:100%;font-weight:500}
 </style>
 </head>
 <body>
@@ -1247,7 +1250,7 @@ const FIREBASE_CONFIG = {
 };
 
 const FB_SDK = 'https://www.gstatic.com/firebasejs/12.12.1/';
-const APP_VERSION = 'v52 · Dec 10';
+const APP_VERSION = 'v53 · Dec 10';
 (function(){ // record what App Check pass the AI requests carry (for troubleshooting)
   const f0 = window.fetch;
   if(!f0) return;
@@ -2256,14 +2259,14 @@ function equipRows(kind, list, plan){
   const waiting = new Set(equipToMatch(S.draft).map(x => x.id));
   return list.map((x, i) => {
     const users = plan.tasks.filter(t => t.who === 'mm' && !t.final && (t.uses || {})[x.id] > 0), n = users.length;
-    const note = waiting.has(x.id) ? (S.noAI ? 'Set which steps use it in each recipe\'s step editor.' : 'New. Not matched to steps yet.')
-      : n ? 'Used for ' + users.slice(0, 4).map(t => `${recipeOf(plan, t.r).short}: ${t.title}`).join(' · ') + (n > 4 ? ` · and ${n - 4} more` : '') : '';
+    const note = waiting.has(x.id) ? `<p class="tr-note waiting">${S.noAI ? 'Set which steps use it in each recipe\'s step editor.' : 'New. Not matched to steps yet.'}</p>`
+      : n ? `<div class="tr-steps" role="list" aria-label="Steps that use ${esc(x.name)}">${users.map(t => `<span class="pill neutral" role="listitem">${esc(recipeOf(plan, t.r).short)}: ${esc(t.title)}</span>`).join('')}</div>` : '';
     return `<div class="toolrow">
       <label class="field tr-name">Name<input data-b="${kind}.${i}.name" value="${esc(x.name)}" placeholder="${kind === 'pot' ? 'e.g. Big stock pot' : 'e.g. Instant Pot'}"></label>
       <label class="field tr-count">How many<input type="number" min="1" max="20" data-b="${kind}.${i}.count" data-type="num" value="${x.count}"></label>
       <div class="sub tr-uses">${n} step${n === 1 ? ' uses' : 's use'} it</div>
       <button class="btn small ghost tr-del" data-act="delEquip" data-v="${kind}" data-i="${i}">Remove</button>
-      ${note ? `<p class="tr-note${waiting.has(x.id) ? ' waiting' : ''}">${esc(note)}</p>` : ''}
+      ${note}
     </div>`;
   }).join('');
 }
