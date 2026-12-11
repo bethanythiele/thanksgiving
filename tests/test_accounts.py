@@ -116,6 +116,12 @@ class Accounts(AppTest):
         self.assertEqual(app.js("[S.view, S.me.key]"), ['helper', uid + '-riley'])
         self.assertEqual(app.stored(f'people/{uid}-riley')['role'], 'h')
 
+    def test_an_invited_co_host_who_opens_the_guest_link_joins_as_a_guest(self):
+        invited = "(() => { const mk = window.__mkStore; window.__mkStore = () => { const s = mk(); s['events/ev1'].cohostEmails = ['alex@example.com']; return s; }; })();"
+        app = self.open(NOONE, PHONE, as_google('alex-g', 'Alex Kim', 'alex@example.com') + invited + RULES_LITE, hash=f'#/join/ev1/{INVITE}')
+        self.assertEqual(app.js("[location.hash, S.view, S.conn]"), ['#/e/ev1', 'landing', 'live'])
+        self.assertIsNotNone(app.js("window.__fakeGet('events/ev1/members/alex-g')"))
+
     def test_a_link_that_was_turned_off_says_so(self):
         app = self.open(NOONE, PHONE, NEW_GUEST + RULES_LITE, hash='#/join/ev1/tok-old-link')
         self.assertIn("This invite link doesn't work", app.js(APP_TEXT))

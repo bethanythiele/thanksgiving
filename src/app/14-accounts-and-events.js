@@ -90,7 +90,8 @@ async function openHome(){
     }
   }
   const mine = lsGet('sc-events') || {};
-  H.joined = Object.entries(mine).filter(([id]) => !H.hosted.some(e => e.id === id)).map(([id, v]) => Object.assign({id}, v));
+  const me = AUTH.user && AUTH.user.uid;   // this device may have been used with another account
+  H.joined = Object.entries(mine).filter(([id, v]) => !H.hosted.some(e => e.id === id) && (!v.uid || v.uid === me)).map(([id, v]) => Object.assign({id}, v));
   H.hosted.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
   H.joined.sort((a, b) => (b.at || 0) - (a.at || 0));
   S.home = H; render();
@@ -188,7 +189,7 @@ async function createEvent(btn){
 /* ---- opening an event */
 function rememberEvent(){
   const all = lsGet('sc-events') || {};
-  all[S.eid] = {name: S.event.name || '', date: S.event.date || '', host: !!S.hostUser, at: Date.now()};
+  all[S.eid] = {name: S.event.name || '', date: S.event.date || '', host: !!S.hostUser, at: Date.now(), uid: S.uid};
   lsSet('sc-events', all);
 }
 async function openEvent(eid){
@@ -248,7 +249,9 @@ async function openInvite(eid, token){
   let invite = null, inside = false;
   try{ const s = await rootDb.doc(`events/${eid}/invites/${token}`).get(); invite = s.exists; }
   catch(e){ if(!(e && e.code === 'permission-denied')) return showPage('offline'); }
-  try{ inside = (await rootDb.doc('events/' + eid).get()).exists; }catch(e){}
+  // already in? (a host, or someone who joined before). An invited co-host can read the event but isn't in it yet.
+  try{ const ev = await rootDb.doc('events/' + eid).get(); inside = ev.exists && (ev.data().hostIds || []).includes(AUTH.user.uid); }catch(e){}
+  if(!inside){ try{ inside = (await rootDb.doc(`events/${eid}/members/${AUTH.user.uid}`).get()).exists; }catch(e){} }
   if(!inside){
     if(!invite) return showPage('badInvite');
     try{ await rootDb.doc(`events/${eid}/members/${AUTH.user.uid}`).set({invite: token, at: Date.now()}); }
