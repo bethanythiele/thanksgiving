@@ -1,0 +1,37 @@
+name: Firebase access check
+
+# Read-only: proves the FIREBASE_SERVICE_ACCOUNT secret works and prints the
+# Firestore rules that are live right now. Changes nothing.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/firebase-check.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PROJECT: thanksgiving-planner-bd998
+    steps:
+      - name: Sign in as the service account
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$SA" ]; then echo "::error::FIREBASE_SERVICE_ACCOUNT secret is missing"; exit 1; fi
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print('key type:', d.get('type'), '| project:', d.get('project_id'), '| account:', d.get('client_email'))" "$RUNNER_TEMP/sa.json"
+          gcloud auth activate-service-account --key-file="$RUNNER_TEMP/sa.json" --quiet
+          rm -f "$RUNNER_TEMP/sa.json"
+      - name: Read the live Firestore rules
+        run: |
+          TOKEN=$(gcloud auth print-access-token)
+          API=https://firebaserules.googleapis.com/v1
+          REL=$(curl -sS -H "Authorization: Bearer $TOKEN" "$API/projects/$PROJECT/releases/cloud.firestore")
+          echo "$REL" | python3 -c "import json,sys; d=json.load(sys.stdin); print('release:', json.dumps({k: d.get(k) for k in ('name','rulesetName','updateTime','error')}, indent=1))"
+          RS=$(echo "$REL" | python3 -c "import json,sys; print(json.load(sys.stdin).get('rulesetName',''))")
+          if [ -z "$RS" ]; then echo "::error::Could not read the rules release"; exit 1; fi
+          curl -sS -H "Authorization: Bearer $TOKEN" "$API/$RS" | python3 -c "import json,sys; d=json.load(sys.stdin); [print('--- ' + f['name'] + '\n' + f['content']) for f in d.get('source',{}).get('files',[])]"
