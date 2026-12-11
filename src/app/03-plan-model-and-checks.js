@@ -3,7 +3,7 @@ function recipeOf(plan, r){ return plan.recipes[r] || {name:'Kitchen', short:'Ki
 function hueOf(plan, r){ const i = plan.recipeOrder.indexOf(r); return i < 0 ? 0 : HUES[i % HUES.length]; }
 function findTask(plan, id){ return plan.tasks.find(t => t.id === id); }
 function prog(id){ return S.tasks[id] || {}; }
-function dinnerAt(plan){ return at('thu', plan.dinner); }
+function dinnerAt(plan){ return at(0, plan.dinner); }
 function len(t){ return t.oven ? t.oven.min : (t.dur || 0); }
 function sched(plan, t, live){
   if(t.final) return dinnerAt(plan);
@@ -43,7 +43,7 @@ function keyMap(plan){
     const end = at(t.day, t.t) + len(t)*M, slack = latestEnd(t) - end;
     const gatesOven = (deps[t.id] || []).some(y => y.oven);
     const heat = Object.entries(t.uses || {}).some(([k,q]) => q > 0 && toolHeat.has(k));
-    map[t.id] = !!(t.oven || gatesOven || (t.who === 'mm' && t.day === 'thu' && slack <= 10*M) || (t.who === 'mm' && heat && len(t) >= 15 && slack <= 60*M));
+    map[t.id] = !!(t.oven || gatesOven || (t.who === 'mm' && dayNum(t.day) === 0 && slack <= 10*M) || (t.who === 'mm' && heat && len(t) >= 15 && slack <= 60*M));
   }
   KEYC = {plan, map};
   return map;
@@ -90,7 +90,7 @@ function listTime(plan, t){
   return q ? q.start : dueOf(plan, t) - 1;
 }
 function displayTime(plan, t){ return listTime(plan, t); }
-function dueLabel(plan, t){ const d = dueOf(plan, t); return 'by ' + (dayOf(d) !== t.day ? fmtDT(d) : fmtTime(d)); }
+function dueLabel(plan, t){ const d = dueOf(plan, t); return 'by ' + (dayOf(d) !== dayNum(t.day) ? fmtDT(d) : fmtTime(d)); }
 const isDone = t => !!prog(t.id).done;
 const inOven = t => { const s = prog(t.id); return !!(t.oven && s.inOvenAt && !s.done); };
 const started = t => { const s = prog(t.id); return !!(s.startedAt && !s.done); };
@@ -116,6 +116,32 @@ function normUses(plan, u){
   const ids = new Set(equip(plan).map(x => x.id)), o = {};
   for(const [k, q] of Object.entries(u || {})){ const kk = isLegacyBurner(k) ? BURNER : k, n = Math.round(Number(q)); if(ids.has(kk) && n > 0) o[kk] = Math.min(9, (o[kk] || 0) + n); }
   return o;
+}
+/* Plans saved before Dec 11 named days 'wed' and 'thu'. Store day numbers instead (see dayNum).
+   Covers every place a day is kept: a step's day, and the day in from/due/at pairs, including copies kept for undo. */
+function upgradeDays(plan){
+  if(!plan) return null;
+  const old = v => v === 'wed' || v === 'thu'; let changed = false;
+  const fix = o => {
+    if(!o || typeof o !== 'object') return;
+    for(const [k, v] of Object.entries(o)){
+      if(k === 'day' && old(v)){ o[k] = dayNum(v); changed = true; }
+      else if((k === 'from' || k === 'due' || k === 'at') && Array.isArray(v) && old(v[0])){ v[0] = dayNum(v[0]); changed = true; }
+      else if(v && typeof v === 'object') fix(v);
+    }
+  };
+  const p = clone(plan); for(const t of p.tasks || []) fix(t);
+  return changed ? p : null;
+}
+/* The saved-plan format this version writes. A plan saved by a newer version (higher fmt) isn't read or overwritten:
+   the page asks to be reloaded instead, so an old open tab can't misread or undo a newer format. */
+const PLAN_FMT = 3;
+const planTooNew = p => !!(p && Number(p.fmt) > PLAN_FMT);
+/* Every format upgrade a saved plan may need, or null if it's current */
+function upgradeFormat(raw){
+  let p = upgradeKitchen(raw) || raw; p = upgradeDays(p) || p;
+  if(p.fmt !== PLAN_FMT){ if(p === raw) p = clone(raw); p.fmt = PLAN_FMT; }
+  return p === raw ? null : p;
 }
 /* Plans saved before Dec 10 kept burners, pots, pans and tools in one list. Split them up. */
 function upgradeKitchen(plan){
@@ -177,7 +203,7 @@ function planIssues(plan){
 }
 function plannedFinish(plan){
   let m = dinnerAt(plan);
-  for(const t of plan.tasks) if(t.who === 'mm' && t.day === 'thu' && !t.optional && !t.final) m = Math.max(m, endOf(plan, t));
+  for(const t of plan.tasks) if(t.who === 'mm' && dayNum(t.day) === 0 && !t.optional && !t.final) m = Math.max(m, endOf(plan, t));
   return m;
 }
 

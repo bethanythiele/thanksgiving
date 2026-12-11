@@ -52,6 +52,8 @@ SCREENS = [
   ('m-pretend', HOST, "S.view='dashboard'; render(); openModal('pretend');"),
   ('rehearsing', HOST, "S.view='dashboard';"),
   ('helperDone', HELPER, "S.view='helper';"),
+  ('fourDays', HOST, "const p = clone(S.plan); findTask(p,'w-rub').day = -3; findTask(p,'w-aromatics').day = -2; S.plan = p; S.view='dashboard';"),
+  ('fourDaysSchedule', HOST, "const p = clone(S.plan); findTask(p,'w-rub').day = -3; findTask(p,'w-aromatics').day = -2; S.plan = p; go('schedule');"),
 ]
 
 

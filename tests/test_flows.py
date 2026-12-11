@@ -156,6 +156,55 @@ class Hardening(AppTest):
         app.errors.clear()
 
 
+# A plan saved before Dec 11: days named 'wed'/'thu' and no time zone
+OLD_PLAN = """(() => { const make = window.__mkSeed; window.__mkSeed = () => { const s = make(), p = s['plan/current'].plan;
+  delete p.tz; delete p.fmt; const back = d => d === 0 ? 'thu' : 'wed';
+  for (const t of p.tasks) { t.day = back(t.day); if (t.from) t.from[0] = back(t.from[0]); if (t.due) t.due[0] = back(t.due[0]); }
+  return s; }; })();"""
+
+
+class Days(AppTest):
+    def days_stored(self, app):
+        plan = app.stored('plan/current')['plan']
+        return sorted({t['day'] for t in plan['tasks']}), plan.get('tz')
+
+    def test_the_host_opening_an_old_plan_upgrades_it_and_records_the_time_zone(self):
+        app = self.open(HOST, WEB, OLD_PLAN, tz='America/Chicago')
+        app.page.wait_for_timeout(300)
+        self.assertEqual(self.days_stored(app), ([-1, 0], 'America/Chicago'))
+        self.assertIn('Thursday', app.js("document.getElementById('app').innerText"))
+
+    def test_a_helper_opening_an_old_plan_upgrades_it_but_leaves_the_time_zone_to_the_host(self):
+        app = self.open(HELPER, PHONE, OLD_PLAN)
+        app.page.wait_for_timeout(300)
+        self.assertEqual(self.days_stored(app), ([-1, 0], None))
+
+    def test_a_phone_in_another_time_zone_sees_the_meal_clock(self):
+        far = "(() => { const make = window.__mkSeed; window.__mkSeed = () => { const s = make(); s['plan/current'].plan.tz = 'America/Los_Angeles'; return s; }; })();"
+        app = self.open(HELPER, PHONE, far, tz='America/New_York')
+        self.assertEqual(app.js("[fmtTime(dinnerAt(S.plan)), new Date(dinnerAt(S.plan)).toISOString()]"), ['5:00 PM', '2026-11-27T01:00:00.000Z'])
+
+    def test_a_plan_saved_by_a_newer_version_asks_for_a_reload_and_is_not_overwritten(self):
+        newer = "(() => { const make = window.__mkSeed; window.__mkSeed = () => { const s = make(); s['plan/current'].plan.fmt = 99; return s; }; })();"
+        app = self.open(HOST, PHONE, newer)
+        self.assertIn('Reload to see the latest plan', app.js("document.getElementById('app').innerText"))
+        app.run("savePlan(Object.assign(clone(DEFAULT_PLAN), {dinner: '18:00'}));")
+        app.page.wait_for_timeout(200)
+        plan = app.stored('plan/current')['plan']
+        self.assertEqual((plan['fmt'], plan['dinner']), (99, '17:00'))
+
+    def test_a_three_day_plan_shows_each_day_and_carries_unfinished_steps_forward(self):
+        app = self.open(HOST, WEB)
+        app.run("const p = clone(S.plan); findTask(p, 't-potatoes').day = -2; savePlan(p); S.view = 'dashboard'; render();")
+        names = app.js("[...document.querySelectorAll('.daypick button')].map(b => b.textContent)")
+        self.assertEqual(names, ['Tuesday', 'Wednesday', 'Thursday'])
+        self.assertIn('From Tuesday', app.js("document.getElementById('app').innerText"))
+        app.run("go('schedule');")
+        self.assertEqual(app.js("[...document.querySelectorAll('.daypick button')].map(b => b.textContent)"), names)
+        app.run("const p = clone(S.plan); findTask(p, 'w-aromatics').day = -4; savePlan(p); S.view = 'dashboard'; render();")
+        self.assertEqual(app.js("[...document.querySelectorAll('.daypick button')].map(b => b.textContent)"), ['Sun', 'Tue', 'Wed', 'Thu'])
+
+
 def tearDownModule():
     shutdown()
 

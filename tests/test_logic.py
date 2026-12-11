@@ -111,11 +111,40 @@ class PlanLogic(unittest.TestCase):
     # --- dates follow the plan's dinner date
     def test_day_labels_follow_the_dinner_date(self):
         r = self.js("""const keep = S.plan.date; S.plan.date = '2026-12-25';
-            const out = [DAY_LABEL.wed, DAY_LABEL.thu, new Date(at('thu', '17:00')).toISOString().slice(0, 10), dayOf(at('wed', '09:00'))];
+            const out = [DAY_LABEL[-1], DAY_LABEL[0], DAY_NAME[-2], DAY_LABEL.wed, dayOf(at(-1, '09:00')), dayOf(at(-3, '23:59')), dayOf(at(0, '23:59'))];
             S.plan.date = keep; return out;""")
-        self.assertEqual(r, ['Thursday, Dec 24', 'Friday, Dec 25', '2026-12-25', 'wed'])
+        self.assertEqual(r, ['Thursday, Dec 24', 'Friday, Dec 25', 'Wednesday', 'Thursday, Dec 24', -1, -3, 0])
 
     # --- text from people and the AI is escaped before it reaches the page
+    def test_old_day_names_become_day_numbers(self):
+        r = self.js("""
+            const old = JSON.parse(JSON.stringify(DEFAULT_PLAN)), back = d => d === 0 ? 'thu' : 'wed';
+            for (const t of old.tasks) { t.day = back(t.day); if (t.from) t.from[0] = back(t.from[0]); if (t.due) t.due[0] = back(t.due[0]); }
+            const up = upgradeFormat(old);
+            return [JSON.stringify(up.tasks) === JSON.stringify(DEFAULT_PLAN.tasks), upgradeDays(DEFAULT_PLAN), old.tasks[0].day];""")
+        self.assertEqual(r, [True, None, 'wed'])
+
+    def test_a_meal_can_have_any_number_of_prep_days(self):
+        r = self.js("""
+            const p = JSON.parse(JSON.stringify(DEFAULT_PLAN)); p.tasks[0].day = -3;
+            const opts = [...new DOMParser().parseFromString(daySelect('id="x"', -1, p), 'text/html').querySelectorAll('option')].map(o => o.textContent);
+            return [planDays(p), opts, dayNum(-9), dayNum('x'), dayNum('-2'), dayNum(3)];""")
+        self.assertEqual(r, [[-3, -1, 0], ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday'], -6, 0, -2, 0])
+
+    def test_times_are_the_clock_where_the_meal_is_not_the_phone(self):
+        r = self.js("""
+            const keep = S.plan, out = [];
+            S.plan = Object.assign(clone(keep), {tz: 'America/New_York'});
+            out.push(new Date(at(0, '17:00')).toISOString(), fmtTime(at(0, '17:00')), dayOf(at(-1, '23:30')), hm(at(-2, '06:15')));
+            // the day clocks change: each side of it still reads 9:00 AM
+            S.plan = Object.assign(clone(keep), {tz: 'America/Los_Angeles', date: '2026-03-08'});
+            out.push(new Date(at(-1, '09:00')).toISOString(), new Date(at(0, '09:00')).toISOString(), hm(at(0, '09:00')));
+            S.plan = Object.assign(clone(keep), {tz: 'Not/AZone'});
+            out.push(planTZ() === DEVICE_TZ);
+            S.plan = keep; return out;""")
+        self.assertEqual(r, ['2026-11-26T22:00:00.000Z', '5:00 PM', -1, '06:15',
+                             '2026-03-07T17:00:00.000Z', '2026-03-08T16:00:00.000Z', '09:00', True])
+
     def test_esc(self):
         self.assertEqual(self.js("return esc(`<img src=x onerror=\"alert(1)\">&'`);"), '&lt;img src=x onerror=&quot;alert(1)&quot;&gt;&amp;&#39;')
 

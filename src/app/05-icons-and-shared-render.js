@@ -130,7 +130,7 @@ function taskRow(t, opts={}){
   const open = opts.forceOpen ? true : opts.open ? !S.collapsed.has(t.id) : S.expanded.has(t.id);
   const sc = displayTime(plan, t);
   const chips = [];
-  if(opts.carry) chips.push(`<span class="chip late">${I_LATE}From ${DAY_NAME.wed}</span>`);
+  if(opts.carry) chips.push(`<span class="chip late">${I_LATE}From ${DAY_NAME[t.day]}</span>`);
   if(opts.showRecipe !== false) chips.push(`<span class="chip" style="--h:${hueOf(plan,t.r)}">${esc(recipeOf(plan,t.r).short)}</span>`);
   const keyStep = isHost() && !done && !t.final && isKey(plan, t);
   if(keyStep) chips.unshift(`<span class="chip keychip" data-tip="${esc(KEY_TIP)}">${I_KEY}Key step<span class="sr">: ${esc(KEY_TIP)}</span></span>`);
@@ -188,6 +188,7 @@ function taskRow(t, opts={}){
   </div>`;
 }
 function banner(){
+  if(S.tooNew) return `<div class="banner"><div class="banner-act"><span>Sous Crew was updated on another device. Reload to see the latest plan.</span><button class="btn small" data-act="crashReload">Reload</button></div></div>`;
   const msg = {
     local:'Not connected to the shared plan, so progress is saving on this device only.',
     stale:'Can\'t reach the shared plan right now. What you see may be out of date.',

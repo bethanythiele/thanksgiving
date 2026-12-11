@@ -76,7 +76,7 @@ document.addEventListener('click', e => {
     case 'start': saveTask(id, {startedAt: now()}); break;
     case 'unstart': saveTask(id, {startedAt: null}); break;
     case 'ovenTime': openModal('ovenTime', id); break;
-    case 'saveOven': { const val = document.getElementById('oven-time').value; closeModal(); if(val){ const [h,m] = val.split(':').map(Number); const d = new Date(now()); d.setHours(h, m, 0, 0); saveTask(id, {inOvenAt: d.getTime(), done:false}); } break; }
+    case 'saveOven': { const val = document.getElementById('oven-time').value; closeModal(); if(val){ const [h,m] = val.split(':').map(Number), p = zoneParts(now()); saveTask(id, {inOvenAt: zonedMs(p.y, p.mo, p.d, h, m, planTZ()), done:false}); } break; }
     case 'unoven': saveTask(id, {inOvenAt:null, midDone:false}); break;
     case 'out': saveTask(id, {done:true, outAt:now(), doneAt:now(), doneBy:S.key}); break;
     case 'mid': saveTask(id, {midDone:true}); break;
@@ -99,7 +99,7 @@ document.addEventListener('click', e => {
     case 'askRemoveRecipe': openModal('removeRecipe', id); break;
     case 'removeRecipe': { const p = clone(plan); delete p.recipes[id]; p.recipeOrder = p.recipeOrder.filter(k=>k!==id); p.tasks = p.tasks.filter(t=>t.r!==id); for(const t of p.tasks){ if(t.for && !findTask(p, t.for.id)){ const d = dueOf(plan, t); t.due = [dayOf(d), hm(d)]; delete t.for; } if(t.needs) t.needs = t.needs.filter(n => findTask(p, n)); } S.draft = null; savePlan(p); closeModal(); S.view = 'recipesAdmin'; render(); toast('Recipe removed.'); break; }
     case 'openTask': S.openTask = S.openTask === id ? null : id; render(); break;
-    case 'addTask': { const t = {id: rid('x-'), r: S.draft.recipeId, day:'thu', t:'12:00', dur:15, who:'mm', title:'New step', steps:[], uses:{}}; S.draft.plan.tasks.push(t); S.openTask = t.id; render(); break; }
+    case 'addTask': { const t = {id: rid('x-'), r: S.draft.recipeId, day:0, t:'12:00', dur:15, who:'mm', title:'New step', steps:[], uses:{}}; S.draft.plan.tasks.push(t); S.openTask = t.id; render(); break; }
     case 'delTask': S.draft.plan.tasks = S.draft.plan.tasks.filter(t => t.id !== id); render(); break;
     case 'addGroup': S.draft.plan.recipes[S.draft.recipeId].ingredients.push({g:'New group', items:[]}); render(); break;
     case 'delGroup': S.draft.plan.recipes[S.draft.recipeId].ingredients.splice(Number(el.dataset.i),1); render(); break;
@@ -111,7 +111,7 @@ document.addEventListener('click', e => {
     case 'stopMatch': if(S.draft && S.draft.matching) S.draft.matching.ctl.abort(); break;
     case 'schedDay': S.schedDay = v; render(); break;
     case 'editTime': openModal('editTime', id); break;
-    case 'applyTime': { const t = findTask(S.draft.plan, id); t.day = document.getElementById('et-day').value; const tv = document.getElementById('et-time').value; if(tv) t.t = tv; const du = document.getElementById('et-dur'); if(du) t.dur = Math.max(0, Number(du.value)||0); closeModal(); if(t.day !== S.schedDay) toast(`Moved to ${DAY_NAME[t.day]}.`); render(); break; }
+    case 'applyTime': { const t = findTask(S.draft.plan, id); t.day = dayNum(document.getElementById('et-day').value); const tv = document.getElementById('et-time').value; if(tv) t.t = tv; const du = document.getElementById('et-dur'); if(du) t.dur = Math.max(0, Number(du.value)||0); closeModal(); if(t.day !== S.schedDay) toast(`Moved to ${DAY_NAME[t.day]}.`); render(); break; }
     case 'discard': if(S.draft){ if(S.draft.mode === 'new'){ S.draft = null; go(isHost() ? 'recipes' : homeView(), true); toast('Dish not added.'); break; } S.draft.plan = clone(S.draft.base); if(S.draft.kind==='dinner') S.draft.shift = true; render(); toast('Changes discarded.'); } break;
     case 'saveDraft': { if(!S.draft) break; const nv = commitDraft(); if(nv){ S.view = nv; window.scrollTo(0,0); } render(); break; }
     case 'saveAndGo': if(S.draft && S.draft.kind === 'chat') chatSettle('applied'); if(S.draft && (dirty() || S.draft.mode === 'new')) commitDraft(); S.draft = null; afterLeave(v); break;
@@ -140,10 +140,10 @@ document.addEventListener('click', e => {
     case 'manualRecipe': manualRecipe(); break;
     case 'fixAI': aiPropose('fix'); break;
     case 'zoom': S.zoom = v; render(); break;
-    case 'addOvenStep': { const t = {id: rid('x-'), r: S.draft.recipeId, day:'thu', t:'15:00', dur:30, who:'mm', title:'Bake', steps:[], uses:{}, oven:{temp:350, slots:1, min:30, max:35, check:''}}; S.draft.plan.tasks.push(t); render(); break; }
+    case 'addOvenStep': { const t = {id: rid('x-'), r: S.draft.recipeId, day:0, t:'15:00', dur:30, who:'mm', title:'Bake', steps:[], uses:{}, oven:{temp:350, slots:1, min:30, max:35, check:''}}; S.draft.plan.tasks.push(t); render(); break; }
     case 'discardAndGo': if(S.draft && S.draft.kind === 'chat') chatSettle('undone'); S.draft = null; afterLeave(v); break;
     case 'pretend': openModal('pretend'); break;
-    case 'savePretend': { const val = document.getElementById('pretend-time').value; if(val){ const was = !!S.pretend; S.pretend = {at:new Date(val).getTime(), setAt:Date.now()}; lsSet('tg-pretend', S.pretend); closeModal(); render(); toast(was ? 'Pretend time changed.' : 'Rehearsing. Turn it off from the banner or the menu.'); } break; }
+    case 'savePretend': { const val = document.getElementById('pretend-time').value; if(val){ const was = !!S.pretend; const [dp, tp] = val.split('T'), [py, pm, pd] = dp.split('-').map(Number), [ph, pmi] = (tp || '00:00').split(':').map(Number); S.pretend = {at: zonedMs(py, pm, pd, ph || 0, pmi || 0, planTZ()), setAt:Date.now()}; lsSet('tg-pretend', S.pretend); closeModal(); render(); toast(was ? 'Pretend time changed.' : 'Rehearsing. Turn it off from the banner or the menu.'); } break; }
     case 'realtime': { const sw = document.querySelector('.sw[data-act=realtime]'); if(sw) sw.setAttribute('aria-checked', 'false'); S.pretend = null; lsSet('tg-pretend', null); setTimeout(() => { closeModal(); render(); toast('Rehearse is off. Back to real time.'); }, sw ? 180 : 0); break; }
     case 'askReset': openModal('reset'); break;
     case 'doReset': resetAll(); closeModal(); break;

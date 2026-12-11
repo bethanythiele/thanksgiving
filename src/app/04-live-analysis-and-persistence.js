@@ -12,7 +12,7 @@ function projection(){
   const plan = S.plan, nowMs = now(), dz = dinnerAt(plan);
   let slip = 0;
   for(const t of plan.tasks){
-    if(t.day !== 'thu' || t.who !== 'mm' || t.optional || t.final || isDone(t)) continue;
+    if(dayNum(t.day) !== 0 || t.who !== 'mm' || t.optional || t.final || isDone(t)) continue;
     const sc = sched(plan, t, true); if(sc < dz - 150*60000) continue;
     const s = prog(t.id); let late = 0;
     if(t.oven && s.inOvenAt) late = s.inOvenAt - sc;
@@ -86,8 +86,9 @@ function saveTask(id, patch){
   S.tasks[id] = next; persist('tasks/' + id, next); render();
 }
 function savePerson(key, data){ S.people[key] = Object.assign({}, S.people[key], data); persist('people/' + key, S.people[key]); }
-function savePlan(plan){ if(plan && plan.kitchen && plan.kitchen.burners != null) for(const t of plan.tasks || []) if(t.uses) t.uses = normUses(plan, t.uses); S.plan = plan; persist('plan/current', {plan, at: Date.now(), by: S.key}); render(); }
+function savePlan(plan){ if(S.tooNew) return; const ud = upgradeDays(plan); if(ud) plan = ud; if(plan) plan.fmt = PLAN_FMT; if(plan && !plan.tz && isHost()) plan.tz = DEVICE_TZ; if(plan && plan.kitchen && plan.kitchen.burners != null) for(const t of plan.tasks || []) if(t.uses) t.uses = normUses(plan, t.uses); S.plan = plan; persist('plan/current', {plan, at: Date.now(), by: S.key}); render(); }
 function persist(path, data){
+  if(S.tooNew && path === 'plan/current') return;
   if(!db){ lsSet('tg-local2', {tasks:S.tasks, people:S.people, plan:S.plan}); lsSet('tg-subs', S.subs); return; }
   const q = queues[path] || (queues[path] = {busy:false, next:null});
   q.next = JSON.parse(JSON.stringify(data)); if(!q.busy) drain(path);

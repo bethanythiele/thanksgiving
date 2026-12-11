@@ -67,10 +67,12 @@ function importDish(){
   S.add = null; S.openTask = null; S.view = 'editRecipe'; render(); window.scrollTo(0,0);
 }
 
+/* How the Assistant reads days (see dayNum) */
+function daysForAI(){ return `Days are numbers counted from dinner day: 0 is dinner day (${DAY_LABEL[0]}), -1 is the day before (${DAY_NAME[-1]}), -2 is two days before (${DAY_NAME[-2]}), and so on back to -${MAX_PREP_DAYS}.`; }
 function scheduleSummary(plan, skipRecipe){
   return plan.tasks.filter(t => t.who==='mm' && !t.final && t.r !== skipRecipe).sort((a,b)=>sched(plan,a)-sched(plan,b)).map(t => {
     const s = sched(plan,t), e = endOf(plan,t), u = Object.entries(t.uses||{}).filter(([,q])=>q>0).map(([k,q])=>k+(q>1?'×'+q:'')).join(',');
-    return `- ${t.day} ${hm(s)}-${hm(e)}${t.oven ? ` OVEN ${t.oven.temp}F ${t.oven.slots||1} oven space(s)` : ''}${u ? ' uses '+u : ''} | ${recipeOf(plan,t.r).short}: ${t.title}`;
+    return `- day ${dayNum(t.day)} ${hm(s)}-${hm(e)}${t.oven ? ` OVEN ${t.oven.temp}F ${t.oven.slots||1} oven space(s)` : ''}${u ? ' uses '+u : ''} | ${recipeOf(plan,t.r).short}: ${t.title}`;
   }).join('\n');
 }
 const STEP_RULE = `Every step must stand on its own, for someone who never opens the recipe. Name each ingredient it uses with its amount (write "1 can (15 oz) tomato sauce, ⅓ cup maple syrup, …", never "the sauce ingredients" or "the spice mix"), plus the heat or oven temperature, the pot, pan or tool, how long, and how to tell it's done. If a helper prepped something earlier, still name it with its amount. Keep the recipe's exact quantities. Short, imperative lines someone can follow at the counter.`;
@@ -84,17 +86,17 @@ Only put a pot, pan or tool in "uses" when the step needs that exact item. The c
 }
 function recipePrompt(text, hasImages){
   const plan = S.plan;
-  return `You are planning a home Thanksgiving dinner. Read the recipe ${hasImages ? 'in the attached photo(s)' : 'below'} and turn it into structured data plus a cooking schedule that fits around the existing plan.
+  return `You are planning a big home-cooked meal for a group. Read the recipe ${hasImages ? 'in the attached photo(s)' : 'below'} and turn it into structured data plus a cooking schedule that fits around the existing plan.
 
-DINNER: ${DAY_LABEL.thu} at ${plan.dinner} (24h). Cooking happens on ${DAY_NAME.wed} ("wed", the day before) and ${DAY_NAME.thu} ("thu", dinner day).
+DINNER: ${DAY_LABEL[0]} at ${plan.dinner} (24h). ${daysForAI()}
 KITCHEN: ${kitchenSummary(plan)}
 EXISTING COOK STEPS (day start-end, oven, tools | dish: step):
 ${scheduleSummary(plan) || '(none yet)'}
 
 RULES
 - Split the recipe into timed cook steps (who "mm") done by the dish's cook, and simple prep jobs (who "h") for helpers: chopping, peeling, measuring, grating, zesting, setting out ingredients, lining pans, washing up. Helpers never do oven work, stovetop cooking, tasting or seasoning decisions.
-- Do on ${DAY_NAME.wed} whatever the recipe allows to be made ahead (doughs, fillings, sauces, chilling, braises, pies). Do day-of steps on ${DAY_NAME.thu} so the dish is ready, hot or fresh at dinner.
-- The dish must be ready by dinner; its last steps end at or just before ${plan.dinner} on ${DAY_NAME.thu}.
+- Make ahead whatever the recipe allows (doughs, fillings, sauces, chilling, braises, pies), usually on day -1. Use earlier days only when the recipe needs the time, like a 2-day brine or a long rest. Do day-of steps on day 0 so the dish is ready, hot or fresh at dinner.
+- The dish must be ready by dinner; its last steps end at or just before ${plan.dinner} on day 0.
 - Every oven step needs temp (F), min and max minutes, oven spaces (a sheet pan, casserole dish or pie each take one) and how to tell it's done. Do not overlap existing oven steps that use a different temperature, and never need more than ${plan.kitchen.ovenSpots} spaces at once.
 - Do not book burners, pots, pans or tools beyond their count at the same time as existing steps. Use only the ids given.
 - Helper jobs: "for" is the exact title of the cook step they prepare for, "before" is how many minutes before that step it must be done, "from" is the earliest day and time they can start.
@@ -103,7 +105,7 @@ RULES
 - Times are 24h "HH:MM" in multiples of 5. Minutes are whole numbers.
 
 Reply with only JSON in this shape:
-{"name":"Full dish name","short":"1-2 word name","meta":["yield","oven temp and time","make-ahead note"],"notes":["anything the cook must not miss"],"ingredients":[{"g":"group name","items":["1 cup flour"]}],"steps":[{"h":"short title","x":"instructions"}],"tasks":[{"title":"","who":"mm","key":true,"day":"thu","t":"14:00","dur":20,"steps":["line"],"uses":{"burner":1},"oven":{"temp":350,"min":40,"max":45,"slots":1,"check":"golden and set"},"for":null,"before":0,"from":["thu","08:00"]}]}
+{"name":"Full dish name","short":"1-2 word name","meta":["yield","oven temp and time","make-ahead note"],"notes":["anything the cook must not miss"],"ingredients":[{"g":"group name","items":["1 cup flour"]}],"steps":[{"h":"short title","x":"instructions"}],"tasks":[{"title":"","who":"mm","key":true,"day":0,"t":"14:00","dur":20,"steps":["line"],"uses":{"burner":1},"oven":{"temp":350,"min":40,"max":45,"slots":1,"check":"golden and set"},"for":null,"before":0,"from":[0,"08:00"]}]}
 Use "oven": null for steps that don't use the oven. If this isn't a recipe, reply {"error":"what's wrong, in one short sentence"}.
 ${hasImages ? '' : `\nRECIPE:\n"""\n${text.slice(0, 60000)}\n"""`}`;
 }
@@ -116,12 +118,12 @@ function aiTasks(list, k, plan){
   const items = (Array.isArray(list) ? list : []).slice(0, 40).map((x, i) => { const id = 'x-' + k.slice(2) + '-' + i + Math.random().toString(36).slice(2,5); byTitle[str(x.title).toLowerCase()] = id; return {x, id}; });
   let prevCook = null;
   return items.map(({x, id}) => {
-    const day = x.day === 'wed' ? 'wed' : 'thu', t = validHM(x.t) || '12:00';
+    const day = dayNum(x.day), t = validHM(x.t) || '12:00';
     const base = {id, r:k, day, t, title: str(x.title) || 'Step', steps: arr(x.steps)};
     if(x.key === true && x.who !== 'h') base.key = true;
     if(x.who === 'h'){
       const d = clampInt(x.dur, 1, 240, 10), f = x.for && byTitle[str(x.for).toLowerCase()];
-      const from = Array.isArray(x.from) && validHM(x.from[1]) ? [x.from[0] === 'wed' ? 'wed' : 'thu', validHM(x.from[1])] : [day, '08:00'];
+      const from = Array.isArray(x.from) && validHM(x.from[1]) ? [dayNum(x.from[0]), validHM(x.from[1])] : [day, '08:00'];
       return Object.assign(base, {who:'h', dur:d, from}, f ? {for:{id:f, before: clampInt(x.before, -60, 600, 0)}} : {due:[day, fromMin(toMin(t) + d)]});
     }
     const uses = normUses(plan, x.uses);

@@ -15,7 +15,7 @@ function impactHtml(){
     else { const a = dueOf(base,b), z = dueOf(plan,t); if(a !== z) moved.push(`Helper deadline "${t.title}": by ${fmtDT(a)} → by ${fmtDT(z)}`); }
   }
   for(const b of base.tasks) if(!findTask(plan, b.id)) moved.push(`Removed: "${b.title}"`);
-  if((plan.date || DEFAULT_DATE) !== (base.date || DEFAULT_DATE)) moved.unshift(`Dinner moves to ${DAY_LABEL.thu}. Every step moves with it, and make-ahead prep moves to ${DAY_NAME.wed}.`);
+  if((plan.date || DEFAULT_DATE) !== (base.date || DEFAULT_DATE)) moved.unshift(`Dinner moves to ${DAY_LABEL[0]}. Every step moves with it, and make-ahead prep moves to the days before.`);
   const finishLine = pf > goal ? `<span class="pill crit">Food ready ${esc(fmtTime(pf))}, ${dur(mins(pf-goal))} after your ${esc(fmtTime(goal))} goal</span>` : `<span class="pill good">Everything ready by ${esc(fmtTime(goal))}</span>`;
   return `<div class="impact">
     <div class="card-h"><h2>What this changes</h2>${dirty() ? '<span class="pill warn">Not saved</span>' : '<span class="pill neutral">No changes yet</span>'}</div>
@@ -73,7 +73,7 @@ function taskForm(plan, t){
       <label class="field">Key step<select data-b="${P}keyMode" data-struct="1"><option value="" ${t.key == null ? 'selected' : ''}>Automatic (${keyMap(plan)[t.id] && t.key == null ? 'yes' : t.key == null ? 'no' : '…'})</option><option value="yes" ${t.key === true ? 'selected' : ''}>Yes, it's key</option><option value="no" ${t.key === false ? 'selected' : ''}>No</option></select></label>
       <label class="field">Who does it<select data-b="${P}who" data-struct="1"><option value="mm" ${t.who==='mm'?'selected':''}>Host-only (or the dish's owner)</option><option value="h" ${t.who==='h'?'selected':''}>Helper job</option></select></label>
       ${t.who==='mm' ? `
-        <label class="field">Day<select data-b="${P}day"><option value="wed" ${t.day==='wed'?'selected':''}>${DAY_NAME.wed}</option><option value="thu" ${t.day==='thu'?'selected':''}>${DAY_NAME.thu}</option></select></label>
+        <label class="field">Day${daySelect(`data-b="${P}day"`, t.day, plan)}</label>
         <label class="field">Start time<input type="time" data-b="${P}t" value="${esc(t.t)}" ${t.final?'disabled':''}></label>
         ${t.oven ? '' : `<label class="field">Minutes<input type="number" min="0" max="600" data-b="${P}dur" data-type="num" value="${t.dur||0}"></label>`}
         <label class="field check-field"><input type="checkbox" data-b="${P}ovenOn" data-struct="1" ${t.oven?'checked':''}> Uses the oven</label>
@@ -87,10 +87,10 @@ function taskForm(plan, t){
         ${tools.length ? `<fieldset class="field wide tools"><legend>Pots, pans and tools it ties up</legend>${tools.map(x=>`<label class="toolq">${esc(x.name || 'Unnamed')}<input type="number" min="0" max="9" data-b="${P}uses.${x.id}" data-type="num" value="${(t.uses||{})[x.id]||0}"></label>`).join('')}</fieldset>` : ''}
       ` : `
         <label class="field">Minutes it takes<input type="number" min="1" max="240" data-b="${P}dur" data-type="num" value="${t.dur||5}"></label>
-        <label class="field">Earliest day<select data-b="${P}from.0"><option value="wed" ${(t.from||[])[0]==='wed'?'selected':''}>${DAY_NAME.wed}</option><option value="thu" ${(t.from||[])[0]==='thu'?'selected':''}>${DAY_NAME.thu}</option></select></label>
+        <label class="field">Earliest day${daySelect(`data-b="${P}from.0"`, (t.from||[])[0], plan)}</label>
         <label class="field">Earliest time<input type="time" data-b="${P}from.1" value="${esc((t.from||[])[1]||'08:00')}"></label>
         <label class="field wide">Needed for<select data-b="${P}for.id" data-struct="1"><option value="">A fixed time</option>${mmTasks.map(x=>`<option value="${x.id}" ${(t.for||{}).id===x.id?'selected':''}>${esc(DAY_SHORT[x.day]+' '+fmtTime(sched(plan,x))+' · '+x.title)}</option>`).join('')}</select></label>
-        ${(() => { const due = dueOf(plan, t), dsel = b => `<select data-b="${P}${b}"><option value="wed" ${dayOf(due)==='wed'?'selected':''}>${DAY_NAME.wed}</option><option value="thu" ${dayOf(due)==='thu'?'selected':''}>${DAY_NAME.thu}</option></select>`;
+        ${(() => { const due = dueOf(plan, t), dsel = b => daySelect(`data-b="${P}${b}"`, dayOf(due), plan);
           return t.for && t.for.id
             ? `<label class="field">Needed by<span class="sub" style="font-weight:400">Day · moves with that step</span>${dsel('forAt.day')}</label><label class="field">&nbsp;<span class="sub" style="font-weight:400">Time</span><input type="time" data-b="${P}forAt.time" value="${esc(hm(due))}"></label>`
             : `<label class="field">Needed by<span class="sub" style="font-weight:400">Day</span>${dsel('due.0')}</label><label class="field">&nbsp;<span class="sub" style="font-weight:400">Time</span><input type="time" data-b="${P}due.1" value="${esc(hm(due))}"></label>`; })()}
@@ -121,7 +121,7 @@ function renderEditRecipe(){
       <div class="ovengrid">
         <label class="field big-num">Temperature<span class="unit-in"><input type="number" min="150" max="550" step="5" data-b="${P}oven.temp" data-type="num" value="${t.oven.temp}"><i>°F</i></span></label>
         <label class="field big-num bake">Bake time<span class="unit-in"><input type="number" min="1" max="720" data-b="${P}oven.min" data-type="num" value="${t.oven.min}"><i>to</i><input type="number" min="1" max="720" data-b="${P}oven.max" data-type="num" value="${t.oven.max}"><i>min</i></span></label>
-        <label class="field">Day<select data-b="${P}day"><option value="wed" ${t.day==='wed'?'selected':''}>${DAY_NAME.wed}</option><option value="thu" ${t.day==='thu'?'selected':''}>${DAY_NAME.thu}</option></select></label>
+        <label class="field">Day${daySelect(`data-b="${P}day"`, t.day, plan)}</label>
         <label class="field">Goes in at<input type="time" data-b="${P}t" value="${esc(t.t)}"></label>
         <label class="field">Oven spaces<input type="number" min="1" max="8" data-b="${P}oven.slots" data-type="num" value="${t.oven.slots||1}"></label>
         <label class="field">Done when<input data-b="${P}oven.check" value="${esc(t.oven.check||'')}"></label>
@@ -161,7 +161,7 @@ function renderEditRecipe(){
 /* The Assistant reads every cook step and picks the ones that tie up each new pot, pan or tool. */
 function equipPrompt(plan, items){
   const steps = plan.tasks.filter(t => t.who === 'mm' && !t.final).map(t => `- ${t.id} | ${recipeOf(plan, t.r).short} | ${t.title} | ${(t.steps || []).join(' ')}`).join('\n');
-  return `You are helping plan a home Thanksgiving dinner. The cook listed pots, pans and tools they could run short of. For each item, find the cook steps that tie it up.
+  return `You are helping plan a big home-cooked meal. The cook listed pots, pans and tools they could run short of. For each item, find the cook steps that tie it up.
 
 ITEMS (id | name | how many the cook has):
 ${items.map(x => `- ${x.id} | ${str(x.name)} | ${x.count}`).join('\n')}
@@ -256,10 +256,10 @@ function renderDinner(){
   return editorPage('Dinner time', 'Set when dinner hits the table, or rehearse the day at a pretend time.', body);
 }
 /* Rehearse: a pretend clock on this device only. Progress you check off still saves for real. */
-function pretendRange(){ const w = dayDate('wed'), t = dayDate('thu'); w.setDate(w.getDate() - 1); t.setDate(t.getDate() + 1); return [isoDay(w) + 'T00:00', isoDay(t) + 'T00:00']; }
+function pretendRange(){ const [y,m,d] = dayYMD(0), u = new Date(Date.UTC(y, m - 1, d + 1)); return [ymdStr(dayYMD(planDays()[0] - 1)) + 'T00:00', ymdStr([u.getUTCFullYear(), u.getUTCMonth() + 1, u.getUTCDate()]) + 'T00:00']; }
 function rehearseCard(){
-  const d = new Date(S.pretend ? now() : at('thu', '15:20')), [lo, hi] = pretendRange();
-  const val = `${isoDay(d)}T${hm(d.getTime())}`;
+  const ms = S.pretend ? now() : at(0, '15:20'), p = zoneParts(ms), [lo, hi] = pretendRange();
+  const val = `${ymdStr([p.y, p.mo, p.d])}T${hm(ms)}`;
   return `<section class="card" aria-labelledby="rh-h"><div class="card-h"><h2 id="rh-h">Rehearse</h2>${S.pretend ? '<span class="pill warn">On</span>' : ''}</div>
     <p class="sub" style="margin:0">Practice the day at a pretend time and see what every screen would show. The pretend clock keeps running, and only this device sees it. Anything you check off still counts for everyone.</p>
     <div class="fgrid"><label class="field">Pretend it's<input type="datetime-local" id="pretend-time" value="${val}" min="${lo}" max="${hi}"></label></div>
@@ -279,9 +279,9 @@ function applyDinner(){
   if(dv && dv !== (d.base.date || DEFAULT_DATE)) plan.date = dv; else if(d.base.date) plan.date = d.base.date;
   if(shift && delta){
     for(const t of plan.tasks){
-      if(t.day === 'thu' && toMin(t.t) >= 12*60) t.t = fromMin(toMin(t.t) + delta);
-      if(t.who === 'h' && t.from && t.from[0]==='thu' && toMin(t.from[1]) >= 12*60) t.from = ['thu', fromMin(toMin(t.from[1]) + delta)];
-      if(t.due && t.due[0]==='thu' && toMin(t.due[1]) >= 12*60) t.due = ['thu', fromMin(toMin(t.due[1]) + delta)];
+      if(dayNum(t.day) === 0 && toMin(t.t) >= 12*60) t.t = fromMin(toMin(t.t) + delta);
+      if(t.who === 'h' && t.from && dayNum(t.from[0]) === 0 && toMin(t.from[1]) >= 12*60) t.from = [0, fromMin(toMin(t.from[1]) + delta)];
+      if(t.due && dayNum(t.due[0]) === 0 && toMin(t.due[1]) >= 12*60) t.due = [0, fromMin(toMin(t.due[1]) + delta)];
     }
   }
   d.plan = plan;
@@ -316,11 +316,11 @@ const PPM = 2; // pixels per minute
 function laneOf(t){ return t.oven ? 'oven' : (Object.values(t.uses||{}).some(q=>q>0) ? 'tools' : 'hands'); }
 function renderSchedule(){
   const plan = S.draft.plan;
-  const day = S.schedDay || (now() < at('thu','00:00') ? 'wed' : 'thu');
+  const days = planDays(plan), day = S.schedDay != null && days.includes(dayNum(S.schedDay)) ? dayNum(S.schedDay) : startDay(plan);
   S.schedDay = day;
-  const tasks = plan.tasks.filter(t => t.who==='mm' && t.day===day && !t.final);
+  const tasks = plan.tasks.filter(t => t.who==='mm' && dayNum(t.day)===day && !t.final);
   const issues = planIssues(plan), bad = new Set(issues.flatMap(i => i.ids));
-  let startM = 7*60, endM = day==='thu' ? toMin(plan.dinner) + 60 : 22*60;
+  let startM = 7*60, endM = day === 0 ? toMin(plan.dinner) + 60 : 22*60;
   for(const t of tasks){ const s = toMin(t.t); startM = Math.min(startM, Math.floor(s/60)*60); endM = Math.max(endM, Math.ceil((s+len(t))/60)*60); }
   const lanes = [['oven','Oven'],['tools','Stove & tools'],['hands','Hands-on']];
   const LANE_W = 235;
@@ -349,7 +349,7 @@ function renderSchedule(){
   const hours = []; for(let m = startM; m <= endM; m += 60) hours.push(`<div class="hr" style="top:${(m-startM)*PPM}px"><span>${fmtTime(at(day, fromMin(m)))}</span></div>`);
   const body = `<section class="card">
     <div class="card-h"><h2>Timeline</h2><span class="sub">${DAY_LABEL[day]}</span></div>
-    <div class="seg daypick" role="group" aria-label="Day"><button data-act="schedDay" data-v="wed" aria-pressed="${day==='wed'}">${DAY_NAME.wed}</button><button data-act="schedDay" data-v="thu" aria-pressed="${day==='thu'}">${DAY_NAME.thu}</button></div>
+    ${dayPick('schedDay', days, day)}
     <p class="sub" style="margin:0">Drag a step by its top strip to move it · tap it to set an exact time</p>
     <div class="timeline" style="height:${H+40}px;grid-template-columns:60px minmax(${lanes.reduce((a,[k])=>a+lay[k].w,0)+16}px,1fr)"><div class="hours">${hours.join('')}</div><div class="lanes" style="grid-template-columns:${lanes.map(([k])=>`minmax(${lay[k].w}px,${lay[k].w}fr)`).join(' ')}">${lanesHtml}</div></div>
     <p class="sub" style="margin:0">Helper jobs aren't on the timeline. Their deadlines follow the step they're for, listed under "Steps that moved".</p>

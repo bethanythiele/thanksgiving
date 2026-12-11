@@ -117,8 +117,8 @@ function openModal(kind, id){
       <div class="sub">Oven at ${t.oven.temp}°F. Ready in ${rangeDur(t.oven.min, t.oven.max)}.</div>
       <div class="btns"><button class="btn heat" data-act="saveOven" data-id="${id}">Save</button><button class="btn ghost" data-act="close">Cancel</button></div>`;
   } else if(kind === 'pretend'){
-    const d = new Date(S.pretend ? now() : at('thu','15:20'));
-    const val = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}T${hm(d.getTime())}`;
+    const ms = S.pretend ? now() : at(0, '15:20'), p = zoneParts(ms);
+    const val = `${ymdStr([p.y, p.mo, p.d])}T${hm(ms)}`;
     inner = `<h2 id="dlg-h">Pretend it's…</h2>
       <label class="field" for="pretend-time">Date and time<input id="pretend-time" type="datetime-local" value="${val}" min="2026-11-24T00:00" max="2026-11-27T00:00"></label>
       <div class="sub">The clock keeps running from there. Only this device sees it.</div>
@@ -142,7 +142,7 @@ function openModal(kind, id){
   } else if(kind === 'editTime'){
     const t = findTask(S.draft.plan, id);
     inner = `<h2 id="dlg-h">${esc(t.title)}</h2>
-      <div class="fgrid"><label class="field">Day<select id="et-day"><option value="wed" ${t.day==='wed'?'selected':''}>${DAY_NAME.wed}</option><option value="thu" ${t.day==='thu'?'selected':''}>${DAY_NAME.thu}</option></select></label>
+      <div class="fgrid"><label class="field">Day${daySelect('id="et-day"', t.day, S.draft ? S.draft.plan : S.plan)}</label>
       <label class="field">Start time<input id="et-time" type="time" value="${esc(t.t)}"></label>
       ${t.oven ? '' : `<label class="field">Minutes<input id="et-dur" type="number" min="0" max="600" value="${t.dur||0}"></label>`}</div>
       <div class="btns"><button class="btn primary" data-act="applyTime" data-id="${id}">Apply</button><button class="btn ghost" data-act="close">Cancel</button></div>`;

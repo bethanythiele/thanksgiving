@@ -14,10 +14,13 @@ function upgradeSteps(plan){
   p.stepsV = 2;
   return {plan: p, n};
 }
-function applyUpgrade(kitchenChanged){
+function applyUpgrade(formatChanged){
   const u = upgradeSteps(S.plan);
   if(u) S.plan = u.plan;
-  if((u || kitchenChanged) && S.conn !== 'readonly') persist('plan/current', {plan: S.plan, at: Date.now(), by: S.key || 'upgrade'});
+  // The host's phone records the meal's time zone, so guests in other time zones see the same clock times
+  const tz = !S.plan.tz && S.me && S.me.role === 'host';
+  if(tz) S.plan = Object.assign(clone(S.plan), {tz: DEVICE_TZ});
+  if((u || formatChanged || tz) && S.conn !== 'readonly') persist('plan/current', {plan: S.plan, at: Date.now(), by: S.key || 'upgrade'});
 }
 function validPlan(p){ return p && p.v === 2 && Array.isArray(p.tasks) && p.recipes && p.kitchen && Array.isArray(p.recipeOrder); }
 async function boot(){
@@ -26,7 +29,7 @@ async function boot(){
   const C = window.claude;
   const finishLocal = () => {
     S.conn = 'local'; if(!S.key) S.key = localKey();
-    const l = lsGet('tg-local2'); if(l){ S.tasks = l.tasks || {}; S.people = l.people || {}; if(validPlan(l.plan)){ const k = upgradeKitchen(l.plan); S.plan = k || l.plan; applyUpgrade(!!k); } }
+    const l = lsGet('tg-local2'); if(l){ S.tasks = l.tasks || {}; S.people = l.people || {}; if(planTooNew(l.plan)) S.tooNew = true; else if(validPlan(l.plan)){ const k = upgradeFormat(l.plan); S.plan = k || l.plan; applyUpgrade(!!k); } }
     S.subs = lsGet('tg-subs') || {};
     afterIdentity(); S.ready = true; render();
   };
@@ -60,7 +63,8 @@ async function boot(){
     loaded(); render();
   };
   listen('plan', () => db.doc('plan/current').onSnapshot(snap => {
-    if(snap.exists && validPlan((snap.data()||{}).plan)){ const raw = snap.data().plan, k = upgradeKitchen(raw); S.plan = k || raw; if(!snap.metadata.fromCache) applyUpgrade(!!k); }
+    if(snap.exists && planTooNew((snap.data()||{}).plan)) S.tooNew = true;
+    else if(snap.exists && validPlan((snap.data()||{}).plan)){ const raw = snap.data().plan, k = upgradeFormat(raw); S.plan = k || raw; if(!snap.metadata.fromCache) applyUpgrade(!!k); }
     if(!snap.metadata.fromCache){ gotPlan = true; heard(); }
     loaded(); render();
   }, e => { gotPlan = true; loaded(); listenFailed('plan', e); }));

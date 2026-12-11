@@ -191,11 +191,11 @@ function ovenCard(){
   </section>`;
 }
 function carriedOver(tasks, day){
-  return day === 'thu' && now() >= at('thu','00:00') ? tasks.filter(t => t.day === 'wed' && !isDone(t) && !t.final) : [];
+  return now() >= at(day, '00:00') ? tasks.filter(t => t.who === 'mm' && dayNum(t.day) < day && !isDone(t) && !t.final) : [];
 }
 function planCard(tasks, title){
   const plan = S.plan, nowMs = now();
-  const day = S.planDay || (nowMs < at('thu','00:00') ? 'wed' : 'thu');
+  const days = planDays(plan), day = S.planDay != null && days.includes(dayNum(S.planDay)) ? dayNum(S.planDay) : startDay(plan);
   // Rows run in the order of the time they show: start time for steps, deadline for helper jobs.
   // Helper jobs that can be done today but aren't due until tomorrow get their own group at the end.
   // Leftovers from Wednesday: what matters is when they're due, not when they could have been done.
@@ -203,16 +203,16 @@ function planCard(tasks, title){
   // helper jobs that just weren't done early slot into today's list at their deadline.
   // Helper jobs sit on the day of the time they show (open ones: their suggested start), so prep that could have
   // been done earlier comes up as "Start now" instead of waiting by its deadline. Unfinished Wednesday cook steps are behind.
-  const onDay = t => t.who === 'h' ? dayOf(listTime(plan, t)) === day : t.day === day;
+  const onDay = t => t.who === 'h' ? dayOf(listTime(plan, t)) === day : dayNum(t.day) === day;
   const behind = carriedOver(tasks, day).filter(t => t.who !== 'h').sort(byListTime(plan));
   const dayTasks = tasks.filter(onDay).sort(byListTime(plan));
-  const hr = t => new Date(listTime(plan,t)).getHours();
+  const hr = t => zoneParts(listTime(plan,t)).h;
   const groups = [['Morning', t=>hr(t)<12], ['Afternoon', t=>hr(t)>=12&&hr(t)<17], ['Evening', t=>hr(t)>=17]];
-  const carryHtml = behind.length ? `<div class="group-h carry-h">Behind from ${DAY_NAME.wed} <span class="sub">${behind.length} still to do</span></div><div class="tasks">${behind.map(t=>taskRow(t,{carry:true, withDay:true})).join('')}</div>` : '';
+  const carryHtml = behind.length ? `<div class="group-h carry-h">Behind from ${new Set(behind.map(t => dayNum(t.day))).size === 1 ? DAY_NAME[dayNum(behind[0].day)] : 'earlier days'} <span class="sub">${behind.length} still to do</span></div><div class="tasks">${behind.map(t=>taskRow(t,{carry:true, withDay:true})).join('')}</div>` : '';
   const listHtml = carryHtml + (groups.map(([label,f]) => { const g = dayTasks.filter(f); return g.length ? `<div class="group-h">${label}</div><div class="tasks">${g.map(t=>taskRow(t, {viewDay: day})).join('')}</div>` : ''; }).join('') || '<p class="empty">Nothing planned this day.</p>');
   return `<section class="card" aria-labelledby="pl-h">
     <div class="card-h"><h2 id="pl-h">${esc(title)}</h2><span class="sub">${DAY_LABEL[day]}</span></div>
-    <div class="seg daypick" role="group" aria-label="Day"><button data-act="planDay" data-v="wed" aria-pressed="${day==='wed'}">${DAY_NAME.wed}</button><button data-act="planDay" data-v="thu" aria-pressed="${day==='thu'}">${DAY_NAME.thu}</button></div>
+    ${dayPick('planDay', days, day)}
     ${listHtml}
   </section>`;
 }
@@ -223,7 +223,7 @@ const KINDS = {
   stove:{label:'Stovetop', color:'#D9A21B'},
   oven:{label:'Oven', color:'#E95322'}
 };
-function fmtShort(ms){ const d = new Date(ms), h = d.getHours(), m = d.getMinutes(); return (h%12||12) + (m ? ':' + String(m).padStart(2,'0') : '') + (h < 12 ? 'am' : 'pm'); }
+function fmtShort(ms){ const p = zoneParts(ms), h = p.h, m = p.mi; return (h%12||12) + (m ? ':' + String(m).padStart(2,'0') : '') + (h < 12 ? 'am' : 'pm'); }
 function kindOf(t){ return t.oven ? 'oven' : (t.who !== 'h' && Object.values(t.uses||{}).some(q=>q>0)) ? 'stove' : 'prep'; }
 /* ============ HOST DASHBOARD ============ */
 /* Up next: never hides a step until it's checked off. Everything that should already have started (or is under way or in the oven) always shows, however many there are; then the next few after that. */
@@ -246,7 +246,7 @@ function upNextCard(list, emptyText){
 
 function renderDashboard(){
   const plan = S.plan, nowMs = now();
-  const pr = progress(), pw = progress(t=>t.day==='wed'), pt = progress(t=>t.day==='thu');
+  const pr = progress(), perDay = planDays(plan).map(d => [d, progress(t => dayNum(t.day) === d)]);
   const pj = projection(), al = liveAlerts(), dz = dinnerAt(plan);
   const status = pj.allDone ? '<span class="pill good">Everything\'s done. Enjoy!</span>'
     : pj.slipMin > 0 ? `<span class="pill ${pj.slipMin>=15?'crit':'warn'}">${dur(pj.slipMin)} behind your ${esc(fmtTime(dz))} goal</span>` : `<span class="pill good">On track for ${esc(fmtTime(dz))}</span>`;
@@ -257,8 +257,7 @@ function renderDashboard(){
     <div class="prog" role="progressbar" aria-valuenow="${pr.pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Overall progress"><i style="width:${pr.pct}%"></i></div>
     <div class="prog-row"><span><b>${pr.pct}%</b> of the cooking done · ${pr.nd} of ${pr.n} steps</span><span>${esc(countdown)}</span></div>
     <div class="daysplit">
-      <div class="mini"><span>${DAY_NAME.wed}</span><b class="tnum">${pw.nd}/${pw.n}</b><div class="prog"><i style="width:${pw.pct}%"></i></div></div>
-      <div class="mini"><span>${DAY_NAME.thu}</span><b class="tnum">${pt.nd}/${pt.n}</b><div class="prog"><i style="width:${pt.pct}%"></i></div></div>
+      ${perDay.map(([d, p]) => `<div class="mini"><span>${DAY_NAME[d]}</span><b class="tnum">${p.nd}/${p.n}</b><div class="prog"><i style="width:${p.pct}%"></i></div></div>`).join('')}
     </div>
   </section>`;
   const nextHtml = upNextCard(upNextList(plan.tasks, 4), 'Nothing left on the list.');
@@ -290,7 +289,7 @@ function renderOwner(){
   const p = (() => { let n=0, nd=0, tot=0, dn=0; for(const t of tasks){ if(t.optional) continue; n++; tot+=weight(t); if(isDone(t)){ nd++; dn+=weight(t); } } return {n, nd, pct: tot ? Math.round(dn/tot*100) : 0}; })();
   let finish = 0, slip = 0;
   const dz0 = dinnerAt(plan);
-  for(const t of cook){ if(t.day !== 'thu') continue; finish = Math.max(finish, endOf(plan, t)); if(!isDone(t) && sched(plan,t,true) >= dz0 - 150*60000){ const s = prog(t.id), sc = sched(plan,t,true); const late = t.oven && s.inOvenAt ? s.inOvenAt - sc : s.startedAt ? s.startedAt - sc : (sc < nowMs ? nowMs - sc : 0); slip = Math.max(slip, late); } }
+  for(const t of cook){ if(dayNum(t.day) !== 0) continue; finish = Math.max(finish, endOf(plan, t)); if(!isDone(t) && sched(plan,t,true) >= dz0 - 150*60000){ const s = prog(t.id), sc = sched(plan,t,true); const late = t.oven && s.inOvenAt ? s.inOvenAt - sc : s.startedAt ? s.startedAt - sc : (sc < nowMs ? nowMs - sc : 0); slip = Math.max(slip, late); } }
   const dz = dinnerAt(plan), eta = (finish || dz) + Math.max(0, slip);
   const pend = mySubs();
   const names = mine.map(r => plan.recipes[r].short);

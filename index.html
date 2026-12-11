@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Thanksgiving Game Plan</title>
+<title>Sous Crew</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=League+Spartan:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -52,6 +52,7 @@ svg{flex:0 0 auto}
 .empty{color:var(--muted);font-size:var(--fs-body-sm);margin:0}
 .banner{max-width:1100px;margin:0 auto;padding:16px 16px 0}
 .banner div{border-radius:14px;padding:10px 14px;font-size:var(--fs-body-sm);background:var(--orange2);color:var(--ink)}
+.banner .banner-act{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 
 /* Buttons */
 .btn{border:1px solid transparent;background:var(--orange2);color:var(--orange-ink);border-radius:12px;padding:9px 18px;min-height:42px;cursor:pointer;font-weight:600;font-size:var(--fs-body-sm);display:inline-flex;align-items:center;justify-content:center;gap:6px}
@@ -794,12 +795,15 @@ body.has-nav .review{padding-bottom:230px}
 .dd-o.dis{opacity:.45;cursor:default}
 
 /* ---- v35: lighter menus, softer toast, bigger day picker, faded pills on done steps ---- */
-.seg.daypick{display:flex;width:322px;max-width:100%;padding:3px;gap:2px}
+.seg.daypick{display:flex;width:max-content;min-width:min(322px,100%);max-width:100%;padding:3px;gap:2px}
 .seg.daypick button{flex:1 1 0;justify-content:center;min-height:44px;padding:8px 11px;font-size:var(--fs-body);white-space:nowrap}
 .task.done .chip,.task.done .pill{opacity:.7}
 @media (max-width:719px){
   .seg.daypick{width:100%;overflow:visible}
   .seg.daypick button{flex:1 1 0;font-size:var(--fs-body-sm);min-height:44px;padding:8px 11px}
+  /* a week of prep days: short names share the row, and it scrolls if a phone is very narrow */
+  .seg.daypick.many{overflow-x:auto}
+  .seg.daypick.many button{flex:1 0 auto;padding:8px 6px}
   .toast{left:16px;right:16px;transform:none;width:auto;min-width:0;max-width:none;border-radius:25px;padding:15px 25px}
 }
 
@@ -917,6 +921,7 @@ const FOIL = [
 const S2 = (h,x) => ({h, x});
 const DEFAULT_PLAN = {
   v: 2,
+  fmt: 3,
   stepsV: 2,
   dinner: '17:00',
   kitchen: {
@@ -1055,186 +1060,186 @@ const DEFAULT_PLAN = {
   },
   tasks: [
     // ---------- WEDNESDAY ----------
-    {id:'w-rub', day:'wed', t:'09:30', dur:5, r:'brisket', who:'h', from:['wed','08:00'], for:{id:'w-season', before:0},
+    {id:'w-rub', day:-1, t:'09:30', dur:5, r:'brisket', who:'h', from:[-1,'08:00'], for:{id:'w-season', before:0},
      title:'Mix the brisket dry rub',
      steps:["In a small bowl, combine 2½ tsp kosher salt, 1½ tsp freshly ground black pepper, 2 tsp smoked or sweet paprika, 1½ tsp garlic powder and 1 tsp onion powder.", "Stir and set the bowl next to the stove."]},
-    {id:'w-aromatics', day:'wed', t:'09:40', dur:10, r:'brisket', who:'h', from:['wed','08:00'], for:{id:'w-sear', before:0},
+    {id:'w-aromatics', day:-1, t:'09:40', dur:10, r:'brisket', who:'h', from:[-1,'08:00'], for:{id:'w-sear', before:0},
      title:'Slice onions and smash garlic for the brisket',
      steps:["Peel 2 large yellow or sweet onions and slice them thinly into rings.", "Smash 4 garlic cloves with the flat of a knife and peel off the skins.", "Gather 6 thyme sprigs, 3 rosemary sprigs and 2 dried bay leaves.", "Put everything in one bowl next to the stove."]},
-    {id:'w-season', day:'wed', t:'10:00', dur:30, r:'brisket', who:'mm',
+    {id:'w-season', day:-1, t:'10:00', dur:30, r:'brisket', who:'mm',
      title:'Season the brisket and whisk the sauce',
      steps:["Preheat the oven to 275°F.", "Pat the 5-lb brisket dry with paper towels.", "Rub the dry rub all over it: 2½ tsp kosher salt, 1½ tsp black pepper, 2 tsp paprika, 1½ tsp garlic powder and 1 tsp onion powder (a helper may have mixed this already).", "Let it sit on the counter 20–30 minutes.", "Meanwhile, whisk the sauce in a bowl until smooth: 1 can (15 oz) tomato sauce, 1 can (6 oz) tomato paste, ⅓ cup pure maple syrup (or dark brown sugar), ⅓ cup apple cider vinegar, 2 tbsp Worcestershire sauce, 1 tbsp Dijon mustard, 1 tsp chili powder and ¼ tsp ground allspice (or nutmeg)."]},
-    {id:'w-sear', day:'wed', t:'10:30', dur:15, r:'brisket', who:'mm', uses:{bigSkillet:1, burner:1}, needs:['w-season'],
+    {id:'w-sear', day:-1, t:'10:30', dur:15, r:'brisket', who:'mm', uses:{bigSkillet:1, burner:1}, needs:['w-season'],
      title:'Sear the brisket and build the braise',
      steps:["Heat 2 tbsp neutral high-heat oil (avocado, canola or grapeseed) in the large skillet over medium-high until shimmering.", "Sear the brisket fat side down 4–5 min, flip and sear 3–4 min, then move it to a platter. If it won't lie flat, cut it in half to sear.", "Lower the heat to medium. Add the 2 sliced onions and 4 smashed garlic cloves and cook 3 min.", "Pour in 1 cup dry red wine (Cabernet or Merlot) or apple cider and scrape up the browned bits.", "Spread the onions and garlic in the foil pan. Lay the brisket on top, fat side up. Pour the maple-tomato sauce over it and tuck 6 thyme sprigs, 3 rosemary sprigs and 2 bay leaves into the sides.", "Pour about 2 cups low-sodium beef broth around the edges, not over the top, so the liquid comes ⅓–½ of the way up the brisket. Don't submerge it. Add up to 1 more cup if needed."],
      notes:FOIL},
-    {id:'w-braise', day:'wed', t:'10:45', dur:270, r:'brisket', who:'mm', needs:['w-sear'],
+    {id:'w-braise', day:-1, t:'10:45', dur:270, r:'brisket', who:'mm', needs:['w-sear'],
      oven:{temp:275, slots:1, min:270, max:360, check:'Fork slides in with zero resistance, 195–200°F. If it feels tight, cover and give it 30–45 more minutes.'},
      title:'Braise the brisket',
      steps:["Crimp a layer of foil tightly over the pan, then put the lid on.", "Set the pan on a sheet pan and slide it into the 275°F oven.", "Braise 4½–6 hours. Start checking at 4½ hours: a fork should slide into the thickest part with zero resistance, and it should read 195–200°F.", "When it's done, take it out on its sheet pan, remove the lid and foil, and let it rest in its liquid for 1 hour so the steam escapes."],
      out:['Uncover so steam escapes and let it rest in the liquid for 1 hour.'], notes:FOIL},
-    {id:'w-peelgarlic', day:'wed', t:'10:45', dur:15, r:'mash', who:'h', from:['wed','08:00'], for:{id:'w-confit', before:0},
+    {id:'w-peelgarlic', day:-1, t:'10:45', dur:15, r:'mash', who:'h', from:[-1,'08:00'], for:{id:'w-confit', before:0},
      title:'Peel garlic for the confit',
      steps:["Break about 3 heads of garlic into cloves and peel every clove.", "Trim off any hard root ends.", "Put them in a small bowl next to the stove."]},
-    {id:'w-confit', day:'wed', t:'11:00', dur:45, r:'mash', who:'mm', uses:{smallPot:1, burner:1},
+    {id:'w-confit', day:-1, t:'11:00', dur:45, r:'mash', who:'mm', uses:{smallPot:1, burner:1},
      title:'Make the garlic confit',
      steps:["Put the peeled garlic cloves (about 3 heads) in a small pot and pour in enough olive oil to cover them completely.", "Set it on a small burner at the lowest heat for 30–45 min, until the cloves are soft and golden. The oil should barely bubble. Turn it down if it sizzles.", "Let it cool, then refrigerate the cloves in their oil in a covered jar. Garlic in oil must stay in the fridge."]},
-    {id:'w-squash', day:'wed', t:'11:30', dur:20, r:'veg', who:'h', from:['wed','09:00'], for:{id:'t-pan1toss', before:10},
+    {id:'w-squash', day:-1, t:'11:30', dur:20, r:'veg', who:'h', from:[-1,'09:00'], for:{id:'t-pan1toss', before:10},
      title:'Peel and cube the butternut squash',
      steps:["Peel 1 large butternut squash with a vegetable peeler.", "Cut off both ends, halve it lengthwise and scoop out the seeds.", "Cut into cubes about 1 inch across.", "Store in a covered container in the fridge labeled \"squash\"."]},
-    {id:'w-onionpancetta', day:'wed', t:'12:00', dur:10, r:'veg', who:'h', from:['wed','09:00'], for:{id:'t-pan1toss', before:10},
+    {id:'w-onionpancetta', day:-1, t:'12:00', dur:10, r:'veg', who:'h', from:[-1,'09:00'], for:{id:'t-pan1toss', before:10},
      title:'Cut the red onion wedges and dice the pancetta',
      steps:["Cut 1 large red onion into wedges, keeping a little root on each so they hold together.", "Cut 4 oz pancetta into ¼–½ inch pieces.", "Store each in its own covered container in the fridge."]},
-    {id:'w-sprouts', day:'wed', t:'12:15', dur:20, r:'veg', who:'h', from:['wed','09:00'], for:{id:'t-pinslice', before:5},
+    {id:'w-sprouts', day:-1, t:'12:15', dur:20, r:'veg', who:'h', from:[-1,'09:00'], for:{id:'t-pinslice', before:5},
      title:'Trim and halve the Brussels sprouts',
      steps:["Trim the tough brown stem ends off 1 lb of sprouts.", "Halve small and medium ones; quarter any jumbo ones.", "Save the loose outer leaves. They get crispy.", "Pat everything completely dry. Wet sprouts won't crisp.", "Store in a container lined with paper towels in the fridge."]},
-    {id:'w-beans', day:'wed', t:'13:00', dur:15, r:'beans', who:'h', from:['wed','09:00'], for:{id:'t-blanch', before:0},
+    {id:'w-beans', day:-1, t:'13:00', dur:15, r:'beans', who:'h', from:[-1,'09:00'], for:{id:'t-blanch', before:0},
      title:'Trim the green beans',
      steps:["Snap or cut the stem ends off 2 lbs green beans.", "Rinse, dry, and refrigerate in a bag."]},
-    {id:'w-ciderkit', day:'wed', t:'13:15', dur:5, r:'cider', who:'h', from:['wed','09:00'], for:{id:'t-ciderbrew', before:0},
+    {id:'w-ciderkit', day:-1, t:'13:15', dur:5, r:'cider', who:'h', from:[-1,'09:00'], for:{id:'t-ciderbrew', before:0},
      title:'Cut orange peel and measure the cider spices',
      steps:["Peel 2 strips of orange peel with a vegetable peeler and scrape off any white pith.", "In a small bowl: 3 cinnamon sticks, 2 star anise pods and 4–5 whole cloves. Add the peel.", "Cover and refrigerate."]},
-    {id:'w-scrub', day:'wed', t:'13:20', dur:5, r:'mash', who:'h', from:['wed','09:00'], for:{id:'t-potatoes', before:30},
+    {id:'w-scrub', day:-1, t:'13:20', dur:5, r:'mash', who:'h', from:[-1,'09:00'], for:{id:'t-potatoes', before:30},
      title:'Scrub the potatoes',
      steps:["Scrub 6 medium-large russet potatoes under running water.", "Dry them and leave them on the counter."]},
-    {id:'w-wrap', day:'wed', t:'16:15', dur:15, r:'brisket', who:'mm', after:{id:'w-braise', offset:60}, needs:['w-braise'],
+    {id:'w-wrap', day:-1, t:'16:15', dur:15, r:'brisket', who:'mm', after:{id:'w-braise', offset:60}, needs:['w-braise'],
      title:'Wrap the brisket and strain the gravy',
      steps:["Lift the rested brisket out of the liquid. Wrap it tightly in foil (or put it in a covered container) and refrigerate.", "Strain the braising liquid into a separate container. Throw away the herb stems and bay leaves; keep the onions if you like. Refrigerate overnight. This is Thursday's gravy."]},
-    {id:'w-pastry', day:'wed', t:'21:00', dur:1, r:'pinwheels', who:'mm',
+    {id:'w-pastry', day:-1, t:'21:00', dur:1, r:'pinwheels', who:'mm',
      title:'Move the puff pastry to the fridge',
      steps:["Move the box of Trader Joe's All-Butter Puff Pastry (18 oz, 2 sheets) from the freezer to the fridge so it thaws overnight."]},
 
     // ---------- THURSDAY MORNING ----------
-    {id:'t-cbmix', day:'thu', t:'08:30', dur:15, r:'cornbread', who:'mm',
+    {id:'t-cbmix', day:0, t:'08:30', dur:15, r:'cornbread', who:'mm',
      title:'Preheat to 350°F and mix the cornbread',
      steps:["Preheat the oven to 350°F and grease the baking pan the box calls for.", "Make the Trader Joe's cornbread batter following the directions on the box (it lists the eggs, milk and butter to add).", "Stir in ½ can of canned pumpkin purée (half a 15-oz can, a scant 1 cup).", "Pour the batter into the greased pan."]},
-    {id:'t-soften', day:'thu', t:'08:30', dur:2, r:'pinwheels', who:'h', from:['thu','07:30'], for:{id:'t-logs', before:30},
+    {id:'t-soften', day:0, t:'08:30', dur:2, r:'pinwheels', who:'h', from:[0,'07:30'], for:{id:'t-logs', before:30},
      title:'Set out the Boursin and cream cheese to soften',
      steps:["Take the Boursin (5.2 oz) and 4 oz cream cheese out of the fridge.", "Leave them unwrapped on the counter. They need 20–30 minutes."]},
-    {id:'t-icebath', day:'thu', t:'08:40', dur:3, r:'beans', who:'h', from:['thu','07:30'], for:{id:'t-blanch', before:-10},
+    {id:'t-icebath', day:0, t:'08:40', dur:3, r:'beans', who:'h', from:[0,'07:30'], for:{id:'t-blanch', before:-10},
      title:'Set up the ice bath for the green beans',
      steps:["Fill a large bowl with ice and cold water.", "Set it right next to the stove."]},
-    {id:'t-cbbake', day:'thu', t:'08:45', dur:45, r:'cornbread', who:'mm', needs:['t-cbmix'],
+    {id:'t-cbbake', day:0, t:'08:45', dur:45, r:'cornbread', who:'mm', needs:['t-cbmix'],
      oven:{temp:350, slots:1, min:45, max:50, check:'45 minutes, longer than the box says.'},
      title:'Bake the cornbread',
      steps:["Bake on the middle rack at 350°F for 45 minutes, longer than the box says.", "It's done when a toothpick in the center comes out clean.", "Cool it on the counter, then wrap it once it's completely cool."],
      out:['Cool on the counter. Wrap once cool. Don\'t refrigerate.']},
-    {id:'t-leekprep', day:'thu', t:'08:45', dur:10, r:'beans', who:'h', from:['thu','07:30'], for:{id:'t-leeks', before:5},
+    {id:'t-leekprep', day:0, t:'08:45', dur:10, r:'beans', who:'h', from:[0,'07:30'], for:{id:'t-leeks', before:5},
      title:'Slice and wash the leeks',
      steps:["Use only the white and light green parts of 2 leeks.", "Halve them lengthwise, then slice crosswise into thin half-moons (about ⅛ inch).", "Swish them in a bowl of cold water to loosen the dirt.", "Lift them out onto a clean towel and pat completely dry."]},
-    {id:'t-blanch', day:'thu', t:'08:45', dur:25, r:'beans', who:'mm', uses:{bigPot:1, burner:1},
+    {id:'t-blanch', day:0, t:'08:45', dur:25, r:'beans', who:'mm', uses:{bigPot:1, burner:1},
      title:'Blanch and chill the green beans',
      steps:["Fill the large stock pot with water, salt it generously (about 2 tbsp kosher salt) and bring to a boil.", "Add the 2 lbs trimmed green beans and cook 3–4 min until bright green and crisp-tender.", "Move them straight into the ice bath for 2 minutes.", "Drain, pat dry, and refrigerate in a container lined with paper towel."]},
-    {id:'t-artichokes', day:'thu', t:'09:00', dur:10, r:'pinwheels', who:'h', from:['thu','07:30'], for:{id:'t-logs', before:0},
+    {id:'t-artichokes', day:0, t:'09:00', dur:10, r:'pinwheels', who:'h', from:[0,'07:30'], for:{id:'t-logs', before:0},
      title:'Drain, squeeze and chop the artichokes',
      steps:["Drain 2 cans (14 oz each) of artichoke hearts.", "Squeeze them very dry in a clean towel. Really wring them out.", "Chop finely and put them in a bowl."]},
-    {id:'t-pinmise', day:'thu', t:'09:05', dur:10, r:'pinwheels', who:'h', from:['thu','07:30'], for:{id:'t-logs', before:0},
+    {id:'t-pinmise', day:0, t:'09:05', dur:10, r:'pinwheels', who:'h', from:[0,'07:30'], for:{id:'t-logs', before:0},
      title:'Grate the cheeses, zest the lemon, make the egg wash',
      steps:["Shred 1 cup (about 4 oz) Gruyère (or Swiss or fontina).", "Grate ⅓ cup Parmesan.", "Zest ½ lemon to get 1 tsp zest, and pick 1 tsp fresh thyme leaves (or use ½ tsp dried).", "Beat 1 large egg with 1 tbsp water in a small bowl for the egg wash.", "Set it all next to the softened cheeses."]},
-    {id:'t-parchment', day:'thu', t:'09:10', dur:3, r:'pinwheels', who:'h', from:['thu','07:30'], for:{id:'t-logs', before:0},
+    {id:'t-parchment', day:0, t:'09:10', dur:3, r:'pinwheels', who:'h', from:[0,'07:30'], for:{id:'t-logs', before:0},
      title:'Line two baking sheets with parchment',
      steps:["Line two rimmed baking sheets with parchment paper.", "Set them aside for the pinwheels."]},
-    {id:'t-leeks', day:'thu', t:'09:15', dur:15, r:'beans', who:'mm', uses:{bigSkillet:1, burner:1},
+    {id:'t-leeks', day:0, t:'09:15', dur:15, r:'beans', who:'mm', uses:{bigSkillet:1, burner:1},
      title:'Fry the crispy leeks',
      steps:["Put ½ cup neutral oil and the sliced, dried leeks (2 medium) in the large skillet over medium heat.", "Fry 5–7 min, stirring now and then, until pale golden and crisp. Pull them just before they look fully browned, because they keep darkening.", "Lift onto a paper-towel-lined plate and sprinkle with flaky sea salt right away.", "Leave uncovered at room temperature until dinner."]},
-    {id:'t-logs', day:'thu', t:'09:30', dur:30, r:'pinwheels', who:'mm',
+    {id:'t-logs', day:0, t:'09:30', dur:30, r:'pinwheels', who:'mm',
      title:'Make the pinwheel logs',
      steps:["In a bowl, mash the softened Boursin (5.2 oz, Garlic & Fine Herbs) and 4 oz cream cheese until smooth.", "Stir in the chopped artichokes (2 cans), 1 cup shredded Gruyère, ⅓ cup grated Parmesan, 1 tsp lemon zest, 1 tsp thyme leaves and ¼ tsp black pepper. Taste and add salt only if needed.", "Lightly flour the counter and unroll one puff pastry sheet. Spread half the filling over it, leaving a ½-inch bare border along one long edge.", "Brush that border with egg wash, then roll up snugly from the opposite long edge and press the seam closed.", "Repeat with the second sheet and the rest of the filling.", "Wrap both logs and refrigerate them seam side down, at least 30 minutes and up to 24 hours.", "Keep the leftover egg wash covered in the fridge for baking."]},
-    {id:'t-amclean', day:'thu', t:'10:00', dur:15, r:'general', who:'h', from:['thu','09:30'], for:{id:'t-ciderbrew', before:60},
+    {id:'t-amclean', day:0, t:'10:00', dur:15, r:'general', who:'h', from:[0,'09:30'], for:{id:'t-ciderbrew', before:60},
      title:'Wash the morning dishes',
      steps:["Wash the large stock pot, ice bath bowl, cutting boards and knives.", "Leave the leek skillet and its oil for Bethany.", "Put the large stock pot back on the stove for the cider."]},
 
     // ---------- THURSDAY AFTERNOON ----------
-    {id:'t-quarter', day:'thu', t:'14:00', dur:10, r:'mash', who:'h', from:['thu','13:00'], for:{id:'t-potatoes', before:5},
+    {id:'t-quarter', day:0, t:'14:00', dur:10, r:'mash', who:'h', from:[0,'13:00'], for:{id:'t-potatoes', before:5},
      title:'Quarter the potatoes',
      steps:["Cut the 6 scrubbed russet potatoes into quarters.", "Leave the skins on unless Bethany says to peel.", "Put them in a bowl next to the stove."]},
-    {id:'t-thyme', day:'thu', t:'14:10', dur:5, r:'veg', who:'h', from:['thu','12:00'], for:{id:'t-mash', before:5},
+    {id:'t-thyme', day:0, t:'14:10', dur:5, r:'veg', who:'h', from:[0,'12:00'], for:{id:'t-mash', before:5},
      title:'Pick and chop the thyme',
      steps:["Pick 1 tbsp thyme leaves into a small bowl labeled \"mash\".", "Finely chop another 1 tbsp into a second bowl labeled \"squash\"."]},
-    {id:'t-lemongarlic', day:'thu', t:'14:20', dur:8, r:'beans', who:'h', from:['thu','12:00'], for:{id:'t-beansfin', before:7},
+    {id:'t-lemongarlic', day:0, t:'14:20', dur:8, r:'beans', who:'h', from:[0,'12:00'], for:{id:'t-beansfin', before:7},
      title:'Zest and juice the lemon, slice the garlic',
      steps:["Zest half a large lemon, then juice it to get 1½–2 tbsp juice.", "Thinly slice 4 garlic cloves.", "Put them in small bowls next to the stove."]},
-    {id:'t-maple', day:'thu', t:'14:30', dur:3, r:'veg', who:'h', from:['thu','12:00'], for:{id:'t-combine', before:8},
+    {id:'t-maple', day:0, t:'14:30', dur:3, r:'veg', who:'h', from:[0,'12:00'], for:{id:'t-combine', before:8},
      title:'Whisk the maple-vinegar sauce',
      steps:["Whisk 1 tbsp maple syrup, 1 tbsp apple cider vinegar and ½ tsp salt in a small bowl.", "Set it next to the oven."]},
-    {id:'t-ciderbrew', day:'thu', t:'14:30', dur:20, r:'cider', who:'mm', uses:{bigPot:1, burner:1},
+    {id:'t-ciderbrew', day:0, t:'14:30', dur:20, r:'cider', who:'mm', uses:{bigPot:1, burner:1},
      title:'Start the cider',
      steps:["In the large stock pot over medium heat, melt 2 tsp unsalted butter (or coconut oil) with 1½ tbsp pure maple syrup.", "Add 3 halved Fuyu persimmons cut side down and sear 4–5 min until deeply browned.", "Pour in 12 cups (3 quarts) unfiltered apple cider.", "Add the spice bowl (3 cinnamon sticks, 2 star anise pods, 4–5 whole cloves and 2 strips orange peel) and ¾ tsp vanilla bean paste or pure vanilla extract.", "Bring it just to a bare simmer. Don't let it boil."]},
-    {id:'t-chives', day:'thu', t:'14:40', dur:5, r:'mash', who:'h', from:['thu','14:00'], for:{id:'t-mashfin', before:5},
+    {id:'t-chives', day:0, t:'14:40', dur:5, r:'mash', who:'h', from:[0,'14:00'], for:{id:'t-mashfin', before:5},
      title:'Chop the chives',
      steps:["Finely chop about ¾ of the container of fresh chives.", "Put them in a small bowl next to the Instant Pot."]},
-    {id:'t-ciderstep', day:'thu', t:'14:50', dur:25, r:'cider', who:'mm', uses:{bigPot:1, burner:1}, needs:['t-ciderbrew'],
+    {id:'t-ciderstep', day:0, t:'14:50', dur:25, r:'cider', who:'mm', uses:{bigPot:1, burner:1}, needs:['t-ciderbrew'],
      title:'Steep the cider',
      steps:["Turn the heat to Low, cover and steep 20–30 min.", "Don't let it boil, or the cloves and star anise turn bitter."]},
-    {id:'t-slice', day:'thu', t:'15:00', dur:20, r:'brisket', who:'mm',
+    {id:'t-slice', day:0, t:'15:00', dur:20, r:'brisket', who:'mm',
      title:'Preheat to 325°F, skim and slice the brisket',
      steps:["Preheat the oven to 325°F.", "Lift the solid white fat off the top of the chilled gravy and throw it away.", "Slice the cold brisket against the grain, ¼ inch thick.", "Shingle the slices into the foil pan and pour the skimmed gravy over them.", "Crimp a layer of foil over the pan, then put the lid on."],
      notes:FOIL},
-    {id:'t-reheat', day:'thu', t:'15:20', dur:35, r:'brisket', who:'mm', needs:['t-slice'],
+    {id:'t-reheat', day:0, t:'15:20', dur:35, r:'brisket', who:'mm', needs:['t-slice'],
      oven:{temp:325, slots:1, min:35, max:45, check:'Heated through and bubbling around the edges.'},
      title:'Reheat the brisket',
      steps:["Set the covered foil pan on a sheet pan and slide it into the 325°F oven.", "Bake 35–45 minutes, until it's bubbling at the edges."],
      out:['Keep the foil and lid on while the oven heats to 425°F.'], notes:FOIL},
-    {id:'t-ciderfin', day:'thu', t:'15:20', dur:10, r:'cider', who:'mm', uses:{smallPot:2, burner:2}, needs:['t-ciderstep'],
+    {id:'t-ciderfin', day:0, t:'15:20', dur:10, r:'cider', who:'mm', uses:{smallPot:2, burner:2}, needs:['t-ciderstep'],
      title:'Finish the cider and move it to the small pots',
      steps:["Stir in 1–1½ tbsp fresh lemon juice. Taste and add more maple syrup if it needs sweetness.", "Strain out the whole spices so the long hold doesn't turn bitter.", "Split the cider between the two small pots. Cover them and keep them on the small burners at the lowest setting."]},
-    {id:'t-dairy', day:'thu', t:'15:20', dur:3, r:'mash', who:'h', from:['thu','15:00'], for:{id:'t-mash', before:35},
+    {id:'t-dairy', day:0, t:'15:20', dur:3, r:'mash', who:'h', from:[0,'15:00'], for:{id:'t-mash', before:35},
      title:'Set out the dairy and garlic confit',
      steps:["Take out the buttermilk (1½ cups), crème fraîche (½ cup), Greek yogurt (½ cup), 6–7 tbsp butter and the garlic confit.", "Leave them on the counter by the Instant Pot."]},
-    {id:'t-rinse', day:'thu', t:'15:22', dur:3, r:'mash', who:'h', from:['thu','15:15'], for:{id:'t-potatoes', before:0},
+    {id:'t-rinse', day:0, t:'15:22', dur:3, r:'mash', who:'h', from:[0,'15:15'], for:{id:'t-potatoes', before:0},
      title:'Rinse the large stock pot',
      steps:["Once Bethany has moved the cider out, rinse the large stock pot.", "Put it back on the big burner for the potatoes."]},
-    {id:'t-potatoes', day:'thu', t:'15:25', dur:40, r:'mash', who:'mm', uses:{bigPot:1, burner:1},
+    {id:'t-potatoes', day:0, t:'15:25', dur:40, r:'mash', who:'mm', uses:{bigPot:1, burner:1},
      title:'Boil the potatoes',
      steps:["Put the quartered potatoes in the large stock pot and cover them by 1 inch with cold water. Salt it generously (about 2 tbsp kosher salt).", "Bring to a boil on high, then lower to a gentle boil for 17–20 min, until a fork slides in with no resistance."]},
-    {id:'t-station', day:'thu', t:'15:30', dur:10, r:'cider', who:'h', from:['thu','15:00'], due:['thu','15:55'],
+    {id:'t-station', day:0, t:'15:30', dur:10, r:'cider', who:'h', from:[0,'15:00'], due:[0,'15:55'],
      title:'Set up the cider station',
      steps:["Set out mugs and a ladle by the cider pots.", "Thinly slice 1 Fuyu persimmon for garnish and set out extra cinnamon sticks.", "Set out the spiced pear liqueur, bourbon, dark rum and a jigger."]},
-    {id:'t-pmclean', day:'thu', t:'15:45', dur:10, r:'general', who:'h', from:['thu','15:30'], for:{id:'t-pinslice', before:5},
+    {id:'t-pmclean', day:0, t:'15:45', dur:10, r:'general', who:'h', from:[0,'15:30'], for:{id:'t-pinslice', before:5},
      title:'Clear counters and set out serving dishes',
      steps:["Wash prep bowls and cutting boards.", "Set out a platter for the green beans, a large bowl for the squash and sprouts, a bowl for the mash and a basket for the cornbread."]},
-    {id:'t-mash', day:'thu', t:'16:05', dur:15, r:'mash', who:'mm', uses:{ip:1}, needs:['t-potatoes'],
+    {id:'t-mash', day:0, t:'16:05', dur:15, r:'mash', who:'mm', uses:{ip:1}, needs:['t-potatoes'],
      title:'Drain and mash the potatoes',
      steps:["Drain the potatoes and let them steam dry in the colander for 1–2 minutes.", "Set the Instant Pot to Sauté. Melt 2 tbsp butter, then add all the garlic confit cloves and 1 tbsp thyme leaves (the bowl labeled \"mash\"). Stir about 1 minute.", "Switch to Keep Warm (or off) so the buttermilk doesn't curdle. Pour in the room-temperature buttermilk (1½ cups), holding back a splash.", "Add the potatoes and mash until smooth. Don't over-mash.", "Fold in the rest of the butter (4–5 tbsp), ½ cup crème fraîche and ½ cup Greek yogurt, then salt and pepper to taste.", "Leave it on Keep Warm with the lid ajar."]},
-    {id:'t-up425', day:'thu', t:'16:05', dur:2, r:'veg', who:'mm', needs:['t-reheat'],
+    {id:'t-up425', day:0, t:'16:05', dur:2, r:'veg', who:'mm', needs:['t-reheat'],
      title:'Turn the oven up to 425°F',
      steps:["Take the brisket out on its sheet pan if it isn't out already. Leave the foil and lid on so it stays hot.", "Set the oven to 425°F and slide in an empty rimmed sheet pan to heat for the Brussels sprouts."]},
-    {id:'t-pan1toss', day:'thu', t:'16:10', dur:5, r:'veg', who:'mm',
+    {id:'t-pan1toss', day:0, t:'16:10', dur:5, r:'veg', who:'mm',
      title:'Toss Pan 1',
      steps:["On an unheated rimmed sheet pan, toss the cubed butternut squash and red onion wedges with 1–1½ tbsp olive oil, plus salt and pepper.", "Spread it in a single layer. Scatter the 4 oz diced pancetta over it and sprinkle on 1 tbsp chopped thyme (the bowl labeled \"squash\")."]},
-    {id:'t-pan1', day:'thu', t:'16:15', dur:35, r:'veg', who:'mm', needs:['t-pan1toss','t-up425'],
+    {id:'t-pan1', day:0, t:'16:15', dur:35, r:'veg', who:'mm', needs:['t-pan1toss','t-up425'],
      oven:{temp:425, slots:1, min:35, max:38, check:'Squash fork-tender, pancetta crisp.'},
      title:'Roast Pan 1: squash, onion and pancetta',
      steps:["Slide Pan 1 into the 425°F oven and roast about 30–38 minutes."], out:['Set aside for combining with the sprouts.']},
-    {id:'t-pinslice', day:'thu', t:'16:25', dur:8, r:'pinwheels', who:'mm', needs:['t-logs'],
+    {id:'t-pinslice', day:0, t:'16:25', dur:8, r:'pinwheels', who:'mm', needs:['t-logs'],
      title:'Slice the pinwheels',
      steps:["Slice the cold pinwheel logs into ¾-inch rounds.", "Arrange them 1 inch apart on the two parchment-lined baking sheets.", "Brush the edges with the leftover egg wash.", "While you're at it, make sure the Brussels sprouts (1 lb, trimmed and halved) are completely dry, then toss them and their loose leaves in a bowl with 1½–2 tbsp olive oil, salt and pepper until every leaf is coated."]},
-    {id:'t-sprouts', day:'thu', t:'16:30', dur:23, r:'veg', who:'mm', needs:['t-up425'],
+    {id:'t-sprouts', day:0, t:'16:30', dur:23, r:'veg', who:'mm', needs:['t-up425'],
      oven:{temp:425, slots:1, min:23, max:25, mid:{at:15, label:'Flip the Brussels sprouts'}, check:'Deeply browned outside, tender all the way through.'},
      title:'Roast Pan 2: Brussels sprouts',
      steps:["Pull out the hot empty sheet pan. Arrange the oiled sprouts cut side down, with the loose leaves in the gaps.", "Roast at 425°F undisturbed for 15–18 min, then flip them and roast 5–7 min more."]},
-    {id:'t-pinwheels', day:'thu', t:'16:33', dur:18, r:'pinwheels', who:'mm', needs:['t-pinslice'],
+    {id:'t-pinwheels', day:0, t:'16:33', dur:18, r:'pinwheels', who:'mm', needs:['t-pinslice'],
      oven:{temp:425, slots:2, min:18, max:22, mid:{at:9, label:'Rotate the pinwheel pans'}, check:'Puffed, crisp and deeply golden. Start checking at 16 minutes.'},
      title:'Bake the pinwheels',
      steps:["Put both pans of pinwheels on the upper-middle rack of the 425°F oven.", "Bake 18–22 minutes, rotating the pans halfway through. Start checking at 16 minutes.", "Let them cool on the pan for 5 minutes, then sprinkle with flaky salt and drizzle with hot honey, if using."],
      out:['Cool on the pan 5 minutes.','Flaky salt and a drizzle of hot honey, if using.']},
-    {id:'t-cbwarm', day:'thu', t:'16:35', dur:3, r:'cornbread', who:'mm', uses:{airfryer:1}, optional:true,
+    {id:'t-cbwarm', day:0, t:'16:35', dur:3, r:'cornbread', who:'mm', uses:{airfryer:1}, optional:true,
      title:'Warm the cornbread (optional)',
      steps:["Warm the cornbread in the air fryer at 325°F for 2–3 minutes.", "Wrap it in a towel to keep it warm."]},
-    {id:'t-beansfin', day:'thu', t:'16:47', dur:8, r:'beans', who:'mm', uses:{bigSkillet:1, burner:1}, needs:['t-blanch','t-leeks'],
+    {id:'t-beansfin', day:0, t:'16:47', dur:8, r:'beans', who:'mm', uses:{bigSkillet:1, burner:1}, needs:['t-blanch','t-leeks'],
      title:'Finish the green beans',
      steps:["Melt 3 tbsp unsalted butter in the large skillet over medium heat. Cook 2–3 min, swirling, until golden and nutty.", "Lower to medium-low. Add the 4 sliced garlic cloves and stir 30–45 seconds.", "Add the blanched green beans, ½ tsp kosher salt and ½ tsp black pepper. Toss 2–3 min until hot.", "Off the heat, toss in the lemon juice (1½–2 tbsp) and zest (from half a lemon).", "Pile onto the platter, spoon the brown butter over the top and finish with the crispy leeks."]},
-    {id:'t-brfinal', day:'thu', t:'16:50', dur:10, r:'brisket', who:'mm', needs:['t-reheat'],
+    {id:'t-brfinal', day:0, t:'16:50', dur:10, r:'brisket', who:'mm', needs:['t-reheat'],
      oven:{temp:425, slots:1, min:8, max:12, check:'Hot through. It only needs to warm back up.'},
      title:'Brisket back in, covered',
      steps:["Slide the covered brisket, still on its sheet pan, into the 425°F oven where Pan 1 just came out.", "Heat 8–12 minutes, until hot through."], notes:FOIL},
-    {id:'t-combine', day:'thu', t:'16:53', dur:3, r:'veg', who:'mm', needs:['t-pan1','t-sprouts'],
+    {id:'t-combine', day:0, t:'16:53', dur:3, r:'veg', who:'mm', needs:['t-pan1','t-sprouts'],
      title:'Combine the pans and sauce them',
      steps:["Tip both pans (the squash, onion and pancetta, and the Brussels sprouts) into the large serving bowl.", "Drizzle the maple-vinegar sauce over (1 tbsp maple syrup, 1 tbsp apple cider vinegar and ½ tsp salt, whisked) and toss gently."]},
-    {id:'t-mashfin', day:'thu', t:'16:55', dur:2, r:'mash', who:'mm', needs:['t-mash'],
+    {id:'t-mashfin', day:0, t:'16:55', dur:2, r:'mash', who:'mm', needs:['t-mash'],
      title:'Finish the mash',
      steps:["Taste and adjust the salt and pepper.", "Fold in the chopped chives right before serving. If it's stiff, loosen it with the splash of buttermilk you held back."]},
-    {id:'t-serve', day:'thu', t:'17:00', dur:0, r:'general', who:'mm', final:true,
+    {id:'t-serve', day:0, t:'17:00', dur:0, r:'general', who:'mm', final:true,
      title:'Everything to the table',
      steps:['Brisket out of the oven. Dinner is served.']}
   ]
@@ -1254,7 +1259,7 @@ const FIREBASE_CONFIG = {
 };
 
 const FB_SDK = 'https://www.gstatic.com/firebasejs/12.12.1/';
-const APP_VERSION = 'v57 · Dec 11';
+const APP_VERSION = 'v58 · Dec 11';
 (function(){ // record what App Check pass the AI requests carry (for troubleshooting)
   const f0 = window.fetch;
   if(!f0) return;
@@ -1347,16 +1352,63 @@ function geminiSample(){
 }
 
 /* ============ BASICS ============ */
-/* The plan has two days: 'thu' is dinner day and 'wed' is the day before. The host picks the dinner date (plan.date). */
+/* Days count from dinner day: 0 is dinner day, -1 the day before, -2 two days before, and so on, back to
+   -MAX_PREP_DAYS (so every day has a different weekday name). Plans saved before Dec 11 used 'thu' for dinner day
+   and 'wed' for the day before; dayNum() reads those too. */
 const DEFAULT_DATE = '2026-11-26';
-function planDate(){ const p = (typeof S !== 'undefined' && S.draft && S.draft.plan) || (typeof S !== 'undefined' && S.plan); return (p && p.date) || DEFAULT_DATE; }
-function dayDate(day){ const [y,m,d] = planDate().split('-').map(Number); return new Date(y, m-1, d - (day === 'wed' ? 1 : 0)); }
-const dayFmt = (day, o) => dayDate(day).toLocaleDateString('en-US', o);
+const MAX_PREP_DAYS = 6;
+const dayNum = d => d === 'thu' ? 0 : d === 'wed' ? -1 : Math.max(-MAX_PREP_DAYS, Math.min(0, Math.round(Number(d)) || 0));
+function curPlan(){ return typeof S === 'undefined' ? null : (S.draft && S.draft.plan) || S.plan || null; }
+function planDate(){ const p = curPlan(); return (p && p.date) || DEFAULT_DATE; }
+/* Times are wall-clock times where the meal happens (plan.tz), so a phone in another time zone shows the same times.
+   Plans without a time zone use the phone's own. */
+const DEVICE_TZ = (() => { try{ return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; }catch(e){ return 'UTC'; } })();
+const TZ_FMT = {};
+function tzFmt(tz){
+  if(!(tz in TZ_FMT)){ try{ TZ_FMT[tz] = new Intl.DateTimeFormat('en-US', {timeZone: tz, hourCycle:'h23', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit'}); }catch(e){ TZ_FMT[tz] = null; } }
+  return TZ_FMT[tz];
+}
+function planTZ(){ const p = curPlan(), tz = p && p.tz; return tz && tzFmt(tz) ? tz : DEVICE_TZ; }
+/* The wall-clock parts of a moment in a time zone */
+function zoneParts(ms, tz){
+  const f = tzFmt(tz || planTZ()) || tzFmt('UTC'), o = {};
+  for(const p of f.formatToParts(new Date(ms))) o[p.type] = p.value;
+  return {y: +o.year, mo: +o.month, d: +o.day, h: (+o.hour) % 24, mi: +o.minute};
+}
+/* The moment a wall-clock time happens in a time zone (DST-safe: corrects the guess until the clock matches) */
+function zonedMs(y, mo, d, h, mi, tz){
+  const want = Date.UTC(y, mo - 1, d, h, mi); let t = want;
+  for(let i = 0; i < 3; i++){ const p = zoneParts(t, tz); const got = Date.UTC(p.y, p.mo - 1, p.d, p.h, p.mi); if(got === want) break; t += want - got; }
+  return t;
+}
+const pad2 = n => String(n).padStart(2, '0');
+function dayYMD(day){ const [y,m,d] = planDate().split('-').map(Number); const u = new Date(Date.UTC(y, m - 1, d + dayNum(day))); return [u.getUTCFullYear(), u.getUTCMonth() + 1, u.getUTCDate()]; }
+const ymdStr = ([y, m, d]) => `${y}-${pad2(m)}-${pad2(d)}`;
+const dayFmt = (day, o) => { const [y,m,d] = dayYMD(day); return new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString('en-US', Object.assign({timeZone: 'UTC'}, o)); };
 const DAY_LABEL = new Proxy({}, {get: (_, k) => dayFmt(k, {weekday:'long', month:'short', day:'numeric'})});
 const DAY_SHORT = new Proxy({}, {get: (_, k) => dayFmt(k, {weekday:'short'})});
 const DAY_NAME = new Proxy({}, {get: (_, k) => dayFmt(k, {weekday:'long'})});
-function at(day, hm){ const [h,m] = String(hm||'00:00').split(':').map(Number); const d = dayDate(day === 'wed' ? 'wed' : 'thu'); d.setHours(h||0, m||0, 0, 0); return d.getTime(); }
-const isoDay = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+function at(day, hmStr){ const [h,m] = String(hmStr || '00:00').split(':').map(Number); const [y,mo,d] = dayYMD(day); return zonedMs(y, mo, d, h || 0, m || 0, planTZ()); }
+/* The days that have steps, earliest first, always including dinner day */
+function planDays(plan, extra){
+  const s = new Set([0]);
+  for(const t of ((plan || curPlan() || {}).tasks || [])){ s.add(dayNum(t.day)); if(t.from) s.add(dayNum(t.from[0])); if(t.due) s.add(dayNum(t.due[0])); }
+  if(extra != null) s.add(dayNum(extra));
+  return [...s].sort((a, b) => a - b);
+}
+/* A day picker for step editors: every day of the plan plus one earlier, so a step can move a day further ahead */
+function daySelect(attrs, sel, plan){
+  const v = dayNum(sel), days = planDays(plan, v), list = [];
+  for(let d = Math.max(-MAX_PREP_DAYS, days[0] - 1); d <= 0; d++) list.push(d);
+  return `<select ${attrs} data-type="num">${list.map(d => `<option value="${d}" ${d === v ? 'selected' : ''}>${esc(DAY_NAME[d])}</option>`).join('')}</select>`;
+}
+/* The day switch for plan views: full weekday names, or short ones when there are more than three days */
+function dayPick(act, days, day){
+  const short = days.length > 3;
+  return `<div class="seg daypick${short ? ' many' : ''}" role="group" aria-label="Day">${days.map(d => `<button data-act="${act}" data-v="${d}" aria-pressed="${d === day}">${esc(short ? DAY_SHORT[d] : DAY_NAME[d])}</button>`).join('')}</div>`;
+}
+/* Which plan day to show first: today if the plan has steps today, else the next day that does */
+function startDay(plan){ const days = planDays(plan), d = dayOf(now()); return days.includes(d) ? d : (days.find(x => x > d) ?? 0); }
 const clone = o => JSON.parse(JSON.stringify(o));
 const rid = p => p + Math.random().toString(36).slice(2, 8);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1382,15 +1434,15 @@ let db = null, userCap = null;
 function now(){ const p = S.pretend; return p ? p.at + (Date.now() - p.setAt) : Date.now(); }
 
 /* ============ FORMAT ============ */
-function fmtTime(ms){ return new Date(ms).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}); }
-function fmtDT(ms){ const d = new Date(ms); return d.toLocaleDateString([], {weekday:'short'}) + ' ' + fmtTime(ms); }
-function fmtRel(ms){ const d = new Date(ms), n = new Date(now()); return d.toDateString() === n.toDateString() ? fmtTime(ms) : fmtDT(ms); }
+function fmtTime(ms){ return new Date(ms).toLocaleTimeString([], {hour:'numeric', minute:'2-digit', timeZone: planTZ()}); }
+function fmtDT(ms){ return new Date(ms).toLocaleDateString([], {weekday:'short', timeZone: planTZ()}) + ' ' + fmtTime(ms); }
+function fmtRel(ms){ const a = zoneParts(ms), b = zoneParts(now()); return a.y === b.y && a.mo === b.mo && a.d === b.d ? fmtTime(ms) : fmtDT(ms); }
 function mins(ms){ return Math.round(ms/60000); }
 function dur(m){ m = Math.round(m); if(Math.abs(m) < 60) return m + ' min'; const h = Math.floor(Math.abs(m)/60), r = Math.abs(m)%60; return h + ' hr' + (r ? ' ' + r + ' min' : ''); }
 function rangeDur(a,b){ if(a===b) return dur(a); if(a<60 && b<60) return a+'–'+b+' min'; return dur(a)+' – '+dur(b); }
 function relTo(ms){ const d = mins(ms - now()); if(Math.abs(d) <= 1) return 'now'; return d > 0 ? 'in ' + dur(d) : dur(-d) + ' late'; }
-function hm(ms){ const d = new Date(ms); return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0'); }
-function dayOf(ms){ return isoDay(new Date(ms)) === isoDay(dayDate('wed')) ? 'wed' : 'thu'; }
+function hm(ms){ const p = zoneParts(ms); return pad2(p.h) + ':' + pad2(p.mi); }
+function dayOf(ms){ const p = zoneParts(ms), [y,m,d] = planDate().split('-').map(Number); return dayNum(Math.round((Date.UTC(p.y, p.mo - 1, p.d) - Date.UTC(y, m - 1, d)) / 864e5)); }
 function toMin(hmStr){ const [h,m] = hmStr.split(':').map(Number); return h*60+m; }
 function fromMin(n){ n = Math.max(0, Math.min(23*60+55, n)); return String(Math.floor(n/60)).padStart(2,'0') + ':' + String(n%60).padStart(2,'0'); }
 
@@ -1399,7 +1451,7 @@ function recipeOf(plan, r){ return plan.recipes[r] || {name:'Kitchen', short:'Ki
 function hueOf(plan, r){ const i = plan.recipeOrder.indexOf(r); return i < 0 ? 0 : HUES[i % HUES.length]; }
 function findTask(plan, id){ return plan.tasks.find(t => t.id === id); }
 function prog(id){ return S.tasks[id] || {}; }
-function dinnerAt(plan){ return at('thu', plan.dinner); }
+function dinnerAt(plan){ return at(0, plan.dinner); }
 function len(t){ return t.oven ? t.oven.min : (t.dur || 0); }
 function sched(plan, t, live){
   if(t.final) return dinnerAt(plan);
@@ -1439,7 +1491,7 @@ function keyMap(plan){
     const end = at(t.day, t.t) + len(t)*M, slack = latestEnd(t) - end;
     const gatesOven = (deps[t.id] || []).some(y => y.oven);
     const heat = Object.entries(t.uses || {}).some(([k,q]) => q > 0 && toolHeat.has(k));
-    map[t.id] = !!(t.oven || gatesOven || (t.who === 'mm' && t.day === 'thu' && slack <= 10*M) || (t.who === 'mm' && heat && len(t) >= 15 && slack <= 60*M));
+    map[t.id] = !!(t.oven || gatesOven || (t.who === 'mm' && dayNum(t.day) === 0 && slack <= 10*M) || (t.who === 'mm' && heat && len(t) >= 15 && slack <= 60*M));
   }
   KEYC = {plan, map};
   return map;
@@ -1486,7 +1538,7 @@ function listTime(plan, t){
   return q ? q.start : dueOf(plan, t) - 1;
 }
 function displayTime(plan, t){ return listTime(plan, t); }
-function dueLabel(plan, t){ const d = dueOf(plan, t); return 'by ' + (dayOf(d) !== t.day ? fmtDT(d) : fmtTime(d)); }
+function dueLabel(plan, t){ const d = dueOf(plan, t); return 'by ' + (dayOf(d) !== dayNum(t.day) ? fmtDT(d) : fmtTime(d)); }
 const isDone = t => !!prog(t.id).done;
 const inOven = t => { const s = prog(t.id); return !!(t.oven && s.inOvenAt && !s.done); };
 const started = t => { const s = prog(t.id); return !!(s.startedAt && !s.done); };
@@ -1512,6 +1564,32 @@ function normUses(plan, u){
   const ids = new Set(equip(plan).map(x => x.id)), o = {};
   for(const [k, q] of Object.entries(u || {})){ const kk = isLegacyBurner(k) ? BURNER : k, n = Math.round(Number(q)); if(ids.has(kk) && n > 0) o[kk] = Math.min(9, (o[kk] || 0) + n); }
   return o;
+}
+/* Plans saved before Dec 11 named days 'wed' and 'thu'. Store day numbers instead (see dayNum).
+   Covers every place a day is kept: a step's day, and the day in from/due/at pairs, including copies kept for undo. */
+function upgradeDays(plan){
+  if(!plan) return null;
+  const old = v => v === 'wed' || v === 'thu'; let changed = false;
+  const fix = o => {
+    if(!o || typeof o !== 'object') return;
+    for(const [k, v] of Object.entries(o)){
+      if(k === 'day' && old(v)){ o[k] = dayNum(v); changed = true; }
+      else if((k === 'from' || k === 'due' || k === 'at') && Array.isArray(v) && old(v[0])){ v[0] = dayNum(v[0]); changed = true; }
+      else if(v && typeof v === 'object') fix(v);
+    }
+  };
+  const p = clone(plan); for(const t of p.tasks || []) fix(t);
+  return changed ? p : null;
+}
+/* The saved-plan format this version writes. A plan saved by a newer version (higher fmt) isn't read or overwritten:
+   the page asks to be reloaded instead, so an old open tab can't misread or undo a newer format. */
+const PLAN_FMT = 3;
+const planTooNew = p => !!(p && Number(p.fmt) > PLAN_FMT);
+/* Every format upgrade a saved plan may need, or null if it's current */
+function upgradeFormat(raw){
+  let p = upgradeKitchen(raw) || raw; p = upgradeDays(p) || p;
+  if(p.fmt !== PLAN_FMT){ if(p === raw) p = clone(raw); p.fmt = PLAN_FMT; }
+  return p === raw ? null : p;
 }
 /* Plans saved before Dec 10 kept burners, pots, pans and tools in one list. Split them up. */
 function upgradeKitchen(plan){
@@ -1573,7 +1651,7 @@ function planIssues(plan){
 }
 function plannedFinish(plan){
   let m = dinnerAt(plan);
-  for(const t of plan.tasks) if(t.who === 'mm' && t.day === 'thu' && !t.optional && !t.final) m = Math.max(m, endOf(plan, t));
+  for(const t of plan.tasks) if(t.who === 'mm' && dayNum(t.day) === 0 && !t.optional && !t.final) m = Math.max(m, endOf(plan, t));
   return m;
 }
 
@@ -1591,7 +1669,7 @@ function projection(){
   const plan = S.plan, nowMs = now(), dz = dinnerAt(plan);
   let slip = 0;
   for(const t of plan.tasks){
-    if(t.day !== 'thu' || t.who !== 'mm' || t.optional || t.final || isDone(t)) continue;
+    if(dayNum(t.day) !== 0 || t.who !== 'mm' || t.optional || t.final || isDone(t)) continue;
     const sc = sched(plan, t, true); if(sc < dz - 150*60000) continue;
     const s = prog(t.id); let late = 0;
     if(t.oven && s.inOvenAt) late = s.inOvenAt - sc;
@@ -1665,8 +1743,9 @@ function saveTask(id, patch){
   S.tasks[id] = next; persist('tasks/' + id, next); render();
 }
 function savePerson(key, data){ S.people[key] = Object.assign({}, S.people[key], data); persist('people/' + key, S.people[key]); }
-function savePlan(plan){ if(plan && plan.kitchen && plan.kitchen.burners != null) for(const t of plan.tasks || []) if(t.uses) t.uses = normUses(plan, t.uses); S.plan = plan; persist('plan/current', {plan, at: Date.now(), by: S.key}); render(); }
+function savePlan(plan){ if(S.tooNew) return; const ud = upgradeDays(plan); if(ud) plan = ud; if(plan) plan.fmt = PLAN_FMT; if(plan && !plan.tz && isHost()) plan.tz = DEVICE_TZ; if(plan && plan.kitchen && plan.kitchen.burners != null) for(const t of plan.tasks || []) if(t.uses) t.uses = normUses(plan, t.uses); S.plan = plan; persist('plan/current', {plan, at: Date.now(), by: S.key}); render(); }
 function persist(path, data){
+  if(S.tooNew && path === 'plan/current') return;
   if(!db){ lsSet('tg-local2', {tasks:S.tasks, people:S.people, plan:S.plan}); lsSet('tg-subs', S.subs); return; }
   const q = queues[path] || (queues[path] = {busy:false, next:null});
   q.next = JSON.parse(JSON.stringify(data)); if(!q.busy) drain(path);
@@ -1820,7 +1899,7 @@ function taskRow(t, opts={}){
   const open = opts.forceOpen ? true : opts.open ? !S.collapsed.has(t.id) : S.expanded.has(t.id);
   const sc = displayTime(plan, t);
   const chips = [];
-  if(opts.carry) chips.push(`<span class="chip late">${I_LATE}From ${DAY_NAME.wed}</span>`);
+  if(opts.carry) chips.push(`<span class="chip late">${I_LATE}From ${DAY_NAME[t.day]}</span>`);
   if(opts.showRecipe !== false) chips.push(`<span class="chip" style="--h:${hueOf(plan,t.r)}">${esc(recipeOf(plan,t.r).short)}</span>`);
   const keyStep = isHost() && !done && !t.final && isKey(plan, t);
   if(keyStep) chips.unshift(`<span class="chip keychip" data-tip="${esc(KEY_TIP)}">${I_KEY}Key step<span class="sr">: ${esc(KEY_TIP)}</span></span>`);
@@ -1878,6 +1957,7 @@ function taskRow(t, opts={}){
   </div>`;
 }
 function banner(){
+  if(S.tooNew) return `<div class="banner"><div class="banner-act"><span>Sous Crew was updated on another device. Reload to see the latest plan.</span><button class="btn small" data-act="crashReload">Reload</button></div></div>`;
   const msg = {
     local:'Not connected to the shared plan, so progress is saving on this device only.',
     stale:'Can\'t reach the shared plan right now. What you see may be out of date.',
@@ -1919,10 +1999,10 @@ function renderLanding(){
   const dishes = plan.recipeOrder.filter(k => plan.recipes[k]);
   const dishList = `<div class="dishpick" role="group" aria-label="Dishes you're making"><label class="dish add${S.landingNew?' on':''}"><input type="checkbox" name="newdish" ${S.landingNew?'checked':''}><span class="tile" aria-hidden="true">+</span><span><b>Add a new dish</b><span class="sub">You'll add the recipe next</span></span></label>${dishes.length ? `<p class="dishpick-h">Or select from existing dishes</p>` : ''}${dishes.map(k => { const o = ownerOf(k), taken = o && o !== myK;
       return `<label class="dish${picked.includes(k)?' on':''}${taken?' taken':''}"><input type="checkbox" name="dish" value="${k}" ${picked.includes(k)?'checked':''} ${taken?'disabled':''}><span class="tile" aria-hidden="true">${esc((plan.recipes[k].short||'?').slice(0,1).toUpperCase())}</span><span><b>${esc(plan.recipes[k].short)}</b>${taken ? `<span class="sub">${esc(personName(o))} is making this</span>` : ''}</span></label>`; }).join('')}</div>`;
-  return `<div class="band"><span class="app-name">Thanksgiving Game Plan</span><h1 class="band-t">Hello!</h1><span class="nowpill tnum">${I_CLOCK}<span class="nowtxt">${esc(nowText())}</span></span></div>
+  return `<div class="band"><span class="app-name">Sous Crew</span><h1 class="band-t">Hello!</h1><span class="nowpill tnum">${I_CLOCK}<span class="nowtxt">${esc(nowText())}</span></span></div>
   <main class="sheet-main"><div class="land">
     <h2 id="land-h">Welcome</h2>
-    <p class="sub" style="margin:0">Dinner is ${esc(DAY_LABEL.thu)} at ${esc(fmtTime(dinnerAt(plan)))}. Tell us who you are to get started.</p>
+    <p class="sub" style="margin:0">Dinner is ${esc(DAY_LABEL[0])} at ${esc(fmtTime(dinnerAt(plan)))}. Tell us who you are to get started.</p>
     <form id="land-form" class="land-form" aria-labelledby="land-h">
       <label class="field" for="land-name">Your name<input id="land-name" type="text" maxlength="30" autocomplete="given-name" value="${esc(name)}" placeholder="First name"></label>
       <fieldset class="roles"><legend>How are you pitching in?</legend>
@@ -1973,10 +2053,10 @@ function renderRecipes(){
 function makeHelperJob(p, t){
   if(!t || t.who === 'h' || t.final) return;
   if(t.wasHelper){
-    const w = t.wasHelper, moved = w.at && (w.at[0] !== t.day || w.at[1] !== t.t);
+    const w = t.wasHelper, moved = w.at && (dayNum(w.at[0]) !== dayNum(t.day) || w.at[1] !== t.t);
     t.who = 'h'; delete t.oven; delete t.uses; delete t.for; delete t.due;
     if(moved){ const e = sched(p, t) + Math.max(5, t.dur||5) * 60000; t.from = [t.day, t.t]; t.due = [dayOf(e), hm(e)]; }
-    else { if(w.from) t.from = w.from; else delete t.from; if(w.for) t.for = w.for; else if(w.due) t.due = w.due; else t.due = [t.day, t.t]; if(w.day){ t.day = w.day; t.t = w.t; } }
+    else { if(w.from) t.from = w.from; else delete t.from; if(w.for) t.for = w.for; else if(w.due) t.due = w.due; else t.due = [t.day, t.t]; if(w.day != null && w.day !== ''){ t.day = w.day; t.t = w.t; } }
     delete t.wasHelper; return;
   }
   const s = sched(p, t), e = s + Math.max(5, len(t)) * 60000, due = [dayOf(e), hm(e)];
@@ -2069,7 +2149,7 @@ function impactHtml(){
     else { const a = dueOf(base,b), z = dueOf(plan,t); if(a !== z) moved.push(`Helper deadline "${t.title}": by ${fmtDT(a)} → by ${fmtDT(z)}`); }
   }
   for(const b of base.tasks) if(!findTask(plan, b.id)) moved.push(`Removed: "${b.title}"`);
-  if((plan.date || DEFAULT_DATE) !== (base.date || DEFAULT_DATE)) moved.unshift(`Dinner moves to ${DAY_LABEL.thu}. Every step moves with it, and make-ahead prep moves to ${DAY_NAME.wed}.`);
+  if((plan.date || DEFAULT_DATE) !== (base.date || DEFAULT_DATE)) moved.unshift(`Dinner moves to ${DAY_LABEL[0]}. Every step moves with it, and make-ahead prep moves to the days before.`);
   const finishLine = pf > goal ? `<span class="pill crit">Food ready ${esc(fmtTime(pf))}, ${dur(mins(pf-goal))} after your ${esc(fmtTime(goal))} goal</span>` : `<span class="pill good">Everything ready by ${esc(fmtTime(goal))}</span>`;
   return `<div class="impact">
     <div class="card-h"><h2>What this changes</h2>${dirty() ? '<span class="pill warn">Not saved</span>' : '<span class="pill neutral">No changes yet</span>'}</div>
@@ -2127,7 +2207,7 @@ function taskForm(plan, t){
       <label class="field">Key step<select data-b="${P}keyMode" data-struct="1"><option value="" ${t.key == null ? 'selected' : ''}>Automatic (${keyMap(plan)[t.id] && t.key == null ? 'yes' : t.key == null ? 'no' : '…'})</option><option value="yes" ${t.key === true ? 'selected' : ''}>Yes, it's key</option><option value="no" ${t.key === false ? 'selected' : ''}>No</option></select></label>
       <label class="field">Who does it<select data-b="${P}who" data-struct="1"><option value="mm" ${t.who==='mm'?'selected':''}>Host-only (or the dish's owner)</option><option value="h" ${t.who==='h'?'selected':''}>Helper job</option></select></label>
       ${t.who==='mm' ? `
-        <label class="field">Day<select data-b="${P}day"><option value="wed" ${t.day==='wed'?'selected':''}>${DAY_NAME.wed}</option><option value="thu" ${t.day==='thu'?'selected':''}>${DAY_NAME.thu}</option></select></label>
+        <label class="field">Day${daySelect(`data-b="${P}day"`, t.day, plan)}</label>
         <label class="field">Start time<input type="time" data-b="${P}t" value="${esc(t.t)}" ${t.final?'disabled':''}></label>
         ${t.oven ? '' : `<label class="field">Minutes<input type="number" min="0" max="600" data-b="${P}dur" data-type="num" value="${t.dur||0}"></label>`}
         <label class="field check-field"><input type="checkbox" data-b="${P}ovenOn" data-struct="1" ${t.oven?'checked':''}> Uses the oven</label>
@@ -2141,10 +2221,10 @@ function taskForm(plan, t){
         ${tools.length ? `<fieldset class="field wide tools"><legend>Pots, pans and tools it ties up</legend>${tools.map(x=>`<label class="toolq">${esc(x.name || 'Unnamed')}<input type="number" min="0" max="9" data-b="${P}uses.${x.id}" data-type="num" value="${(t.uses||{})[x.id]||0}"></label>`).join('')}</fieldset>` : ''}
       ` : `
         <label class="field">Minutes it takes<input type="number" min="1" max="240" data-b="${P}dur" data-type="num" value="${t.dur||5}"></label>
-        <label class="field">Earliest day<select data-b="${P}from.0"><option value="wed" ${(t.from||[])[0]==='wed'?'selected':''}>${DAY_NAME.wed}</option><option value="thu" ${(t.from||[])[0]==='thu'?'selected':''}>${DAY_NAME.thu}</option></select></label>
+        <label class="field">Earliest day${daySelect(`data-b="${P}from.0"`, (t.from||[])[0], plan)}</label>
         <label class="field">Earliest time<input type="time" data-b="${P}from.1" value="${esc((t.from||[])[1]||'08:00')}"></label>
         <label class="field wide">Needed for<select data-b="${P}for.id" data-struct="1"><option value="">A fixed time</option>${mmTasks.map(x=>`<option value="${x.id}" ${(t.for||{}).id===x.id?'selected':''}>${esc(DAY_SHORT[x.day]+' '+fmtTime(sched(plan,x))+' · '+x.title)}</option>`).join('')}</select></label>
-        ${(() => { const due = dueOf(plan, t), dsel = b => `<select data-b="${P}${b}"><option value="wed" ${dayOf(due)==='wed'?'selected':''}>${DAY_NAME.wed}</option><option value="thu" ${dayOf(due)==='thu'?'selected':''}>${DAY_NAME.thu}</option></select>`;
+        ${(() => { const due = dueOf(plan, t), dsel = b => daySelect(`data-b="${P}${b}"`, dayOf(due), plan);
           return t.for && t.for.id
             ? `<label class="field">Needed by<span class="sub" style="font-weight:400">Day · moves with that step</span>${dsel('forAt.day')}</label><label class="field">&nbsp;<span class="sub" style="font-weight:400">Time</span><input type="time" data-b="${P}forAt.time" value="${esc(hm(due))}"></label>`
             : `<label class="field">Needed by<span class="sub" style="font-weight:400">Day</span>${dsel('due.0')}</label><label class="field">&nbsp;<span class="sub" style="font-weight:400">Time</span><input type="time" data-b="${P}due.1" value="${esc(hm(due))}"></label>`; })()}
@@ -2175,7 +2255,7 @@ function renderEditRecipe(){
       <div class="ovengrid">
         <label class="field big-num">Temperature<span class="unit-in"><input type="number" min="150" max="550" step="5" data-b="${P}oven.temp" data-type="num" value="${t.oven.temp}"><i>°F</i></span></label>
         <label class="field big-num bake">Bake time<span class="unit-in"><input type="number" min="1" max="720" data-b="${P}oven.min" data-type="num" value="${t.oven.min}"><i>to</i><input type="number" min="1" max="720" data-b="${P}oven.max" data-type="num" value="${t.oven.max}"><i>min</i></span></label>
-        <label class="field">Day<select data-b="${P}day"><option value="wed" ${t.day==='wed'?'selected':''}>${DAY_NAME.wed}</option><option value="thu" ${t.day==='thu'?'selected':''}>${DAY_NAME.thu}</option></select></label>
+        <label class="field">Day${daySelect(`data-b="${P}day"`, t.day, plan)}</label>
         <label class="field">Goes in at<input type="time" data-b="${P}t" value="${esc(t.t)}"></label>
         <label class="field">Oven spaces<input type="number" min="1" max="8" data-b="${P}oven.slots" data-type="num" value="${t.oven.slots||1}"></label>
         <label class="field">Done when<input data-b="${P}oven.check" value="${esc(t.oven.check||'')}"></label>
@@ -2215,7 +2295,7 @@ function renderEditRecipe(){
 /* The Assistant reads every cook step and picks the ones that tie up each new pot, pan or tool. */
 function equipPrompt(plan, items){
   const steps = plan.tasks.filter(t => t.who === 'mm' && !t.final).map(t => `- ${t.id} | ${recipeOf(plan, t.r).short} | ${t.title} | ${(t.steps || []).join(' ')}`).join('\n');
-  return `You are helping plan a home Thanksgiving dinner. The cook listed pots, pans and tools they could run short of. For each item, find the cook steps that tie it up.
+  return `You are helping plan a big home-cooked meal. The cook listed pots, pans and tools they could run short of. For each item, find the cook steps that tie it up.
 
 ITEMS (id | name | how many the cook has):
 ${items.map(x => `- ${x.id} | ${str(x.name)} | ${x.count}`).join('\n')}
@@ -2310,10 +2390,10 @@ function renderDinner(){
   return editorPage('Dinner time', 'Set when dinner hits the table, or rehearse the day at a pretend time.', body);
 }
 /* Rehearse: a pretend clock on this device only. Progress you check off still saves for real. */
-function pretendRange(){ const w = dayDate('wed'), t = dayDate('thu'); w.setDate(w.getDate() - 1); t.setDate(t.getDate() + 1); return [isoDay(w) + 'T00:00', isoDay(t) + 'T00:00']; }
+function pretendRange(){ const [y,m,d] = dayYMD(0), u = new Date(Date.UTC(y, m - 1, d + 1)); return [ymdStr(dayYMD(planDays()[0] - 1)) + 'T00:00', ymdStr([u.getUTCFullYear(), u.getUTCMonth() + 1, u.getUTCDate()]) + 'T00:00']; }
 function rehearseCard(){
-  const d = new Date(S.pretend ? now() : at('thu', '15:20')), [lo, hi] = pretendRange();
-  const val = `${isoDay(d)}T${hm(d.getTime())}`;
+  const ms = S.pretend ? now() : at(0, '15:20'), p = zoneParts(ms), [lo, hi] = pretendRange();
+  const val = `${ymdStr([p.y, p.mo, p.d])}T${hm(ms)}`;
   return `<section class="card" aria-labelledby="rh-h"><div class="card-h"><h2 id="rh-h">Rehearse</h2>${S.pretend ? '<span class="pill warn">On</span>' : ''}</div>
     <p class="sub" style="margin:0">Practice the day at a pretend time and see what every screen would show. The pretend clock keeps running, and only this device sees it. Anything you check off still counts for everyone.</p>
     <div class="fgrid"><label class="field">Pretend it's<input type="datetime-local" id="pretend-time" value="${val}" min="${lo}" max="${hi}"></label></div>
@@ -2333,9 +2413,9 @@ function applyDinner(){
   if(dv && dv !== (d.base.date || DEFAULT_DATE)) plan.date = dv; else if(d.base.date) plan.date = d.base.date;
   if(shift && delta){
     for(const t of plan.tasks){
-      if(t.day === 'thu' && toMin(t.t) >= 12*60) t.t = fromMin(toMin(t.t) + delta);
-      if(t.who === 'h' && t.from && t.from[0]==='thu' && toMin(t.from[1]) >= 12*60) t.from = ['thu', fromMin(toMin(t.from[1]) + delta)];
-      if(t.due && t.due[0]==='thu' && toMin(t.due[1]) >= 12*60) t.due = ['thu', fromMin(toMin(t.due[1]) + delta)];
+      if(dayNum(t.day) === 0 && toMin(t.t) >= 12*60) t.t = fromMin(toMin(t.t) + delta);
+      if(t.who === 'h' && t.from && dayNum(t.from[0]) === 0 && toMin(t.from[1]) >= 12*60) t.from = [0, fromMin(toMin(t.from[1]) + delta)];
+      if(t.due && dayNum(t.due[0]) === 0 && toMin(t.due[1]) >= 12*60) t.due = [0, fromMin(toMin(t.due[1]) + delta)];
     }
   }
   d.plan = plan;
@@ -2370,11 +2450,11 @@ const PPM = 2; // pixels per minute
 function laneOf(t){ return t.oven ? 'oven' : (Object.values(t.uses||{}).some(q=>q>0) ? 'tools' : 'hands'); }
 function renderSchedule(){
   const plan = S.draft.plan;
-  const day = S.schedDay || (now() < at('thu','00:00') ? 'wed' : 'thu');
+  const days = planDays(plan), day = S.schedDay != null && days.includes(dayNum(S.schedDay)) ? dayNum(S.schedDay) : startDay(plan);
   S.schedDay = day;
-  const tasks = plan.tasks.filter(t => t.who==='mm' && t.day===day && !t.final);
+  const tasks = plan.tasks.filter(t => t.who==='mm' && dayNum(t.day)===day && !t.final);
   const issues = planIssues(plan), bad = new Set(issues.flatMap(i => i.ids));
-  let startM = 7*60, endM = day==='thu' ? toMin(plan.dinner) + 60 : 22*60;
+  let startM = 7*60, endM = day === 0 ? toMin(plan.dinner) + 60 : 22*60;
   for(const t of tasks){ const s = toMin(t.t); startM = Math.min(startM, Math.floor(s/60)*60); endM = Math.max(endM, Math.ceil((s+len(t))/60)*60); }
   const lanes = [['oven','Oven'],['tools','Stove & tools'],['hands','Hands-on']];
   const LANE_W = 235;
@@ -2403,7 +2483,7 @@ function renderSchedule(){
   const hours = []; for(let m = startM; m <= endM; m += 60) hours.push(`<div class="hr" style="top:${(m-startM)*PPM}px"><span>${fmtTime(at(day, fromMin(m)))}</span></div>`);
   const body = `<section class="card">
     <div class="card-h"><h2>Timeline</h2><span class="sub">${DAY_LABEL[day]}</span></div>
-    <div class="seg daypick" role="group" aria-label="Day"><button data-act="schedDay" data-v="wed" aria-pressed="${day==='wed'}">${DAY_NAME.wed}</button><button data-act="schedDay" data-v="thu" aria-pressed="${day==='thu'}">${DAY_NAME.thu}</button></div>
+    ${dayPick('schedDay', days, day)}
     <p class="sub" style="margin:0">Drag a step by its top strip to move it · tap it to set an exact time</p>
     <div class="timeline" style="height:${H+40}px;grid-template-columns:60px minmax(${lanes.reduce((a,[k])=>a+lay[k].w,0)+16}px,1fr)"><div class="hours">${hours.join('')}</div><div class="lanes" style="grid-template-columns:${lanes.map(([k])=>`minmax(${lay[k].w}px,${lay[k].w}fr)`).join(' ')}">${lanesHtml}</div></div>
     <p class="sub" style="margin:0">Helper jobs aren't on the timeline. Their deadlines follow the step they're for, listed under "Steps that moved".</p>
@@ -2604,11 +2684,11 @@ function ovenCard(){
   </section>`;
 }
 function carriedOver(tasks, day){
-  return day === 'thu' && now() >= at('thu','00:00') ? tasks.filter(t => t.day === 'wed' && !isDone(t) && !t.final) : [];
+  return now() >= at(day, '00:00') ? tasks.filter(t => t.who === 'mm' && dayNum(t.day) < day && !isDone(t) && !t.final) : [];
 }
 function planCard(tasks, title){
   const plan = S.plan, nowMs = now();
-  const day = S.planDay || (nowMs < at('thu','00:00') ? 'wed' : 'thu');
+  const days = planDays(plan), day = S.planDay != null && days.includes(dayNum(S.planDay)) ? dayNum(S.planDay) : startDay(plan);
   // Rows run in the order of the time they show: start time for steps, deadline for helper jobs.
   // Helper jobs that can be done today but aren't due until tomorrow get their own group at the end.
   // Leftovers from Wednesday: what matters is when they're due, not when they could have been done.
@@ -2616,16 +2696,16 @@ function planCard(tasks, title){
   // helper jobs that just weren't done early slot into today's list at their deadline.
   // Helper jobs sit on the day of the time they show (open ones: their suggested start), so prep that could have
   // been done earlier comes up as "Start now" instead of waiting by its deadline. Unfinished Wednesday cook steps are behind.
-  const onDay = t => t.who === 'h' ? dayOf(listTime(plan, t)) === day : t.day === day;
+  const onDay = t => t.who === 'h' ? dayOf(listTime(plan, t)) === day : dayNum(t.day) === day;
   const behind = carriedOver(tasks, day).filter(t => t.who !== 'h').sort(byListTime(plan));
   const dayTasks = tasks.filter(onDay).sort(byListTime(plan));
-  const hr = t => new Date(listTime(plan,t)).getHours();
+  const hr = t => zoneParts(listTime(plan,t)).h;
   const groups = [['Morning', t=>hr(t)<12], ['Afternoon', t=>hr(t)>=12&&hr(t)<17], ['Evening', t=>hr(t)>=17]];
-  const carryHtml = behind.length ? `<div class="group-h carry-h">Behind from ${DAY_NAME.wed} <span class="sub">${behind.length} still to do</span></div><div class="tasks">${behind.map(t=>taskRow(t,{carry:true, withDay:true})).join('')}</div>` : '';
+  const carryHtml = behind.length ? `<div class="group-h carry-h">Behind from ${new Set(behind.map(t => dayNum(t.day))).size === 1 ? DAY_NAME[dayNum(behind[0].day)] : 'earlier days'} <span class="sub">${behind.length} still to do</span></div><div class="tasks">${behind.map(t=>taskRow(t,{carry:true, withDay:true})).join('')}</div>` : '';
   const listHtml = carryHtml + (groups.map(([label,f]) => { const g = dayTasks.filter(f); return g.length ? `<div class="group-h">${label}</div><div class="tasks">${g.map(t=>taskRow(t, {viewDay: day})).join('')}</div>` : ''; }).join('') || '<p class="empty">Nothing planned this day.</p>');
   return `<section class="card" aria-labelledby="pl-h">
     <div class="card-h"><h2 id="pl-h">${esc(title)}</h2><span class="sub">${DAY_LABEL[day]}</span></div>
-    <div class="seg daypick" role="group" aria-label="Day"><button data-act="planDay" data-v="wed" aria-pressed="${day==='wed'}">${DAY_NAME.wed}</button><button data-act="planDay" data-v="thu" aria-pressed="${day==='thu'}">${DAY_NAME.thu}</button></div>
+    ${dayPick('planDay', days, day)}
     ${listHtml}
   </section>`;
 }
@@ -2636,7 +2716,7 @@ const KINDS = {
   stove:{label:'Stovetop', color:'#D9A21B'},
   oven:{label:'Oven', color:'#E95322'}
 };
-function fmtShort(ms){ const d = new Date(ms), h = d.getHours(), m = d.getMinutes(); return (h%12||12) + (m ? ':' + String(m).padStart(2,'0') : '') + (h < 12 ? 'am' : 'pm'); }
+function fmtShort(ms){ const p = zoneParts(ms), h = p.h, m = p.mi; return (h%12||12) + (m ? ':' + String(m).padStart(2,'0') : '') + (h < 12 ? 'am' : 'pm'); }
 function kindOf(t){ return t.oven ? 'oven' : (t.who !== 'h' && Object.values(t.uses||{}).some(q=>q>0)) ? 'stove' : 'prep'; }
 /* ============ HOST DASHBOARD ============ */
 /* Up next: never hides a step until it's checked off. Everything that should already have started (or is under way or in the oven) always shows, however many there are; then the next few after that. */
@@ -2659,7 +2739,7 @@ function upNextCard(list, emptyText){
 
 function renderDashboard(){
   const plan = S.plan, nowMs = now();
-  const pr = progress(), pw = progress(t=>t.day==='wed'), pt = progress(t=>t.day==='thu');
+  const pr = progress(), perDay = planDays(plan).map(d => [d, progress(t => dayNum(t.day) === d)]);
   const pj = projection(), al = liveAlerts(), dz = dinnerAt(plan);
   const status = pj.allDone ? '<span class="pill good">Everything\'s done. Enjoy!</span>'
     : pj.slipMin > 0 ? `<span class="pill ${pj.slipMin>=15?'crit':'warn'}">${dur(pj.slipMin)} behind your ${esc(fmtTime(dz))} goal</span>` : `<span class="pill good">On track for ${esc(fmtTime(dz))}</span>`;
@@ -2670,8 +2750,7 @@ function renderDashboard(){
     <div class="prog" role="progressbar" aria-valuenow="${pr.pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Overall progress"><i style="width:${pr.pct}%"></i></div>
     <div class="prog-row"><span><b>${pr.pct}%</b> of the cooking done · ${pr.nd} of ${pr.n} steps</span><span>${esc(countdown)}</span></div>
     <div class="daysplit">
-      <div class="mini"><span>${DAY_NAME.wed}</span><b class="tnum">${pw.nd}/${pw.n}</b><div class="prog"><i style="width:${pw.pct}%"></i></div></div>
-      <div class="mini"><span>${DAY_NAME.thu}</span><b class="tnum">${pt.nd}/${pt.n}</b><div class="prog"><i style="width:${pt.pct}%"></i></div></div>
+      ${perDay.map(([d, p]) => `<div class="mini"><span>${DAY_NAME[d]}</span><b class="tnum">${p.nd}/${p.n}</b><div class="prog"><i style="width:${p.pct}%"></i></div></div>`).join('')}
     </div>
   </section>`;
   const nextHtml = upNextCard(upNextList(plan.tasks, 4), 'Nothing left on the list.');
@@ -2703,7 +2782,7 @@ function renderOwner(){
   const p = (() => { let n=0, nd=0, tot=0, dn=0; for(const t of tasks){ if(t.optional) continue; n++; tot+=weight(t); if(isDone(t)){ nd++; dn+=weight(t); } } return {n, nd, pct: tot ? Math.round(dn/tot*100) : 0}; })();
   let finish = 0, slip = 0;
   const dz0 = dinnerAt(plan);
-  for(const t of cook){ if(t.day !== 'thu') continue; finish = Math.max(finish, endOf(plan, t)); if(!isDone(t) && sched(plan,t,true) >= dz0 - 150*60000){ const s = prog(t.id), sc = sched(plan,t,true); const late = t.oven && s.inOvenAt ? s.inOvenAt - sc : s.startedAt ? s.startedAt - sc : (sc < nowMs ? nowMs - sc : 0); slip = Math.max(slip, late); } }
+  for(const t of cook){ if(dayNum(t.day) !== 0) continue; finish = Math.max(finish, endOf(plan, t)); if(!isDone(t) && sched(plan,t,true) >= dz0 - 150*60000){ const s = prog(t.id), sc = sched(plan,t,true); const late = t.oven && s.inOvenAt ? s.inOvenAt - sc : s.startedAt ? s.startedAt - sc : (sc < nowMs ? nowMs - sc : 0); slip = Math.max(slip, late); } }
   const dz = dinnerAt(plan), eta = (finish || dz) + Math.max(0, slip);
   const pend = mySubs();
   const names = mine.map(r => plan.recipes[r].short);
@@ -2788,10 +2867,12 @@ function importDish(){
   S.add = null; S.openTask = null; S.view = 'editRecipe'; render(); window.scrollTo(0,0);
 }
 
+/* How the Assistant reads days (see dayNum) */
+function daysForAI(){ return `Days are numbers counted from dinner day: 0 is dinner day (${DAY_LABEL[0]}), -1 is the day before (${DAY_NAME[-1]}), -2 is two days before (${DAY_NAME[-2]}), and so on back to -${MAX_PREP_DAYS}.`; }
 function scheduleSummary(plan, skipRecipe){
   return plan.tasks.filter(t => t.who==='mm' && !t.final && t.r !== skipRecipe).sort((a,b)=>sched(plan,a)-sched(plan,b)).map(t => {
     const s = sched(plan,t), e = endOf(plan,t), u = Object.entries(t.uses||{}).filter(([,q])=>q>0).map(([k,q])=>k+(q>1?'×'+q:'')).join(',');
-    return `- ${t.day} ${hm(s)}-${hm(e)}${t.oven ? ` OVEN ${t.oven.temp}F ${t.oven.slots||1} oven space(s)` : ''}${u ? ' uses '+u : ''} | ${recipeOf(plan,t.r).short}: ${t.title}`;
+    return `- day ${dayNum(t.day)} ${hm(s)}-${hm(e)}${t.oven ? ` OVEN ${t.oven.temp}F ${t.oven.slots||1} oven space(s)` : ''}${u ? ' uses '+u : ''} | ${recipeOf(plan,t.r).short}: ${t.title}`;
   }).join('\n');
 }
 const STEP_RULE = `Every step must stand on its own, for someone who never opens the recipe. Name each ingredient it uses with its amount (write "1 can (15 oz) tomato sauce, ⅓ cup maple syrup, …", never "the sauce ingredients" or "the spice mix"), plus the heat or oven temperature, the pot, pan or tool, how long, and how to tell it's done. If a helper prepped something earlier, still name it with its amount. Keep the recipe's exact quantities. Short, imperative lines someone can follow at the counter.`;
@@ -2805,17 +2886,17 @@ Only put a pot, pan or tool in "uses" when the step needs that exact item. The c
 }
 function recipePrompt(text, hasImages){
   const plan = S.plan;
-  return `You are planning a home Thanksgiving dinner. Read the recipe ${hasImages ? 'in the attached photo(s)' : 'below'} and turn it into structured data plus a cooking schedule that fits around the existing plan.
+  return `You are planning a big home-cooked meal for a group. Read the recipe ${hasImages ? 'in the attached photo(s)' : 'below'} and turn it into structured data plus a cooking schedule that fits around the existing plan.
 
-DINNER: ${DAY_LABEL.thu} at ${plan.dinner} (24h). Cooking happens on ${DAY_NAME.wed} ("wed", the day before) and ${DAY_NAME.thu} ("thu", dinner day).
+DINNER: ${DAY_LABEL[0]} at ${plan.dinner} (24h). ${daysForAI()}
 KITCHEN: ${kitchenSummary(plan)}
 EXISTING COOK STEPS (day start-end, oven, tools | dish: step):
 ${scheduleSummary(plan) || '(none yet)'}
 
 RULES
 - Split the recipe into timed cook steps (who "mm") done by the dish's cook, and simple prep jobs (who "h") for helpers: chopping, peeling, measuring, grating, zesting, setting out ingredients, lining pans, washing up. Helpers never do oven work, stovetop cooking, tasting or seasoning decisions.
-- Do on ${DAY_NAME.wed} whatever the recipe allows to be made ahead (doughs, fillings, sauces, chilling, braises, pies). Do day-of steps on ${DAY_NAME.thu} so the dish is ready, hot or fresh at dinner.
-- The dish must be ready by dinner; its last steps end at or just before ${plan.dinner} on ${DAY_NAME.thu}.
+- Make ahead whatever the recipe allows (doughs, fillings, sauces, chilling, braises, pies), usually on day -1. Use earlier days only when the recipe needs the time, like a 2-day brine or a long rest. Do day-of steps on day 0 so the dish is ready, hot or fresh at dinner.
+- The dish must be ready by dinner; its last steps end at or just before ${plan.dinner} on day 0.
 - Every oven step needs temp (F), min and max minutes, oven spaces (a sheet pan, casserole dish or pie each take one) and how to tell it's done. Do not overlap existing oven steps that use a different temperature, and never need more than ${plan.kitchen.ovenSpots} spaces at once.
 - Do not book burners, pots, pans or tools beyond their count at the same time as existing steps. Use only the ids given.
 - Helper jobs: "for" is the exact title of the cook step they prepare for, "before" is how many minutes before that step it must be done, "from" is the earliest day and time they can start.
@@ -2824,7 +2905,7 @@ RULES
 - Times are 24h "HH:MM" in multiples of 5. Minutes are whole numbers.
 
 Reply with only JSON in this shape:
-{"name":"Full dish name","short":"1-2 word name","meta":["yield","oven temp and time","make-ahead note"],"notes":["anything the cook must not miss"],"ingredients":[{"g":"group name","items":["1 cup flour"]}],"steps":[{"h":"short title","x":"instructions"}],"tasks":[{"title":"","who":"mm","key":true,"day":"thu","t":"14:00","dur":20,"steps":["line"],"uses":{"burner":1},"oven":{"temp":350,"min":40,"max":45,"slots":1,"check":"golden and set"},"for":null,"before":0,"from":["thu","08:00"]}]}
+{"name":"Full dish name","short":"1-2 word name","meta":["yield","oven temp and time","make-ahead note"],"notes":["anything the cook must not miss"],"ingredients":[{"g":"group name","items":["1 cup flour"]}],"steps":[{"h":"short title","x":"instructions"}],"tasks":[{"title":"","who":"mm","key":true,"day":0,"t":"14:00","dur":20,"steps":["line"],"uses":{"burner":1},"oven":{"temp":350,"min":40,"max":45,"slots":1,"check":"golden and set"},"for":null,"before":0,"from":[0,"08:00"]}]}
 Use "oven": null for steps that don't use the oven. If this isn't a recipe, reply {"error":"what's wrong, in one short sentence"}.
 ${hasImages ? '' : `\nRECIPE:\n"""\n${text.slice(0, 60000)}\n"""`}`;
 }
@@ -2837,12 +2918,12 @@ function aiTasks(list, k, plan){
   const items = (Array.isArray(list) ? list : []).slice(0, 40).map((x, i) => { const id = 'x-' + k.slice(2) + '-' + i + Math.random().toString(36).slice(2,5); byTitle[str(x.title).toLowerCase()] = id; return {x, id}; });
   let prevCook = null;
   return items.map(({x, id}) => {
-    const day = x.day === 'wed' ? 'wed' : 'thu', t = validHM(x.t) || '12:00';
+    const day = dayNum(x.day), t = validHM(x.t) || '12:00';
     const base = {id, r:k, day, t, title: str(x.title) || 'Step', steps: arr(x.steps)};
     if(x.key === true && x.who !== 'h') base.key = true;
     if(x.who === 'h'){
       const d = clampInt(x.dur, 1, 240, 10), f = x.for && byTitle[str(x.for).toLowerCase()];
-      const from = Array.isArray(x.from) && validHM(x.from[1]) ? [x.from[0] === 'wed' ? 'wed' : 'thu', validHM(x.from[1])] : [day, '08:00'];
+      const from = Array.isArray(x.from) && validHM(x.from[1]) ? [dayNum(x.from[0]), validHM(x.from[1])] : [day, '08:00'];
       return Object.assign(base, {who:'h', dur:d, from}, f ? {for:{id:f, before: clampInt(x.before, -60, 600, 0)}} : {due:[day, fromMin(toMin(t) + d)]});
     }
     const uses = normUses(plan, x.uses);
@@ -2998,7 +3079,7 @@ function applyOps(plan, ops, why){
     if(f.title != null && str(f.title)) t.title = str(f.title);
     if(f.who === 'h' && t.who !== 'h') makeHelperJob(plan, t);
     else if(f.who === 'mm' && t.who !== 'mm') makeHostTask(plan, t);
-    if(f.day === 'wed' || f.day === 'thu') t.day = f.day;
+    if(f.day !== undefined && f.day !== null && f.day !== '') t.day = dayNum(f.day);
     if(f.t && validHM(f.t) && !t.final) t.t = validHM(f.t);
     if(f.dur != null) t.dur = clampInt(f.dur, 0, 720, t.dur || 0);
     if(Array.isArray(f.steps)) t.steps = arr(f.steps);
@@ -3009,11 +3090,11 @@ function applyOps(plan, ops, why){
       else delete t.oven;
     }
     if(t.who === 'h'){
-      if(Array.isArray(f.from) && validHM(f.from[1])) t.from = [f.from[0] === 'wed' ? 'wed' : 'thu', validHM(f.from[1])];
-      else if((f.day || f.t) && !f.from) t.from = [t.day, t.t];
+      if(Array.isArray(f.from) && validHM(f.from[1])) t.from = [dayNum(f.from[0]), validHM(f.from[1])];
+      else if((f.day != null || f.t) && !f.from) t.from = [t.day, t.t];
       if(f.for && find(f.for)){ t.for = {id: find(f.for).id, before: clampInt(f.for.before, -120, 900, 0)}; delete t.due; }
       else if(f.for === null && t.for){ const d = dueOf(plan, t); t.due = [dayOf(d), hm(d)]; delete t.for; }
-      if(Array.isArray(f.due) && validHM(f.due[1])){ t.due = [f.due[0] === 'wed' ? 'wed' : 'thu', validHM(f.due[1])]; delete t.for; }
+      if(Array.isArray(f.due) && validHM(f.due[1])){ t.due = [dayNum(f.due[0]), validHM(f.due[1])]; delete t.for; }
       if(t.from){ t.day = t.from[0]; t.t = t.from[1]; }
       if(!t.for && !t.due) t.due = [t.day, fromMin(toMin(t.t) + (t.dur||10))];
     }
@@ -3031,8 +3112,8 @@ function applyOps(plan, ops, why){
       lines.push(before !== after ? `Moved "${t.title}": ${before} → ${after}` : `Updated "${title0}"`);
     } else if(op.op === 'add'){
       const x = op.task || {};
-      const t = {id: rid('x-'), r: plan.recipes[x.r] ? x.r : 'general', who: x.who === 'h' ? 'h' : 'mm', day:'thu', t:'12:00', dur:15, title:'New step', steps:[], uses:{}};
-      if(t.who === 'h') t.from = [x.day === 'wed' ? 'wed' : 'thu', validHM(x.t) || '08:00'];
+      const t = {id: rid('x-'), r: plan.recipes[x.r] ? x.r : 'general', who: x.who === 'h' ? 'h' : 'mm', day:0, t:'12:00', dur:15, title:'New step', steps:[], uses:{}};
+      if(t.who === 'h') t.from = [dayNum(x.day), validHM(x.t) || '08:00'];
       setFields(t, x); W(op, t);
       plan.tasks.push(t);
       lines.push(`Added "${t.title}" (${when(t)})`);
@@ -3069,7 +3150,7 @@ function relaxHelpers(plan){
 /* ============ CHANGE ONE STEP'S TIME ============ */
 function taskTimeHtml(id){
   const t = findTask(S.plan, id); if(!t) return '';
-  const ds = (idx, v) => `<select id="${idx}"><option value="wed" ${v==='wed'?'selected':''}>${DAY_NAME.wed}</option><option value="thu" ${v==='thu'?'selected':''}>${DAY_NAME.thu}</option></select>`;
+  const ds = (idx, v) => daySelect(`id="${idx}"`, v, S.plan);
   let fields;
   if(t.who === 'h'){
     const target = t.for ? findTask(S.plan, t.for.id) : null;
@@ -3100,18 +3181,18 @@ function ttPlan(id){
   const p = clone(S.plan), t = findTask(p, id); if(!t) return p;
   const v = x => { const el = document.getElementById(x); return el ? el.value : null; };
   if(t.who === 'h'){
-    const fd = v('tt-fday'), ft = validHM(v('tt-ftime'));
-    if(fd && ft){ t.from = [fd, ft]; t.day = fd; t.t = ft; }
+    const fd = v('tt-fday') != null && v('tt-fday') !== '' ? dayNum(v('tt-fday')) : null, ft = validHM(v('tt-ftime'));
+    if(fd !== null && ft){ t.from = [fd, ft]; t.day = fd; t.t = ft; }
     if(v('tt-dur') != null) t.dur = clampInt(v('tt-dur'), 1, 240, t.dur);
     // Needed by is a clock time. If the job stays tied to its step, keep the link and store the gap that gives this time.
-    const dd = v('tt-dday'), dt = validHM(v('tt-dtime')), link = document.getElementById('tt-link');
-    if(dd && dt){
+    const dd = v('tt-dday') != null && v('tt-dday') !== '' ? dayNum(v('tt-dday')) : null, dt = validHM(v('tt-dtime')), link = document.getElementById('tt-link');
+    if(dd !== null && dt){
       const due = at(dd, dt), target = t.for ? findTask(p, t.for.id) : null;
       if(target && link && link.checked){ t.for.before = Math.round((sched(p, target, true) - due) / 60000); delete t.due; }
       else { t.due = [dd, dt]; delete t.for; }
     }
   } else {
-    if(v('tt-day')) t.day = v('tt-day');
+    if(v('tt-day')) t.day = dayNum(v('tt-day'));
     const tm = validHM(v('tt-time')); if(tm && !t.final) t.t = tm;
     if(t.oven){ const a = clampInt(v('tt-omin'), 1, 720, t.oven.min), b = clampInt(v('tt-omax'), 1, 720, t.oven.max); t.oven.min = a; t.oven.max = Math.max(a, b); t.dur = a; }
     else if(v('tt-dur') != null) t.dur = clampInt(v('tt-dur'), 0, 720, t.dur);
@@ -3159,7 +3240,7 @@ function planForAI(plan){
 function chatPrompt(plan, msgs){
   const hist = msgs.slice(0, -1).slice(-12).map(m => (m.role === 'user' ? 'HOST: ' : 'ASSISTANT: ') + m.text + (m.changes && m.changes.length ? ' [changes ' + (m.status === 'applied' ? 'the host applied' : m.status === 'pending' ? 'waiting to be applied, already in the PLAN below' : 'the host did NOT apply') + ': ' + m.changes.join('; ') + ']' : '')).join('\n');
   const issues = planIssues(plan).map(i => '- ' + i.text).join('\n') || '(none)';
-  return `You are the planning assistant inside a home Thanksgiving cooking planner. The host tells you in plain language how they want the plan to change, or asks a question about it. You change the plan by returning operations on its steps.
+  return `You are the planning assistant inside a cooking planner for a big home-cooked meal. The host tells you in plain language how they want the plan to change, or asks a question about it. You change the plan by returning operations on its steps.
 
 Think through knock-on effects before you answer, and fix them in the same reply:
 ${planRules(plan)}
@@ -3175,8 +3256,8 @@ HOST: ${msgs[msgs.length - 1].text}
 
 Reply with only JSON:
 {"reply":"1-3 short, plain sentences: what you changed and why, or the answer to the question","changes":[
-  {"op":"update","id":"step id","set":{"day":"thu","t":"12:30","dur":40,"title":"...","steps":["..."],"uses":{"toolId":1},"oven":{"temp":350,"min":30,"max":35,"slots":1,"check":"..."},"from":["thu","09:00"],"for":{"id":"cook step id","before":10},"needs":["step id"]}},
-  {"op":"add","task":{"r":"recipe id","who":"mm","day":"thu","t":"13:00","dur":20,"title":"...","steps":["..."],"uses":{},"oven":null,"needs":["step id"]}},
+  {"op":"update","id":"step id","set":{"day":0,"t":"12:30","dur":40,"title":"...","steps":["..."],"uses":{"toolId":1},"oven":{"temp":350,"min":30,"max":35,"slots":1,"check":"..."},"from":[-1,"09:00"],"for":{"id":"cook step id","before":10},"needs":["step id"]}},
+  {"op":"add","task":{"r":"recipe id","who":"mm","day":0,"t":"13:00","dur":20,"title":"...","steps":["..."],"uses":{},"oven":null,"needs":["step id"]}},
   {"op":"delete","id":"step id"}
 ]}
 In "set", include only the fields you change. Use "oven": null to stop a step using the oven. Times are "HH:MM" in multiples of 5. Use existing step ids and tool ids. If nothing should change, return "changes": [].`;
@@ -3265,13 +3346,13 @@ function planRules(plan){
 - Oven: one temperature at a time, at most ${plan.kitchen.ovenSpots} oven spaces (a sheet pan, casserole dish or pie each take one).
 - Order: a step can't start before the steps it "needs" are done. Helper jobs ("who":"h") are prep for the cook step they are "for" and must be done "before" minutes ahead of it. When you move a cook step earlier, move its helper jobs' "from" earlier too, and delete helper jobs that no longer make sense.
 - Food: if something is made ahead, add the steps it now needs (cool, cover and refrigerate; reheat, with the tool or oven it uses, before serving) and remove steps that no longer make sense.
-- Everything must be ready by dinner (${plan.dinner} on ${DAY_NAME.thu}). Don't change steps marked done unless asked.
+- ${daysForAI()} Everything must be ready by dinner (${plan.dinner} on day 0). Don't change steps marked done unless asked.
 - Helpers never do oven work, stovetop cooking, tasting or seasoning.
 - Key steps ("key": true in the PLAN) are the ones that push back the oven schedule or dinner if they run late. Protect their times first; move secondary prep around them. ${KEY_RULE} Set "key" on any step you add.
 - Step text: ${STEP_RULE} Any step you add or rewrite must follow this.`;
 }
-const OPS_SCHEMA = `{"op":"update","id":"step id","why":"short reason","set":{"day":"thu","t":"12:30","dur":40,"key":true,"title":"...","steps":["..."],"uses":{"toolId":1},"oven":{"temp":350,"min":30,"max":35,"slots":1,"check":"..."},"from":["thu","09:00"],"for":{"id":"cook step id","before":10},"needs":["step id"]}},
-  {"op":"add","why":"short reason","task":{"r":"recipe id","who":"mm","day":"thu","t":"13:00","dur":20,"key":false,"title":"...","steps":["..."],"uses":{},"oven":null,"needs":["step id"]}},
+const OPS_SCHEMA = `{"op":"update","id":"step id","why":"short reason","set":{"day":0,"t":"12:30","dur":40,"key":true,"title":"...","steps":["..."],"uses":{"toolId":1},"oven":{"temp":350,"min":30,"max":35,"slots":1,"check":"..."},"from":[-1,"09:00"],"for":{"id":"cook step id","before":10},"needs":["step id"]}},
+  {"op":"add","why":"short reason","task":{"r":"recipe id","who":"mm","day":0,"t":"13:00","dur":20,"key":false,"title":"...","steps":["..."],"uses":{},"oven":null,"needs":["step id"]}},
   {"op":"delete","id":"step id","why":"short reason"}`;
 function recipeText(r){
   if(!r) return '(this dish is new)';
@@ -3282,11 +3363,11 @@ function proposePrompt(d, kind){
   const plan = d.plan, k = d.recipeId, r = plan.recipes[k], before = recipeText(d.base.recipes[k]), now = recipeText(r), same = before === now;
   const issues = planIssues(plan).map(i => '- ' + i.text).join('\n') || '(none)';
   const task = kind === 'fix'
-    ? `The steps for "${r.name}" (recipe id "${k}") clash with the rest of the plan. Reschedule so there are no conflicts: prefer moving this dish's steps, keep its own order, keep make-ahead steps on ${DAY_NAME.wed} where possible. Move other dishes' steps only if there's no other way.`
+    ? `The steps for "${r.name}" (recipe id "${k}") clash with the rest of the plan. Reschedule so there are no conflicts: prefer moving this dish's steps, keep its own order, keep make-ahead steps on the days before dinner where possible. Move other dishes' steps only if there's no other way.`
     : same
     ? `The host asked you to check the plan steps for "${r.name}" (recipe id "${k}") against its recipe and fix anything that doesn't match it or doesn't fit the day. Rewrite any step that makes the cook look at the recipe (for example "whisk the sauce ingredients" without listing them) so it names every ingredient with its amount.\n\nRECIPE:\n"""\n${now}\n"""`
     : `The host edited the recipe for "${r.name}" (recipe id "${k}"). Update that dish's plan steps so they match the new version, and fix any knock-on effects on the rest of the plan.\n\nRECIPE BEFORE THE EDIT:\n"""\n${before}\n"""\n\nRECIPE NOW:\n"""\n${now}\n"""\n\nCompare the two versions and change only what the edit affects: step instructions and quantities, durations, oven temperature and times, equipment, helper prep jobs. Add steps the new recipe needs and delete ones it no longer has.`;
-  return `You are the planning assistant inside a home Thanksgiving cooking planner. ${task}
+  return `You are the planning assistant inside a cooking planner for a big home-cooked meal. ${task}
 
 - Keep existing step ids for steps that still exist (update them; don't delete and re-add), so progress carries over.
 - Prefer changing this dish's steps. Only move another dish's steps if a conflict leaves no other choice.
@@ -3308,7 +3389,7 @@ function reviewChatPrompt(d, msgs){
   const plan = d.plan, k = d.recipeId, r = plan.recipes[k];
   const hist = msgs.slice(0, -1).slice(-8).map(m => (m.role === 'user' ? 'HOST: ' : 'ASSISTANT: ') + m.text + (m.changes && m.changes.length ? ' [changes: ' + m.changes.join('; ') + ']' : '')).join('\n');
   const issues = planIssues(plan).map(i => '- ' + i.text).join('\n') || '(none)';
-  return `You are the planning assistant inside a home Thanksgiving cooking planner. The host edited the recipe for "${r.name}" (recipe id "${k}") and you proposed changes to the plan to match. Your proposal is already applied in the PLAN below. The host is reviewing it and is now telling you what to do differently. Make exactly what they ask, plus any knock-on fixes it needs.
+  return `You are the planning assistant inside a cooking planner for a big home-cooked meal. The host edited the recipe for "${r.name}" (recipe id "${k}") and you proposed changes to the plan to match. Your proposal is already applied in the PLAN below. The host is reviewing it and is now telling you what to do differently. Make exactly what they ask, plus any knock-on fixes it needs.
 
 RECIPE NOW:
 """
@@ -3427,7 +3508,7 @@ function dishCompare(base, plan, k){
     }
     return bl.sort((a,b) => a.s - b.s);
   };
-  const days = ['wed','thu'].map(day => ({day, a: blocksOf(base, day), b: blocksOf(plan, day)})).filter(x => x.a.length || x.b.length);
+  const days = [...new Set([...planDays(base), ...planDays(plan)])].sort((x, y) => x - y).map(day => ({day, a: blocksOf(base, day), b: blocksOf(plan, day)})).filter(x => x.a.length || x.b.length);
   if(!days.length) return '<p class="empty">This dish has no steps.</p>';
   return days.map(({day, a, b}) => {
     const same = JSON.stringify(a.map(x => [x.k,x.s,x.e])) === JSON.stringify(b.map(x => [x.k,x.s,x.e]));
@@ -3467,7 +3548,7 @@ function renderAIReview(){
   const msgs = A.msgs.slice(1).map((m, i) => m.role === 'user'
     ? `<div class="bubble me">${esc(m.text)}</div>`
     : `<div class="bubble ai">${esc(m.text)}${m.changes && m.changes.length ? `<ul class="chlist">${m.changes.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div>`).join('');
-  const examples = ['Keep the original start time', 'Use the small pot instead', 'Don\'t move the other dishes', `Make this ahead on ${DAY_NAME.wed}`];
+  const examples = ['Keep the original start time', 'Use the small pot instead', 'Don\'t move the other dishes', `Make this ahead on ${DAY_NAME[-1]}`];
   const chat = `<section class="card chat-card" aria-labelledby="rv-h"><div class="card-h"><h2 id="rv-h">Tell the Assistant what to change</h2></div>
     <p class="sub" style="margin:0">Say what you'd like done differently. The Assistant updates the plan and the changes above refresh.</p>
     <div class="chat-log rv-log" aria-live="polite">${msgs}${A.busy ? '<div class="bubble ai thinking"><span class="spinner" aria-hidden="true"></span>Updating the plan…</div>' : ''}</div>
@@ -3607,8 +3688,8 @@ function openModal(kind, id){
       <div class="sub">Oven at ${t.oven.temp}°F. Ready in ${rangeDur(t.oven.min, t.oven.max)}.</div>
       <div class="btns"><button class="btn heat" data-act="saveOven" data-id="${id}">Save</button><button class="btn ghost" data-act="close">Cancel</button></div>`;
   } else if(kind === 'pretend'){
-    const d = new Date(S.pretend ? now() : at('thu','15:20'));
-    const val = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}T${hm(d.getTime())}`;
+    const ms = S.pretend ? now() : at(0, '15:20'), p = zoneParts(ms);
+    const val = `${ymdStr([p.y, p.mo, p.d])}T${hm(ms)}`;
     inner = `<h2 id="dlg-h">Pretend it's…</h2>
       <label class="field" for="pretend-time">Date and time<input id="pretend-time" type="datetime-local" value="${val}" min="2026-11-24T00:00" max="2026-11-27T00:00"></label>
       <div class="sub">The clock keeps running from there. Only this device sees it.</div>
@@ -3632,7 +3713,7 @@ function openModal(kind, id){
   } else if(kind === 'editTime'){
     const t = findTask(S.draft.plan, id);
     inner = `<h2 id="dlg-h">${esc(t.title)}</h2>
-      <div class="fgrid"><label class="field">Day<select id="et-day"><option value="wed" ${t.day==='wed'?'selected':''}>${DAY_NAME.wed}</option><option value="thu" ${t.day==='thu'?'selected':''}>${DAY_NAME.thu}</option></select></label>
+      <div class="fgrid"><label class="field">Day${daySelect('id="et-day"', t.day, S.draft ? S.draft.plan : S.plan)}</label>
       <label class="field">Start time<input id="et-time" type="time" value="${esc(t.t)}"></label>
       ${t.oven ? '' : `<label class="field">Minutes<input id="et-dur" type="number" min="0" max="600" value="${t.dur||0}"></label>`}</div>
       <div class="btns"><button class="btn primary" data-act="applyTime" data-id="${id}">Apply</button><button class="btn ghost" data-act="close">Cancel</button></div>`;
@@ -3786,7 +3867,7 @@ document.addEventListener('click', e => {
     case 'start': saveTask(id, {startedAt: now()}); break;
     case 'unstart': saveTask(id, {startedAt: null}); break;
     case 'ovenTime': openModal('ovenTime', id); break;
-    case 'saveOven': { const val = document.getElementById('oven-time').value; closeModal(); if(val){ const [h,m] = val.split(':').map(Number); const d = new Date(now()); d.setHours(h, m, 0, 0); saveTask(id, {inOvenAt: d.getTime(), done:false}); } break; }
+    case 'saveOven': { const val = document.getElementById('oven-time').value; closeModal(); if(val){ const [h,m] = val.split(':').map(Number), p = zoneParts(now()); saveTask(id, {inOvenAt: zonedMs(p.y, p.mo, p.d, h, m, planTZ()), done:false}); } break; }
     case 'unoven': saveTask(id, {inOvenAt:null, midDone:false}); break;
     case 'out': saveTask(id, {done:true, outAt:now(), doneAt:now(), doneBy:S.key}); break;
     case 'mid': saveTask(id, {midDone:true}); break;
@@ -3809,7 +3890,7 @@ document.addEventListener('click', e => {
     case 'askRemoveRecipe': openModal('removeRecipe', id); break;
     case 'removeRecipe': { const p = clone(plan); delete p.recipes[id]; p.recipeOrder = p.recipeOrder.filter(k=>k!==id); p.tasks = p.tasks.filter(t=>t.r!==id); for(const t of p.tasks){ if(t.for && !findTask(p, t.for.id)){ const d = dueOf(plan, t); t.due = [dayOf(d), hm(d)]; delete t.for; } if(t.needs) t.needs = t.needs.filter(n => findTask(p, n)); } S.draft = null; savePlan(p); closeModal(); S.view = 'recipesAdmin'; render(); toast('Recipe removed.'); break; }
     case 'openTask': S.openTask = S.openTask === id ? null : id; render(); break;
-    case 'addTask': { const t = {id: rid('x-'), r: S.draft.recipeId, day:'thu', t:'12:00', dur:15, who:'mm', title:'New step', steps:[], uses:{}}; S.draft.plan.tasks.push(t); S.openTask = t.id; render(); break; }
+    case 'addTask': { const t = {id: rid('x-'), r: S.draft.recipeId, day:0, t:'12:00', dur:15, who:'mm', title:'New step', steps:[], uses:{}}; S.draft.plan.tasks.push(t); S.openTask = t.id; render(); break; }
     case 'delTask': S.draft.plan.tasks = S.draft.plan.tasks.filter(t => t.id !== id); render(); break;
     case 'addGroup': S.draft.plan.recipes[S.draft.recipeId].ingredients.push({g:'New group', items:[]}); render(); break;
     case 'delGroup': S.draft.plan.recipes[S.draft.recipeId].ingredients.splice(Number(el.dataset.i),1); render(); break;
@@ -3821,7 +3902,7 @@ document.addEventListener('click', e => {
     case 'stopMatch': if(S.draft && S.draft.matching) S.draft.matching.ctl.abort(); break;
     case 'schedDay': S.schedDay = v; render(); break;
     case 'editTime': openModal('editTime', id); break;
-    case 'applyTime': { const t = findTask(S.draft.plan, id); t.day = document.getElementById('et-day').value; const tv = document.getElementById('et-time').value; if(tv) t.t = tv; const du = document.getElementById('et-dur'); if(du) t.dur = Math.max(0, Number(du.value)||0); closeModal(); if(t.day !== S.schedDay) toast(`Moved to ${DAY_NAME[t.day]}.`); render(); break; }
+    case 'applyTime': { const t = findTask(S.draft.plan, id); t.day = dayNum(document.getElementById('et-day').value); const tv = document.getElementById('et-time').value; if(tv) t.t = tv; const du = document.getElementById('et-dur'); if(du) t.dur = Math.max(0, Number(du.value)||0); closeModal(); if(t.day !== S.schedDay) toast(`Moved to ${DAY_NAME[t.day]}.`); render(); break; }
     case 'discard': if(S.draft){ if(S.draft.mode === 'new'){ S.draft = null; go(isHost() ? 'recipes' : homeView(), true); toast('Dish not added.'); break; } S.draft.plan = clone(S.draft.base); if(S.draft.kind==='dinner') S.draft.shift = true; render(); toast('Changes discarded.'); } break;
     case 'saveDraft': { if(!S.draft) break; const nv = commitDraft(); if(nv){ S.view = nv; window.scrollTo(0,0); } render(); break; }
     case 'saveAndGo': if(S.draft && S.draft.kind === 'chat') chatSettle('applied'); if(S.draft && (dirty() || S.draft.mode === 'new')) commitDraft(); S.draft = null; afterLeave(v); break;
@@ -3850,10 +3931,10 @@ document.addEventListener('click', e => {
     case 'manualRecipe': manualRecipe(); break;
     case 'fixAI': aiPropose('fix'); break;
     case 'zoom': S.zoom = v; render(); break;
-    case 'addOvenStep': { const t = {id: rid('x-'), r: S.draft.recipeId, day:'thu', t:'15:00', dur:30, who:'mm', title:'Bake', steps:[], uses:{}, oven:{temp:350, slots:1, min:30, max:35, check:''}}; S.draft.plan.tasks.push(t); render(); break; }
+    case 'addOvenStep': { const t = {id: rid('x-'), r: S.draft.recipeId, day:0, t:'15:00', dur:30, who:'mm', title:'Bake', steps:[], uses:{}, oven:{temp:350, slots:1, min:30, max:35, check:''}}; S.draft.plan.tasks.push(t); render(); break; }
     case 'discardAndGo': if(S.draft && S.draft.kind === 'chat') chatSettle('undone'); S.draft = null; afterLeave(v); break;
     case 'pretend': openModal('pretend'); break;
-    case 'savePretend': { const val = document.getElementById('pretend-time').value; if(val){ const was = !!S.pretend; S.pretend = {at:new Date(val).getTime(), setAt:Date.now()}; lsSet('tg-pretend', S.pretend); closeModal(); render(); toast(was ? 'Pretend time changed.' : 'Rehearsing. Turn it off from the banner or the menu.'); } break; }
+    case 'savePretend': { const val = document.getElementById('pretend-time').value; if(val){ const was = !!S.pretend; const [dp, tp] = val.split('T'), [py, pm, pd] = dp.split('-').map(Number), [ph, pmi] = (tp || '00:00').split(':').map(Number); S.pretend = {at: zonedMs(py, pm, pd, ph || 0, pmi || 0, planTZ()), setAt:Date.now()}; lsSet('tg-pretend', S.pretend); closeModal(); render(); toast(was ? 'Pretend time changed.' : 'Rehearsing. Turn it off from the banner or the menu.'); } break; }
     case 'realtime': { const sw = document.querySelector('.sw[data-act=realtime]'); if(sw) sw.setAttribute('aria-checked', 'false'); S.pretend = null; lsSet('tg-pretend', null); setTimeout(() => { closeModal(); render(); toast('Rehearse is off. Back to real time.'); }, sw ? 180 : 0); break; }
     case 'askReset': openModal('reset'); break;
     case 'doReset': resetAll(); closeModal(); break;
@@ -3973,10 +4054,13 @@ function upgradeSteps(plan){
   p.stepsV = 2;
   return {plan: p, n};
 }
-function applyUpgrade(kitchenChanged){
+function applyUpgrade(formatChanged){
   const u = upgradeSteps(S.plan);
   if(u) S.plan = u.plan;
-  if((u || kitchenChanged) && S.conn !== 'readonly') persist('plan/current', {plan: S.plan, at: Date.now(), by: S.key || 'upgrade'});
+  // The host's phone records the meal's time zone, so guests in other time zones see the same clock times
+  const tz = !S.plan.tz && S.me && S.me.role === 'host';
+  if(tz) S.plan = Object.assign(clone(S.plan), {tz: DEVICE_TZ});
+  if((u || formatChanged || tz) && S.conn !== 'readonly') persist('plan/current', {plan: S.plan, at: Date.now(), by: S.key || 'upgrade'});
 }
 function validPlan(p){ return p && p.v === 2 && Array.isArray(p.tasks) && p.recipes && p.kitchen && Array.isArray(p.recipeOrder); }
 async function boot(){
@@ -3985,7 +4069,7 @@ async function boot(){
   const C = window.claude;
   const finishLocal = () => {
     S.conn = 'local'; if(!S.key) S.key = localKey();
-    const l = lsGet('tg-local2'); if(l){ S.tasks = l.tasks || {}; S.people = l.people || {}; if(validPlan(l.plan)){ const k = upgradeKitchen(l.plan); S.plan = k || l.plan; applyUpgrade(!!k); } }
+    const l = lsGet('tg-local2'); if(l){ S.tasks = l.tasks || {}; S.people = l.people || {}; if(planTooNew(l.plan)) S.tooNew = true; else if(validPlan(l.plan)){ const k = upgradeFormat(l.plan); S.plan = k || l.plan; applyUpgrade(!!k); } }
     S.subs = lsGet('tg-subs') || {};
     afterIdentity(); S.ready = true; render();
   };
@@ -4019,7 +4103,8 @@ async function boot(){
     loaded(); render();
   };
   listen('plan', () => db.doc('plan/current').onSnapshot(snap => {
-    if(snap.exists && validPlan((snap.data()||{}).plan)){ const raw = snap.data().plan, k = upgradeKitchen(raw); S.plan = k || raw; if(!snap.metadata.fromCache) applyUpgrade(!!k); }
+    if(snap.exists && planTooNew((snap.data()||{}).plan)) S.tooNew = true;
+    else if(snap.exists && validPlan((snap.data()||{}).plan)){ const raw = snap.data().plan, k = upgradeFormat(raw); S.plan = k || raw; if(!snap.metadata.fromCache) applyUpgrade(!!k); }
     if(!snap.metadata.fromCache){ gotPlan = true; heard(); }
     loaded(); render();
   }, e => { gotPlan = true; loaded(); listenFailed('plan', e); }));

@@ -7,10 +7,10 @@ function renderLanding(){
   const dishes = plan.recipeOrder.filter(k => plan.recipes[k]);
   const dishList = `<div class="dishpick" role="group" aria-label="Dishes you're making"><label class="dish add${S.landingNew?' on':''}"><input type="checkbox" name="newdish" ${S.landingNew?'checked':''}><span class="tile" aria-hidden="true">+</span><span><b>Add a new dish</b><span class="sub">You'll add the recipe next</span></span></label>${dishes.length ? `<p class="dishpick-h">Or select from existing dishes</p>` : ''}${dishes.map(k => { const o = ownerOf(k), taken = o && o !== myK;
       return `<label class="dish${picked.includes(k)?' on':''}${taken?' taken':''}"><input type="checkbox" name="dish" value="${k}" ${picked.includes(k)?'checked':''} ${taken?'disabled':''}><span class="tile" aria-hidden="true">${esc((plan.recipes[k].short||'?').slice(0,1).toUpperCase())}</span><span><b>${esc(plan.recipes[k].short)}</b>${taken ? `<span class="sub">${esc(personName(o))} is making this</span>` : ''}</span></label>`; }).join('')}</div>`;
-  return `<div class="band"><span class="app-name">Thanksgiving Game Plan</span><h1 class="band-t">Hello!</h1><span class="nowpill tnum">${I_CLOCK}<span class="nowtxt">${esc(nowText())}</span></span></div>
+  return `<div class="band"><span class="app-name">Sous Crew</span><h1 class="band-t">Hello!</h1><span class="nowpill tnum">${I_CLOCK}<span class="nowtxt">${esc(nowText())}</span></span></div>
   <main class="sheet-main"><div class="land">
     <h2 id="land-h">Welcome</h2>
-    <p class="sub" style="margin:0">Dinner is ${esc(DAY_LABEL.thu)} at ${esc(fmtTime(dinnerAt(plan)))}. Tell us who you are to get started.</p>
+    <p class="sub" style="margin:0">Dinner is ${esc(DAY_LABEL[0])} at ${esc(fmtTime(dinnerAt(plan)))}. Tell us who you are to get started.</p>
     <form id="land-form" class="land-form" aria-labelledby="land-h">
       <label class="field" for="land-name">Your name<input id="land-name" type="text" maxlength="30" autocomplete="given-name" value="${esc(name)}" placeholder="First name"></label>
       <fieldset class="roles"><legend>How are you pitching in?</legend>
@@ -61,10 +61,10 @@ function renderRecipes(){
 function makeHelperJob(p, t){
   if(!t || t.who === 'h' || t.final) return;
   if(t.wasHelper){
-    const w = t.wasHelper, moved = w.at && (w.at[0] !== t.day || w.at[1] !== t.t);
+    const w = t.wasHelper, moved = w.at && (dayNum(w.at[0]) !== dayNum(t.day) || w.at[1] !== t.t);
     t.who = 'h'; delete t.oven; delete t.uses; delete t.for; delete t.due;
     if(moved){ const e = sched(p, t) + Math.max(5, t.dur||5) * 60000; t.from = [t.day, t.t]; t.due = [dayOf(e), hm(e)]; }
-    else { if(w.from) t.from = w.from; else delete t.from; if(w.for) t.for = w.for; else if(w.due) t.due = w.due; else t.due = [t.day, t.t]; if(w.day){ t.day = w.day; t.t = w.t; } }
+    else { if(w.from) t.from = w.from; else delete t.from; if(w.for) t.for = w.for; else if(w.due) t.due = w.due; else t.due = [t.day, t.t]; if(w.day != null && w.day !== ''){ t.day = w.day; t.t = w.t; } }
     delete t.wasHelper; return;
   }
   const s = sched(p, t), e = s + Math.max(5, len(t)) * 60000, due = [dayOf(e), hm(e)];

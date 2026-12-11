@@ -43,6 +43,7 @@ svg{flex:0 0 auto}
 .empty{color:var(--muted);font-size:var(--fs-body-sm);margin:0}
 .banner{max-width:1100px;margin:0 auto;padding:16px 16px 0}
 .banner div{border-radius:14px;padding:10px 14px;font-size:var(--fs-body-sm);background:var(--orange2);color:var(--ink)}
+.banner .banner-act{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 
 /* Buttons */
 .btn{border:1px solid transparent;background:var(--orange2);color:var(--orange-ink);border-radius:12px;padding:9px 18px;min-height:42px;cursor:pointer;font-weight:600;font-size:var(--fs-body-sm);display:inline-flex;align-items:center;justify-content:center;gap:6px}
@@ -785,12 +786,15 @@ body.has-nav .review{padding-bottom:230px}
 .dd-o.dis{opacity:.45;cursor:default}
 
 /* ---- v35: lighter menus, softer toast, bigger day picker, faded pills on done steps ---- */
-.seg.daypick{display:flex;width:322px;max-width:100%;padding:3px;gap:2px}
+.seg.daypick{display:flex;width:max-content;min-width:min(322px,100%);max-width:100%;padding:3px;gap:2px}
 .seg.daypick button{flex:1 1 0;justify-content:center;min-height:44px;padding:8px 11px;font-size:var(--fs-body);white-space:nowrap}
 .task.done .chip,.task.done .pill{opacity:.7}
 @media (max-width:719px){
   .seg.daypick{width:100%;overflow:visible}
   .seg.daypick button{flex:1 1 0;font-size:var(--fs-body-sm);min-height:44px;padding:8px 11px}
+  /* a week of prep days: short names share the row, and it scrolls if a phone is very narrow */
+  .seg.daypick.many{overflow-x:auto}
+  .seg.daypick.many button{flex:1 0 auto;padding:8px 6px}
   .toast{left:16px;right:16px;transform:none;width:auto;min-width:0;max-width:none;border-radius:25px;padding:15px 25px}
 }
 

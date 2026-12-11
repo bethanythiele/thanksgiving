@@ -8,7 +8,7 @@ function applyOps(plan, ops, why){
     if(f.title != null && str(f.title)) t.title = str(f.title);
     if(f.who === 'h' && t.who !== 'h') makeHelperJob(plan, t);
     else if(f.who === 'mm' && t.who !== 'mm') makeHostTask(plan, t);
-    if(f.day === 'wed' || f.day === 'thu') t.day = f.day;
+    if(f.day !== undefined && f.day !== null && f.day !== '') t.day = dayNum(f.day);
     if(f.t && validHM(f.t) && !t.final) t.t = validHM(f.t);
     if(f.dur != null) t.dur = clampInt(f.dur, 0, 720, t.dur || 0);
     if(Array.isArray(f.steps)) t.steps = arr(f.steps);
@@ -19,11 +19,11 @@ function applyOps(plan, ops, why){
       else delete t.oven;
     }
     if(t.who === 'h'){
-      if(Array.isArray(f.from) && validHM(f.from[1])) t.from = [f.from[0] === 'wed' ? 'wed' : 'thu', validHM(f.from[1])];
-      else if((f.day || f.t) && !f.from) t.from = [t.day, t.t];
+      if(Array.isArray(f.from) && validHM(f.from[1])) t.from = [dayNum(f.from[0]), validHM(f.from[1])];
+      else if((f.day != null || f.t) && !f.from) t.from = [t.day, t.t];
       if(f.for && find(f.for)){ t.for = {id: find(f.for).id, before: clampInt(f.for.before, -120, 900, 0)}; delete t.due; }
       else if(f.for === null && t.for){ const d = dueOf(plan, t); t.due = [dayOf(d), hm(d)]; delete t.for; }
-      if(Array.isArray(f.due) && validHM(f.due[1])){ t.due = [f.due[0] === 'wed' ? 'wed' : 'thu', validHM(f.due[1])]; delete t.for; }
+      if(Array.isArray(f.due) && validHM(f.due[1])){ t.due = [dayNum(f.due[0]), validHM(f.due[1])]; delete t.for; }
       if(t.from){ t.day = t.from[0]; t.t = t.from[1]; }
       if(!t.for && !t.due) t.due = [t.day, fromMin(toMin(t.t) + (t.dur||10))];
     }
@@ -41,8 +41,8 @@ function applyOps(plan, ops, why){
       lines.push(before !== after ? `Moved "${t.title}": ${before} → ${after}` : `Updated "${title0}"`);
     } else if(op.op === 'add'){
       const x = op.task || {};
-      const t = {id: rid('x-'), r: plan.recipes[x.r] ? x.r : 'general', who: x.who === 'h' ? 'h' : 'mm', day:'thu', t:'12:00', dur:15, title:'New step', steps:[], uses:{}};
-      if(t.who === 'h') t.from = [x.day === 'wed' ? 'wed' : 'thu', validHM(x.t) || '08:00'];
+      const t = {id: rid('x-'), r: plan.recipes[x.r] ? x.r : 'general', who: x.who === 'h' ? 'h' : 'mm', day:0, t:'12:00', dur:15, title:'New step', steps:[], uses:{}};
+      if(t.who === 'h') t.from = [dayNum(x.day), validHM(x.t) || '08:00'];
       setFields(t, x); W(op, t);
       plan.tasks.push(t);
       lines.push(`Added "${t.title}" (${when(t)})`);
@@ -79,7 +79,7 @@ function relaxHelpers(plan){
 /* ============ CHANGE ONE STEP'S TIME ============ */
 function taskTimeHtml(id){
   const t = findTask(S.plan, id); if(!t) return '';
-  const ds = (idx, v) => `<select id="${idx}"><option value="wed" ${v==='wed'?'selected':''}>${DAY_NAME.wed}</option><option value="thu" ${v==='thu'?'selected':''}>${DAY_NAME.thu}</option></select>`;
+  const ds = (idx, v) => daySelect(`id="${idx}"`, v, S.plan);
   let fields;
   if(t.who === 'h'){
     const target = t.for ? findTask(S.plan, t.for.id) : null;
@@ -110,18 +110,18 @@ function ttPlan(id){
   const p = clone(S.plan), t = findTask(p, id); if(!t) return p;
   const v = x => { const el = document.getElementById(x); return el ? el.value : null; };
   if(t.who === 'h'){
-    const fd = v('tt-fday'), ft = validHM(v('tt-ftime'));
-    if(fd && ft){ t.from = [fd, ft]; t.day = fd; t.t = ft; }
+    const fd = v('tt-fday') != null && v('tt-fday') !== '' ? dayNum(v('tt-fday')) : null, ft = validHM(v('tt-ftime'));
+    if(fd !== null && ft){ t.from = [fd, ft]; t.day = fd; t.t = ft; }
     if(v('tt-dur') != null) t.dur = clampInt(v('tt-dur'), 1, 240, t.dur);
     // Needed by is a clock time. If the job stays tied to its step, keep the link and store the gap that gives this time.
-    const dd = v('tt-dday'), dt = validHM(v('tt-dtime')), link = document.getElementById('tt-link');
-    if(dd && dt){
+    const dd = v('tt-dday') != null && v('tt-dday') !== '' ? dayNum(v('tt-dday')) : null, dt = validHM(v('tt-dtime')), link = document.getElementById('tt-link');
+    if(dd !== null && dt){
       const due = at(dd, dt), target = t.for ? findTask(p, t.for.id) : null;
       if(target && link && link.checked){ t.for.before = Math.round((sched(p, target, true) - due) / 60000); delete t.due; }
       else { t.due = [dd, dt]; delete t.for; }
     }
   } else {
-    if(v('tt-day')) t.day = v('tt-day');
+    if(v('tt-day')) t.day = dayNum(v('tt-day'));
     const tm = validHM(v('tt-time')); if(tm && !t.final) t.t = tm;
     if(t.oven){ const a = clampInt(v('tt-omin'), 1, 720, t.oven.min), b = clampInt(v('tt-omax'), 1, 720, t.oven.max); t.oven.min = a; t.oven.max = Math.max(a, b); t.dur = a; }
     else if(v('tt-dur') != null) t.dur = clampInt(v('tt-dur'), 0, 720, t.dur);
@@ -169,7 +169,7 @@ function planForAI(plan){
 function chatPrompt(plan, msgs){
   const hist = msgs.slice(0, -1).slice(-12).map(m => (m.role === 'user' ? 'HOST: ' : 'ASSISTANT: ') + m.text + (m.changes && m.changes.length ? ' [changes ' + (m.status === 'applied' ? 'the host applied' : m.status === 'pending' ? 'waiting to be applied, already in the PLAN below' : 'the host did NOT apply') + ': ' + m.changes.join('; ') + ']' : '')).join('\n');
   const issues = planIssues(plan).map(i => '- ' + i.text).join('\n') || '(none)';
-  return `You are the planning assistant inside a home Thanksgiving cooking planner. The host tells you in plain language how they want the plan to change, or asks a question about it. You change the plan by returning operations on its steps.
+  return `You are the planning assistant inside a cooking planner for a big home-cooked meal. The host tells you in plain language how they want the plan to change, or asks a question about it. You change the plan by returning operations on its steps.
 
 Think through knock-on effects before you answer, and fix them in the same reply:
 ${planRules(plan)}
@@ -185,8 +185,8 @@ HOST: ${msgs[msgs.length - 1].text}
 
 Reply with only JSON:
 {"reply":"1-3 short, plain sentences: what you changed and why, or the answer to the question","changes":[
-  {"op":"update","id":"step id","set":{"day":"thu","t":"12:30","dur":40,"title":"...","steps":["..."],"uses":{"toolId":1},"oven":{"temp":350,"min":30,"max":35,"slots":1,"check":"..."},"from":["thu","09:00"],"for":{"id":"cook step id","before":10},"needs":["step id"]}},
-  {"op":"add","task":{"r":"recipe id","who":"mm","day":"thu","t":"13:00","dur":20,"title":"...","steps":["..."],"uses":{},"oven":null,"needs":["step id"]}},
+  {"op":"update","id":"step id","set":{"day":0,"t":"12:30","dur":40,"title":"...","steps":["..."],"uses":{"toolId":1},"oven":{"temp":350,"min":30,"max":35,"slots":1,"check":"..."},"from":[-1,"09:00"],"for":{"id":"cook step id","before":10},"needs":["step id"]}},
+  {"op":"add","task":{"r":"recipe id","who":"mm","day":0,"t":"13:00","dur":20,"title":"...","steps":["..."],"uses":{},"oven":null,"needs":["step id"]}},
   {"op":"delete","id":"step id"}
 ]}
 In "set", include only the fields you change. Use "oven": null to stop a step using the oven. Times are "HH:MM" in multiples of 5. Use existing step ids and tool ids. If nothing should change, return "changes": [].`;
@@ -275,13 +275,13 @@ function planRules(plan){
 - Oven: one temperature at a time, at most ${plan.kitchen.ovenSpots} oven spaces (a sheet pan, casserole dish or pie each take one).
 - Order: a step can't start before the steps it "needs" are done. Helper jobs ("who":"h") are prep for the cook step they are "for" and must be done "before" minutes ahead of it. When you move a cook step earlier, move its helper jobs' "from" earlier too, and delete helper jobs that no longer make sense.
 - Food: if something is made ahead, add the steps it now needs (cool, cover and refrigerate; reheat, with the tool or oven it uses, before serving) and remove steps that no longer make sense.
-- Everything must be ready by dinner (${plan.dinner} on ${DAY_NAME.thu}). Don't change steps marked done unless asked.
+- ${daysForAI()} Everything must be ready by dinner (${plan.dinner} on day 0). Don't change steps marked done unless asked.
 - Helpers never do oven work, stovetop cooking, tasting or seasoning.
 - Key steps ("key": true in the PLAN) are the ones that push back the oven schedule or dinner if they run late. Protect their times first; move secondary prep around them. ${KEY_RULE} Set "key" on any step you add.
 - Step text: ${STEP_RULE} Any step you add or rewrite must follow this.`;
 }
-const OPS_SCHEMA = `{"op":"update","id":"step id","why":"short reason","set":{"day":"thu","t":"12:30","dur":40,"key":true,"title":"...","steps":["..."],"uses":{"toolId":1},"oven":{"temp":350,"min":30,"max":35,"slots":1,"check":"..."},"from":["thu","09:00"],"for":{"id":"cook step id","before":10},"needs":["step id"]}},
-  {"op":"add","why":"short reason","task":{"r":"recipe id","who":"mm","day":"thu","t":"13:00","dur":20,"key":false,"title":"...","steps":["..."],"uses":{},"oven":null,"needs":["step id"]}},
+const OPS_SCHEMA = `{"op":"update","id":"step id","why":"short reason","set":{"day":0,"t":"12:30","dur":40,"key":true,"title":"...","steps":["..."],"uses":{"toolId":1},"oven":{"temp":350,"min":30,"max":35,"slots":1,"check":"..."},"from":[-1,"09:00"],"for":{"id":"cook step id","before":10},"needs":["step id"]}},
+  {"op":"add","why":"short reason","task":{"r":"recipe id","who":"mm","day":0,"t":"13:00","dur":20,"key":false,"title":"...","steps":["..."],"uses":{},"oven":null,"needs":["step id"]}},
   {"op":"delete","id":"step id","why":"short reason"}`;
 function recipeText(r){
   if(!r) return '(this dish is new)';
@@ -292,11 +292,11 @@ function proposePrompt(d, kind){
   const plan = d.plan, k = d.recipeId, r = plan.recipes[k], before = recipeText(d.base.recipes[k]), now = recipeText(r), same = before === now;
   const issues = planIssues(plan).map(i => '- ' + i.text).join('\n') || '(none)';
   const task = kind === 'fix'
-    ? `The steps for "${r.name}" (recipe id "${k}") clash with the rest of the plan. Reschedule so there are no conflicts: prefer moving this dish's steps, keep its own order, keep make-ahead steps on ${DAY_NAME.wed} where possible. Move other dishes' steps only if there's no other way.`
+    ? `The steps for "${r.name}" (recipe id "${k}") clash with the rest of the plan. Reschedule so there are no conflicts: prefer moving this dish's steps, keep its own order, keep make-ahead steps on the days before dinner where possible. Move other dishes' steps only if there's no other way.`
     : same
     ? `The host asked you to check the plan steps for "${r.name}" (recipe id "${k}") against its recipe and fix anything that doesn't match it or doesn't fit the day. Rewrite any step that makes the cook look at the recipe (for example "whisk the sauce ingredients" without listing them) so it names every ingredient with its amount.\n\nRECIPE:\n"""\n${now}\n"""`
     : `The host edited the recipe for "${r.name}" (recipe id "${k}"). Update that dish's plan steps so they match the new version, and fix any knock-on effects on the rest of the plan.\n\nRECIPE BEFORE THE EDIT:\n"""\n${before}\n"""\n\nRECIPE NOW:\n"""\n${now}\n"""\n\nCompare the two versions and change only what the edit affects: step instructions and quantities, durations, oven temperature and times, equipment, helper prep jobs. Add steps the new recipe needs and delete ones it no longer has.`;
-  return `You are the planning assistant inside a home Thanksgiving cooking planner. ${task}
+  return `You are the planning assistant inside a cooking planner for a big home-cooked meal. ${task}
 
 - Keep existing step ids for steps that still exist (update them; don't delete and re-add), so progress carries over.
 - Prefer changing this dish's steps. Only move another dish's steps if a conflict leaves no other choice.
@@ -318,7 +318,7 @@ function reviewChatPrompt(d, msgs){
   const plan = d.plan, k = d.recipeId, r = plan.recipes[k];
   const hist = msgs.slice(0, -1).slice(-8).map(m => (m.role === 'user' ? 'HOST: ' : 'ASSISTANT: ') + m.text + (m.changes && m.changes.length ? ' [changes: ' + m.changes.join('; ') + ']' : '')).join('\n');
   const issues = planIssues(plan).map(i => '- ' + i.text).join('\n') || '(none)';
-  return `You are the planning assistant inside a home Thanksgiving cooking planner. The host edited the recipe for "${r.name}" (recipe id "${k}") and you proposed changes to the plan to match. Your proposal is already applied in the PLAN below. The host is reviewing it and is now telling you what to do differently. Make exactly what they ask, plus any knock-on fixes it needs.
+  return `You are the planning assistant inside a cooking planner for a big home-cooked meal. The host edited the recipe for "${r.name}" (recipe id "${k}") and you proposed changes to the plan to match. Your proposal is already applied in the PLAN below. The host is reviewing it and is now telling you what to do differently. Make exactly what they ask, plus any knock-on fixes it needs.
 
 RECIPE NOW:
 """
@@ -437,7 +437,7 @@ function dishCompare(base, plan, k){
     }
     return bl.sort((a,b) => a.s - b.s);
   };
-  const days = ['wed','thu'].map(day => ({day, a: blocksOf(base, day), b: blocksOf(plan, day)})).filter(x => x.a.length || x.b.length);
+  const days = [...new Set([...planDays(base), ...planDays(plan)])].sort((x, y) => x - y).map(day => ({day, a: blocksOf(base, day), b: blocksOf(plan, day)})).filter(x => x.a.length || x.b.length);
   if(!days.length) return '<p class="empty">This dish has no steps.</p>';
   return days.map(({day, a, b}) => {
     const same = JSON.stringify(a.map(x => [x.k,x.s,x.e])) === JSON.stringify(b.map(x => [x.k,x.s,x.e]));
@@ -477,7 +477,7 @@ function renderAIReview(){
   const msgs = A.msgs.slice(1).map((m, i) => m.role === 'user'
     ? `<div class="bubble me">${esc(m.text)}</div>`
     : `<div class="bubble ai">${esc(m.text)}${m.changes && m.changes.length ? `<ul class="chlist">${m.changes.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div>`).join('');
-  const examples = ['Keep the original start time', 'Use the small pot instead', 'Don\'t move the other dishes', `Make this ahead on ${DAY_NAME.wed}`];
+  const examples = ['Keep the original start time', 'Use the small pot instead', 'Don\'t move the other dishes', `Make this ahead on ${DAY_NAME[-1]}`];
   const chat = `<section class="card chat-card" aria-labelledby="rv-h"><div class="card-h"><h2 id="rv-h">Tell the Assistant what to change</h2></div>
     <p class="sub" style="margin:0">Say what you'd like done differently. The Assistant updates the plan and the changes above refresh.</p>
     <div class="chat-log rv-log" aria-live="polite">${msgs}${A.busy ? '<div class="bubble ai thinking"><span class="spinner" aria-hidden="true"></span>Updating the plan…</div>' : ''}</div>

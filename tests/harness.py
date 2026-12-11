@@ -43,7 +43,7 @@ def seed_js(me_key, me_name, me_role, base):
   tasks['t-chives'] = {assignee:AL, claimedAt:D(14,55)};
   tasks['t-lemongarlic'] = {offer:{to:AL, by:B, at:D(15,6)}};
   tasks['t-pmclean'] = {assignee:B, claimedAt:D(15,5)};
-  window.__mkSeed = function(){ const seed = {'plan/current': {plan: (function(){ const p = JSON.parse(JSON.stringify(DEFAULT_PLAN)); return p; })(), at:D(14,0), by:B}, 'meta/rev': {at:D(15,6), by:B}};
+  window.__mkSeed = function(){ const seed = {'plan/current': {plan: (function(){ const p = JSON.parse(JSON.stringify(DEFAULT_PLAN)); p.tz = Intl.DateTimeFormat().resolvedOptions().timeZone; return p; })(), at:D(14,0), by:B}, 'meta/rev': {at:D(15,6), by:B}};
   for(const [k,v] of Object.entries(tasks)) seed['tasks/'+k] = v;
   for(const [k,v] of Object.entries(people)) seed['people/'+k] = v;
   seed['chats/host'] = {at:D(15,4), by:B, msgs:[
@@ -84,10 +84,11 @@ def shutdown():
 class AppPage:
     """A page with the app loaded as one person. page.errors collects uncaught JS errors."""
 
-    def __init__(self, who=HOST, size=WEB, extra_init=None):
+    def __init__(self, who=HOST, size=WEB, extra_init=None, tz=None):
+        opts = {'timezone_id': tz} if tz else {}
         self.context = browser().new_context(
             viewport={'width': size['width'], 'height': size['height']},
-            is_mobile=size['mobile'], has_touch=size['mobile'])
+            is_mobile=size['mobile'], has_touch=size['mobile'], **opts)
         self.context.add_init_script(seed_js(*who) if who[0] else seed_js(None, None, None, who[3]))
         if extra_init:
             self.context.add_init_script(extra_init)
@@ -128,8 +129,8 @@ class AppTest(unittest.TestCase):
     def setUp(self):
         self._pages = []
 
-    def open(self, who=HOST, size=WEB, extra_init=None):
-        p = AppPage(who, size, extra_init)
+    def open(self, who=HOST, size=WEB, extra_init=None, tz=None):
+        p = AppPage(who, size, extra_init, tz)
         self._pages.append(p)
         return p
 
