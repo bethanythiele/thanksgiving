@@ -235,3 +235,26 @@ test('guests get 30 Assistant requests a day and hosts 200, starting again the n
   await assertFails(setDoc(doc(guest('sam2'), 'events/ev1/ai/sam2'), {at: serverTimestamp(), n: 31}));
   await assertSucceeds(setDoc(doc(guest('sam2'), 'events/ev1/ai/sam2'), {at: serverTimestamp(), n: 1}));
 });
+
+// ---- deleting
+test('the owner can delete everything in an event, then the event', async () => {
+  await env.withSecurityRulesDisabled(async ctx => {
+    await setDoc(doc(ctx.firestore(), 'events/ev1/ai/sam'), {at: Timestamp.now(), n: 3});
+    await setDoc(doc(ctx.firestore(), 'events/ev1/submissions/s1'), {by: 'sam-sam'});
+    await setDoc(doc(ctx.firestore(), 'events/ev1/meta/rev'), {at: 1});
+  });
+  const db = bethany();
+  for(const p of ['ai/sam', 'submissions/s1', 'meta/rev', 'tasks/t1', 'chats/host', 'people/sam-sam', 'people/bethany-bethany', 'members/sam', 'invites/tok-good', 'plan/current'])
+    await assertSucceeds(deleteDoc(doc(db, 'events/ev1/' + p)));
+  await assertSucceeds(deleteDoc(doc(db, 'events/ev1')));
+  await assertFails(getDoc(doc(db, 'events/ev1')));   // gone, and no one hosts it any more
+});
+
+test('a guest leaving removes their own names and count, then their membership', async () => {
+  await env.withSecurityRulesDisabled(async ctx => { await setDoc(doc(ctx.firestore(), 'events/ev1/ai/sam'), {at: Timestamp.now(), n: 3}); });
+  const db = sam();
+  await assertSucceeds(deleteDoc(doc(db, 'events/ev1/people/sam-sam')));
+  await assertSucceeds(deleteDoc(doc(db, 'events/ev1/ai/sam')));
+  await assertFails(deleteDoc(doc(db, 'events/ev1/people/bethany-bethany')));
+  await assertSucceeds(deleteDoc(doc(db, 'events/ev1/members/sam')));
+});

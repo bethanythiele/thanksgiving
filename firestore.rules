@@ -105,6 +105,7 @@ service cloud.firestore {
       match /ai/{who} {
         allow read: if signedIn() && (who == uid() || isHost(eid));
         allow create, update: if inEvent(eid) && who == uid() && aiUse(eid);
+        allow delete: if isHost(eid) || (signedIn() && who == uid());
       }
 
       // ---- the Assistant chat is the hosts'
