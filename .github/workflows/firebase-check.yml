@@ -35,3 +35,10 @@ jobs:
           RS=$(echo "$REL" | python3 -c "import json,sys; print(json.load(sys.stdin).get('rulesetName',''))")
           if [ -z "$RS" ]; then echo "::error::Could not read the rules release"; exit 1; fi
           curl -sS -H "Authorization: Bearer $TOKEN" "$API/$RS" | python3 -c "import json,sys; d=json.load(sys.stdin); [print('--- ' + f['name'] + '\n' + f['content']) for f in d.get('source',{}).get('files',[])]"
+      - name: Which Firebase permissions the account has (changes nothing)
+        run: |
+          TOKEN=$(gcloud auth print-access-token)
+          curl -sS -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+            "https://cloudresourcemanager.googleapis.com/v1/projects/$PROJECT:testIamPermissions" \
+            -d '{"permissions":["firebaserules.rulesets.create","firebaserules.releases.create","firebaserules.releases.update","firebaserules.rulesets.test","datastore.entities.get","datastore.entities.list","datastore.entities.create","datastore.entities.update","datastore.entities.delete","datastore.indexes.create","firebaseauth.users.get","firebaseauth.configs.get","resourcemanager.projects.getIamPolicy"]}' \
+            | python3 -c "import json,sys; d=json.load(sys.stdin); have=set(d.get('permissions',[])); print('error:', d['error']) if 'error' in d else None; print('has:', sorted(have))"
