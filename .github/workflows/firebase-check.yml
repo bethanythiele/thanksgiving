@@ -40,5 +40,20 @@ jobs:
           TOKEN=$(gcloud auth print-access-token)
           curl -sS -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
             "https://cloudresourcemanager.googleapis.com/v1/projects/$PROJECT:testIamPermissions" \
-            -d '{"permissions":["firebaserules.rulesets.create","firebaserules.releases.create","firebaserules.releases.update","firebaserules.rulesets.test","datastore.entities.get","datastore.entities.list","datastore.entities.create","datastore.entities.update","datastore.entities.delete","datastore.indexes.create","firebaseauth.users.get","firebaseauth.configs.get","resourcemanager.projects.getIamPolicy"]}' \
+            -d '{"permissions":["firebaserules.rulesets.create","firebaserules.releases.create","firebaserules.releases.update","firebaserules.rulesets.test","datastore.entities.get","datastore.entities.list","datastore.entities.create","datastore.entities.update","datastore.entities.delete","datastore.indexes.create","firebaseauth.users.get","firebaseauth.configs.get","resourcemanager.projects.getIamPolicy","serviceusage.quotas.get","serviceusage.quotas.update","serviceusage.services.get"]}' \
             | python3 -c "import json,sys; d=json.load(sys.stdin); have=set(d.get('permissions',[])); print('error:', d['error']) if 'error' in d else None; print('has:', sorted(have))"
+      - name: The Assistant's per-person request limit (changes nothing)
+        run: |
+          TOKEN=$(gcloud auth print-access-token)
+          curl -sS -H "Authorization: Bearer $TOKEN" \
+            "https://serviceusage.googleapis.com/v1beta1/projects/$PROJECT/services/firebasevertexai.googleapis.com/consumerQuotaMetrics?view=FULL" \
+            | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)
+          if 'error' in d: print('error:', d['error'].get('status'), d['error'].get('message','')[:300]); sys.exit(0)
+          for m in d.get('metrics',[]):
+            for l in m.get('consumerQuotaLimits',[]):
+              for b in l.get('quotaBuckets',[])[:6]:
+                print(m.get('displayName'), '|', l.get('unit'), '|', b.get('dimensions',{}), '| effective', b.get('effectiveLimit'), '| default', b.get('defaultLimit'), '| override', (b.get('consumerOverride') or {}).get('overrideValue'))
+            print('limit name:', [l.get('name') for l in m.get('consumerQuotaLimits',[])][:3])
+          "
