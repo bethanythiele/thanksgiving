@@ -28,12 +28,12 @@ function landContinue(){
   const name = document.getElementById('land-name').value.trim().slice(0,30);
   const err = document.getElementById('land-err');
   if(!name){ err.textContent = 'Enter your name so others know who\'s who.'; document.getElementById('land-name').focus(); return; }
-  if(!role){ err.textContent = 'Choose how you\'re pitching in.'; return; }
+  if(!role || (role === 'host' && S.eid && !S.hostUser)){ err.textContent = 'Choose how you\'re pitching in.'; return; }
   const dishes = role === 'owner' ? [...document.querySelectorAll('input[name="dish"]:checked')].map(x => x.value) : [];
   const addNew = role === 'owner' && !!(document.querySelector('input[name="newdish"]') || {}).checked;
   if(role === 'owner' && !dishes.length && !addNew){ err.textContent = 'Pick at least one dish, or choose "Add a new dish".'; return; }
   S.key = keyFor(name);
-  S.me = {key: S.key, name, role}; lsSet('tg-me', S.me);
+  S.me = {key: S.key, name, role}; lsSet(meStore(), S.me);
   savePerson(S.key, {name, role, dishes, joinedAt: (S.people[S.key] && S.people[S.key].joinedAt) || Date.now()});
   S.landingRole = null; S.landingName = null; S.landingDishes = null; S.landingNew = false;
   if(addNew){ S.add = null; S.view = 'addDish'; } else S.view = homeView();
@@ -150,6 +150,7 @@ document.addEventListener('click', e => {
     case 'crashHome': S.draft = null; closeModal(); S.view = homeView(); render(); break;
     case 'crashReload': location.reload(); break;
     case 'close': closeModal(); break;
+    default: if(Object.prototype.hasOwnProperty.call(ACCOUNT_ACTS, act)) ACCOUNT_ACTS[act](el, e);
   }
 });
 function afterLeave(v){ closeModal(); if(v === 'editRecipe' && S.pendingRecipe){ const k = S.pendingRecipe; S.pendingRecipe = null; startDraft('recipe', {recipeId:k}); S.view = 'editRecipe'; render(); } else go(v, true); }

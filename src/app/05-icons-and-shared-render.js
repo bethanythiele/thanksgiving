@@ -192,7 +192,7 @@ function banner(){
   const msg = {
     local:'Not connected to the shared plan, so progress is saving on this device only.',
     stale:'Can\'t reach the shared plan right now. What you see may be out of date.',
-    readonly:'You can see the plan but your changes aren\'t saving. Let Bethany know.'
+    readonly:'You can see the plan but your changes aren\'t saving. Let the host know. If they removed you from this event, you\'ll need a new invite link.'
   }[S.conn];
   return msg ? `<div class="banner"><div>${esc(msg)}</div></div>` : '';
 }

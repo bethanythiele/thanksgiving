@@ -1,13 +1,15 @@
 /* ============ LANDING ============ */
 function renderLanding(){
   const plan = S.plan, saved = S.people[S.key] || {};
-  const role = S.landingRole || roleOf(S.me) || roleOf(saved) || null;
+  const canHost = !S.eid || S.hostUser;
+  let role = S.landingRole || roleOf(S.me) || roleOf(saved) || null;
+  if(role === 'host' && !canHost) role = null;
   const name = S.landingName ?? ((S.me && S.me.name) || saved.name || S.suggestedName || '');
   const myK = keyFor(name), picked = S.landingDishes || dishesOf(myK);
   const dishes = plan.recipeOrder.filter(k => plan.recipes[k]);
   const dishList = `<div class="dishpick" role="group" aria-label="Dishes you're making"><label class="dish add${S.landingNew?' on':''}"><input type="checkbox" name="newdish" ${S.landingNew?'checked':''}><span class="tile" aria-hidden="true">+</span><span><b>Add a new dish</b><span class="sub">You'll add the recipe next</span></span></label>${dishes.length ? `<p class="dishpick-h">Or select from existing dishes</p>` : ''}${dishes.map(k => { const o = ownerOf(k), taken = o && o !== myK;
       return `<label class="dish${picked.includes(k)?' on':''}${taken?' taken':''}"><input type="checkbox" name="dish" value="${k}" ${picked.includes(k)?'checked':''} ${taken?'disabled':''}><span class="tile" aria-hidden="true">${esc((plan.recipes[k].short||'?').slice(0,1).toUpperCase())}</span><span><b>${esc(plan.recipes[k].short)}</b>${taken ? `<span class="sub">${esc(personName(o))} is making this</span>` : ''}</span></label>`; }).join('')}</div>`;
-  return `<div class="band"><span class="app-name">Sous Crew</span><h1 class="band-t">Hello!</h1><span class="nowpill tnum">${I_CLOCK}<span class="nowtxt">${esc(nowText())}</span></span></div>
+  return `<div class="band"><span class="app-name">${esc((S.event && S.event.name) || 'Sous Crew')}</span><h1 class="band-t">Hello!</h1><span class="nowpill tnum">${I_CLOCK}<span class="nowtxt">${esc(nowText())}</span></span></div>
   <main class="sheet-main"><div class="land">
     <h2 id="land-h">Welcome</h2>
     <p class="sub" style="margin:0">Dinner is ${esc(DAY_LABEL[0])} at ${esc(fmtTime(dinnerAt(plan)))}. Tell us who you are to get started.</p>
@@ -17,7 +19,7 @@ function renderLanding(){
         <label class="role${role==='owner'?' on':''}"><input type="radio" name="role" value="owner" ${role==='owner'?'checked':''}><b>I'm making a dish</b><span>Pick the dishes you own, or add one. You get a plan just for them.</span></label>
         ${role==='owner' ? dishList : ''}
         <label class="role${role==='h'?' on':''}"><input type="radio" name="role" value="h" ${role==='h'?'checked':''}><b>I'm helping</b><span>Pick up prep jobs like chopping and setting up.</span></label>
-        <label class="role${role==='host'?' on':''}"><input type="radio" name="role" value="host" ${role==='host'?'checked':''}><b>I'm the host</b><span>Run the whole dinner: every dish, the oven and the schedule.</span></label>
+        ${canHost ? `<label class="role${role==='host'?' on':''}"><input type="radio" name="role" value="host" ${role==='host'?'checked':''}><b>I'm the host</b><span>Run the whole dinner: every dish, the oven and the schedule.</span></label>` : ''}
       </fieldset>
       <div class="submit-row"><p class="formerr" id="land-err" role="alert"></p><button class="btn primary big" type="button" data-act="landContinue">Continue</button></div>
     </form>
@@ -112,7 +114,7 @@ function renderHelpersAdmin(){
     </article>`;
   };
   const team = `<section class="card" aria-labelledby="team-h"><div class="card-h"><h2 id="team-h">Who's helping</h2><span class="sub">${people.length} joined${people.length ? ' · ' + working + ' working' : ''}</span></div>
-    <div class="btns team-btns"><button class="btn small primary" data-act="newJob">${IC.plus2}New helper job</button></div>
+    <div class="btns team-btns"><button class="btn small primary" data-act="newJob">${IC.plus2}New helper job</button>${S.eid && S.hostUser ? `<button class="btn small" data-act="openInvite">${IC.people}Invite people</button>` : ''}</div>
     ${people.length ? `<div class="pgrid">${roster.map(card).join('')}</div>` : '<p class="empty">Nobody has joined yet. Share the page link; people enter their name and pick their dishes or "I\'m helping."</p>'}
     ${mine.length ? `<p class="pc-l" style="margin-top:6px">You're doing</p><ul class="pjobs">${mine.map(jobLi).join('').replace(/>Unassign</g, '>Give it back<')}</ul>` : ''}
   </section>`;

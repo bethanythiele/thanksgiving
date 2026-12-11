@@ -42,7 +42,7 @@ function renderHelper(){
   return `<div class="wrap">
     ${offersCard()}
     <section class="card" aria-labelledby="mine-h"><div class="card-h"><h2 id="mine-h">Your jobs</h2><span class="sub">${doing.length} to do · ${did.length} done</span></div>
-      <p class="sub" style="margin:0">Pick a prep job, follow the steps, and tap Mark done when you finish. Bethany handles the oven and the seasoning.</p>
+      <p class="sub" style="margin:0">Pick a prep job, follow the steps, and tap Mark done when you finish. ${esc(hostFirst())} handles the oven and the seasoning.</p>
       ${doing.length ? doing.map(t=>jobCard(t,'mine')).join('') : '<p class="empty">You haven\'t picked a job yet. Choose one below.</p>'}</section>
     <section class="card" aria-labelledby="open-h"><div class="card-h"><h2 id="open-h">Open jobs</h2><span class="sub">${open.length} open</span></div>
       <div class="group-h">Ready now</div>
@@ -134,6 +134,8 @@ function saveNewJob(){
 
 /* ============ ROLES ============ */
 function keyFor(name){ const sl = String(name||'').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'').slice(0,24) || 'me'; return (S.baseKey || 'local') + '-' + sl; }
+/* The host's name for helper-facing text (the first host on the plan), or 'The host' */
+function hostFirst(){ const k = hostKey(); return (k && S.people[k] && S.people[k].name) || 'The host'; }
 function roleOf(me){ return me ? (me.role === 'mm' ? 'host' : me.role) : null; }
 const isHost = () => roleOf(S.me) === 'host';
 function dishesOf(key){ const p = S.people[key]; return (p && Array.isArray(p.dishes)) ? p.dishes : []; }

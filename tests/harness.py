@@ -1,7 +1,10 @@
 """Shared test setup: loads the built index.html with an in-memory stand-in for Firebase
 and a seeded Thanksgiving in progress (Thursday 3:10 PM, pretend time).
 
-The seed: Bethany hosts, Alex and Sam help, Jordan owns the cornbread.
+The seed is one event, ev1 (window.__mkSeed() gives its documents, relative to the event):
+Bethany hosts (signed in with Google), Alex and Sam help, Jordan owns the cornbread
+(guests who joined through the invite link). Each person's tuple is
+(name key on the plan, name, role, account id).
 Each test gets a fresh browser context, so nothing leaks between tests.
 """
 import json
@@ -12,13 +15,28 @@ import unittest
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-APP = (ROOT / 'index.html').as_uri()
+# Served from a made-up https address (not file://), so the page has a stable origin: sessionStorage then
+# survives the reloads the app does when it moves between events, as it does on the real site.
+APP = 'https://sous.test/thanksgiving/'
 FAKE_FIREBASE = (pathlib.Path(__file__).resolve().parent / 'fake_firebase.js').read_text()
 
 HOST = ('local-fig-bethany', 'Bethany', 'host', 'local-fig')
 HELPER = ('h1-alex', 'Alex', 'h', 'h1')
 OWNER = ('h3-jordan', 'Jordan', 'owner', 'h3')
-NOONE = (None, None, None, 'local-fig')
+NOONE = (None, None, None, 'g9')   # a guest who joined but hasn't said who they are yet
+EVENT = 'ev1'
+# A small imitation of firestore.rules for event data: hosts and members get in, the invite doc is readable by anyone
+# signed in, and a person may create their own member doc. (The real rules are tested in rules/.)
+RULES_LITE = """window.__fakeDeny = p => {
+  const m = /^events\\/([^/]+)(\\/.*)?$/.exec(p); if(!m) return false;
+  const uid = window.__fakeUid(), ev = window.__fakeGet('events/' + m[1]), rest = m[2] || '';
+  if(!uid) return true;
+  if(ev && (ev.hostIds || []).includes(uid)) return false;
+  if(ev && (ev.cohostEmails || []).length && rest === '') return false;
+  if(rest.startsWith('/invites/') || rest === '/members/' + uid) return false;
+  return !window.__fakeHas('events/' + m[1] + '/members/' + uid);
+};"""
+INVITE = 'tok-test-invite-1'
 
 WEB = dict(width=1440, height=900, mobile=False)
 PHONE = dict(width=390, height=844, mobile=True)
@@ -53,8 +71,17 @@ def seed_js(me_key, me_name, me_role, base):
     {role:'ai', text:'Sure. I turned "Set up the cider station" into a helper job and asked Sam. It shows up on Sam\\'s list as soon as they accept.', at:D(15,3), changes:['Set up the cider station → helper job'], status:'applied'}
   ]};
   return seed; };
-  localStorage.setItem('tg-helper-key', JSON.stringify('__BASE__'));
-  localStorage.setItem('tg-me', __ME__);
+  // The whole database: the event, its members and invite link, then the event's documents
+  window.__mkStore = function(){
+    const st = {'events/ev1': {name:'Thanksgiving', owner:'local-fig', hostIds:['local-fig'], cohostEmails:[], date:'2026-11-26', createdAt:W(8,0)},
+      'events/ev1/invites/tok-test-invite-1': {by:'local-fig', at:W(8,0), eventName:'Thanksgiving', hostName:'Bethany'}};
+    for(const g of ['h1','h2','h3','g9']) st['events/ev1/members/' + g] = {invite:'tok-test-invite-1', at:W(8,0)};
+    const s = window.__mkSeed(); for(const [k,v] of Object.entries(s)) st['events/ev1/' + k] = v;
+    return Object.assign(st, window.__extraStore ? window.__extraStore() : {});
+  };
+  window.__testUser = '__BASE__' === 'local-fig' ? {uid:'local-fig', isAnonymous:false, displayName:'Bethany Thiele', email:'bethany@example.com'} : {uid:'__BASE__', isAnonymous:true};
+  if(!location.hash) history.replaceState(null, '', '#/e/ev1');
+  localStorage.setItem('sc-me:ev1', __ME__);
   localStorage.setItem('tg-pretend', JSON.stringify({at: D(15,10), setAt: Date.now()}));
   localStorage.setItem('tg-planmode', JSON.stringify('list'));
 })();
@@ -84,22 +111,44 @@ def shutdown():
 class AppPage:
     """A page with the app loaded as one person. page.errors collects uncaught JS errors."""
 
-    def __init__(self, who=HOST, size=WEB, extra_init=None, tz=None):
+    def __init__(self, who=HOST, size=WEB, extra_init=None, tz=None, hash=None):
         opts = {'timezone_id': tz} if tz else {}
         self.context = browser().new_context(
             viewport={'width': size['width'], 'height': size['height']},
             is_mobile=size['mobile'], has_touch=size['mobile'], **opts)
+        if hash:   # the address to open first (later reloads keep whatever address the app moved to)
+            self.context.add_init_script("if(!sessionStorage.getItem('__opened')){ sessionStorage.setItem('__opened', '1'); history.replaceState(null, '', %s); }" % json.dumps(hash))
         self.context.add_init_script(seed_js(*who) if who[0] else seed_js(None, None, None, who[3]))
         if extra_init:
             self.context.add_init_script(extra_init)
         self.context.add_init_script(FAKE_FIREBASE)
+        self.context.route('https://sous.test/**', lambda r: r.fulfill(path=str(ROOT / 'index.html'), content_type='text/html; charset=utf-8'))
         self.page = self.context.new_page()
         self.errors = []
         self.page.on('pageerror', lambda e: self.errors.append(str(e)))
         self.page.on('console', lambda m: self.errors.append('console.error: ' + m.text) if m.type == 'error' and 'favicon' not in m.text else None)
         self.page.goto(APP)
+        self.ready()
+
+    def reloading(self, action):
+        """Do something that makes the app reload itself, then wait until the new page is ready."""
+        self.page.evaluate("window.__oldPage = true")
+        action()
+        for _ in range(150):
+            try:
+                if self.page.evaluate('!window.__oldPage && typeof S !== "undefined" && S.ready'):
+                    break
+            except Exception:
+                pass   # the page is mid-reload
+            self.page.wait_for_timeout(100)
+        else:
+            raise AssertionError('the app did not reload')
+        self.ready()
+
+    def ready(self):
+        """Wait for the app to finish loading (after the first load, or after it reloads itself)."""
         self.page.wait_for_function('typeof S !== "undefined" && S.ready', timeout=15000)
-        self.page.evaluate("S.noAI = false; S.conn = 'live'; S.live = 'live';")
+        self.page.evaluate("S.noAI = false; if(!S.page){ S.conn = 'live'; S.live = 'live'; }")
 
     def js(self, code, arg=None):
         return self.page.evaluate(code, arg) if arg is not None else self.page.evaluate(code)
@@ -129,8 +178,8 @@ class AppTest(unittest.TestCase):
     def setUp(self):
         self._pages = []
 
-    def open(self, who=HOST, size=WEB, extra_init=None, tz=None):
-        p = AppPage(who, size, extra_init, tz)
+    def open(self, who=HOST, size=WEB, extra_init=None, tz=None, hash=None):
+        p = AppPage(who, size, extra_init, tz, hash)
         self._pages.append(p)
         return p
 

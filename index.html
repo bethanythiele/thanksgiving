@@ -906,6 +906,25 @@ h2 .opt{font-size:var(--fs-caption);font-weight:500;color:var(--muted);margin-le
 .toolrow .tr-steps{align-items:center;column-gap:8px}
 .toolrow .tr-lbl{font-size:var(--fs-caption);color:var(--muted);white-space:nowrap}
 .toolrow .tr-pills{display:contents}
+
+/* ---- events: home page, event list, invite link, co-hosts ---- */
+.home{max-width:640px}
+.evlist{display:grid;gap:8px}
+.evrow{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left;border:0;background:var(--yellow2);border-radius:14px;padding:10px 14px;min-height:56px;cursor:pointer;color:var(--ink);font:inherit}
+.evrow.static{cursor:default}
+.evrow:not(.static):hover{background:#EFE2A0}
+.evrow:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.evrow-t{display:grid;gap:2px;min-width:0}
+.evrow-t b{font-weight:600;overflow-wrap:anywhere}
+.evrow-t span{font-size:var(--fs-body-sm);color:var(--muted);overflow-wrap:anywhere}
+.evrow > svg{width:20px;height:20px;flex:0 0 auto}
+.linkbox{display:flex;gap:8px;align-items:stretch}
+.linkbox input{flex:1 1 auto;min-width:0;font:inherit;font-size:var(--fs-body-sm);padding:10px 14px;border-radius:13px;border:1px solid var(--line);background:var(--ask-bg);color:var(--ink);min-height:46px}
+.signed-in{text-align:center;margin:0}
+@media (max-width:719px){ .linkbox{flex-direction:column} }
+.home .card-h{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.home .card-h .btn{white-space:nowrap}
+.home .card-h .btn svg{width:18px;height:18px;margin-right:4px;vertical-align:-3px}
 </style>
 </head>
 <body>
@@ -1259,7 +1278,7 @@ const FIREBASE_CONFIG = {
 };
 
 const FB_SDK = 'https://www.gstatic.com/firebasejs/12.12.1/';
-const APP_VERSION = 'v58 · Dec 11';
+const APP_VERSION = 'v59 · Dec 11';
 (function(){ // record what App Check pass the AI requests carry (for troubleshooting)
   const f0 = window.fetch;
   if(!f0) return;
@@ -1294,9 +1313,11 @@ function fsAdapter(F, fdb){
       onSnapshot: (next, err) => F.onSnapshot(F.doc(fdb, path), x => next(wrap(x)), err)
     }),
     collection: path => ({
-      onSnapshot: (next, err) => F.onSnapshot(F.collection(fdb, path), q => next({docs: q.docs.map(wrap), size: q.size, empty: q.empty, metadata: q.metadata}), err)
-    })
-,
+      onSnapshot: (next, err) => F.onSnapshot(F.collection(fdb, path), q => next({docs: q.docs.map(wrap), size: q.size, empty: q.empty, metadata: q.metadata}), err),
+      get: async () => { const q = await F.getDocs(F.collection(fdb, path)); return {docs: q.docs.map(wrap), size: q.size, empty: q.empty}; }
+    }),
+    // The docs in a collection where one field matches, e.g. where('events', 'hostIds', 'array-contains', uid)
+    where: async (path, field, op, value) => (await F.getDocs(F.query(F.collection(fdb, path), F.where(field, op, value)))).docs.map(wrap),
     // Drop and re-open the live connection, which makes every listener catch up right away
     kick: async () => { if(F.disableNetwork && F.enableNetwork){ await F.disableNetwork(fdb); await F.enableNetwork(fdb); } },
     // Read one doc straight from the server, skipping the local cache
@@ -1743,7 +1764,15 @@ function saveTask(id, patch){
   S.tasks[id] = next; persist('tasks/' + id, next); render();
 }
 function savePerson(key, data){ S.people[key] = Object.assign({}, S.people[key], data); persist('people/' + key, S.people[key]); }
-function savePlan(plan){ if(S.tooNew) return; const ud = upgradeDays(plan); if(ud) plan = ud; if(plan) plan.fmt = PLAN_FMT; if(plan && !plan.tz && isHost()) plan.tz = DEVICE_TZ; if(plan && plan.kitchen && plan.kitchen.burners != null) for(const t of plan.tasks || []) if(t.uses) t.uses = normUses(plan, t.uses); S.plan = plan; persist('plan/current', {plan, at: Date.now(), by: S.key}); render(); }
+/* The event list shows each event's name and date, so a host's change to them is copied to the event */
+function syncEvent(plan){
+  if(!S.eid || !S.hostUser || !S.event || !rootDb || !plan) return;
+  const name = plan.name || S.event.name, date = plan.date || S.event.date;
+  if(name === S.event.name && date === S.event.date) return;
+  S.event = Object.assign({}, S.event, {name, date});
+  rootDb.doc('events/' + S.eid).set(S.event).catch(() => {});
+}
+function savePlan(plan){ if(S.tooNew) return; const ud = upgradeDays(plan); if(ud) plan = ud; if(plan) plan.fmt = PLAN_FMT; if(plan && !plan.tz && isHost()) plan.tz = DEVICE_TZ; if(plan && plan.kitchen && plan.kitchen.burners != null) for(const t of plan.tasks || []) if(t.uses) t.uses = normUses(plan, t.uses); S.plan = plan; persist('plan/current', {plan, at: Date.now(), by: S.key}); syncEvent(plan); render(); }
 function persist(path, data){
   if(S.tooNew && path === 'plan/current') return;
   if(!db){ lsSet('tg-local2', {tasks:S.tasks, people:S.people, plan:S.plan}); lsSet('tg-subs', S.subs); return; }
@@ -1961,7 +1990,7 @@ function banner(){
   const msg = {
     local:'Not connected to the shared plan, so progress is saving on this device only.',
     stale:'Can\'t reach the shared plan right now. What you see may be out of date.',
-    readonly:'You can see the plan but your changes aren\'t saving. Let Bethany know.'
+    readonly:'You can see the plan but your changes aren\'t saving. Let the host know. If they removed you from this event, you\'ll need a new invite link.'
   }[S.conn];
   return msg ? `<div class="banner"><div>${esc(msg)}</div></div>` : '';
 }
@@ -1993,13 +2022,15 @@ function bottomNav(){
 /* ============ LANDING ============ */
 function renderLanding(){
   const plan = S.plan, saved = S.people[S.key] || {};
-  const role = S.landingRole || roleOf(S.me) || roleOf(saved) || null;
+  const canHost = !S.eid || S.hostUser;
+  let role = S.landingRole || roleOf(S.me) || roleOf(saved) || null;
+  if(role === 'host' && !canHost) role = null;
   const name = S.landingName ?? ((S.me && S.me.name) || saved.name || S.suggestedName || '');
   const myK = keyFor(name), picked = S.landingDishes || dishesOf(myK);
   const dishes = plan.recipeOrder.filter(k => plan.recipes[k]);
   const dishList = `<div class="dishpick" role="group" aria-label="Dishes you're making"><label class="dish add${S.landingNew?' on':''}"><input type="checkbox" name="newdish" ${S.landingNew?'checked':''}><span class="tile" aria-hidden="true">+</span><span><b>Add a new dish</b><span class="sub">You'll add the recipe next</span></span></label>${dishes.length ? `<p class="dishpick-h">Or select from existing dishes</p>` : ''}${dishes.map(k => { const o = ownerOf(k), taken = o && o !== myK;
       return `<label class="dish${picked.includes(k)?' on':''}${taken?' taken':''}"><input type="checkbox" name="dish" value="${k}" ${picked.includes(k)?'checked':''} ${taken?'disabled':''}><span class="tile" aria-hidden="true">${esc((plan.recipes[k].short||'?').slice(0,1).toUpperCase())}</span><span><b>${esc(plan.recipes[k].short)}</b>${taken ? `<span class="sub">${esc(personName(o))} is making this</span>` : ''}</span></label>`; }).join('')}</div>`;
-  return `<div class="band"><span class="app-name">Sous Crew</span><h1 class="band-t">Hello!</h1><span class="nowpill tnum">${I_CLOCK}<span class="nowtxt">${esc(nowText())}</span></span></div>
+  return `<div class="band"><span class="app-name">${esc((S.event && S.event.name) || 'Sous Crew')}</span><h1 class="band-t">Hello!</h1><span class="nowpill tnum">${I_CLOCK}<span class="nowtxt">${esc(nowText())}</span></span></div>
   <main class="sheet-main"><div class="land">
     <h2 id="land-h">Welcome</h2>
     <p class="sub" style="margin:0">Dinner is ${esc(DAY_LABEL[0])} at ${esc(fmtTime(dinnerAt(plan)))}. Tell us who you are to get started.</p>
@@ -2009,7 +2040,7 @@ function renderLanding(){
         <label class="role${role==='owner'?' on':''}"><input type="radio" name="role" value="owner" ${role==='owner'?'checked':''}><b>I'm making a dish</b><span>Pick the dishes you own, or add one. You get a plan just for them.</span></label>
         ${role==='owner' ? dishList : ''}
         <label class="role${role==='h'?' on':''}"><input type="radio" name="role" value="h" ${role==='h'?'checked':''}><b>I'm helping</b><span>Pick up prep jobs like chopping and setting up.</span></label>
-        <label class="role${role==='host'?' on':''}"><input type="radio" name="role" value="host" ${role==='host'?'checked':''}><b>I'm the host</b><span>Run the whole dinner: every dish, the oven and the schedule.</span></label>
+        ${canHost ? `<label class="role${role==='host'?' on':''}"><input type="radio" name="role" value="host" ${role==='host'?'checked':''}><b>I'm the host</b><span>Run the whole dinner: every dish, the oven and the schedule.</span></label>` : ''}
       </fieldset>
       <div class="submit-row"><p class="formerr" id="land-err" role="alert"></p><button class="btn primary big" type="button" data-act="landContinue">Continue</button></div>
     </form>
@@ -2104,7 +2135,7 @@ function renderHelpersAdmin(){
     </article>`;
   };
   const team = `<section class="card" aria-labelledby="team-h"><div class="card-h"><h2 id="team-h">Who's helping</h2><span class="sub">${people.length} joined${people.length ? ' · ' + working + ' working' : ''}</span></div>
-    <div class="btns team-btns"><button class="btn small primary" data-act="newJob">${IC.plus2}New helper job</button></div>
+    <div class="btns team-btns"><button class="btn small primary" data-act="newJob">${IC.plus2}New helper job</button>${S.eid && S.hostUser ? `<button class="btn small" data-act="openInvite">${IC.people}Invite people</button>` : ''}</div>
     ${people.length ? `<div class="pgrid">${roster.map(card).join('')}</div>` : '<p class="empty">Nobody has joined yet. Share the page link; people enter their name and pick their dishes or "I\'m helping."</p>'}
     ${mine.length ? `<p class="pc-l" style="margin-top:6px">You're doing</p><ul class="pjobs">${mine.map(jobLi).join('').replace(/>Unassign</g, '>Give it back<')}</ul>` : ''}
   </section>`;
@@ -2381,6 +2412,7 @@ function renderKitchen(){
 function renderDinner(){
   const d = S.draft;
   const body = `<section class="card" aria-labelledby="dn-h"><h2 id="dn-h">Dinner on the table</h2><div class="fgrid">
+      ${S.eid ? `<label class="field wide">Event name<input type="text" id="dinner-name" data-dinner="1" maxlength="60" value="${esc(d.plan.name || (S.event && S.event.name) || '')}"></label>` : ''}
       <label class="field">Date<input type="date" id="dinner-date" data-dinner="1" value="${esc(d.plan.date || DEFAULT_DATE)}"></label>
       <label class="field">Time<input type="time" id="dinner-time" data-dinner="1" value="${esc(d.plan.dinner)}"></label>
       <label class="field check-field wide"><input type="checkbox" id="dinner-shift" data-dinner="1" ${d.shift!==false?'checked':''}> When the time changes, move dinner day's afternoon steps with it (recommended)</label>
@@ -2409,6 +2441,8 @@ function applyDinner(){
   if(!v) return;
   d.shift = shift;
   const plan = clone(d.base), delta = toMin(v) - toMin(d.base.dinner);
+  const nameEl = document.getElementById('dinner-name'), name = nameEl ? nameEl.value.trim().slice(0, 60) : '';
+  if(name && name !== (d.base.name || (S.event && S.event.name))) plan.name = name;
   plan.dinner = v;
   if(dv && dv !== (d.base.date || DEFAULT_DATE)) plan.date = dv; else if(d.base.date) plan.date = d.base.date;
   if(shift && delta){
@@ -2535,7 +2569,7 @@ function renderHelper(){
   return `<div class="wrap">
     ${offersCard()}
     <section class="card" aria-labelledby="mine-h"><div class="card-h"><h2 id="mine-h">Your jobs</h2><span class="sub">${doing.length} to do · ${did.length} done</span></div>
-      <p class="sub" style="margin:0">Pick a prep job, follow the steps, and tap Mark done when you finish. Bethany handles the oven and the seasoning.</p>
+      <p class="sub" style="margin:0">Pick a prep job, follow the steps, and tap Mark done when you finish. ${esc(hostFirst())} handles the oven and the seasoning.</p>
       ${doing.length ? doing.map(t=>jobCard(t,'mine')).join('') : '<p class="empty">You haven\'t picked a job yet. Choose one below.</p>'}</section>
     <section class="card" aria-labelledby="open-h"><div class="card-h"><h2 id="open-h">Open jobs</h2><span class="sub">${open.length} open</span></div>
       <div class="group-h">Ready now</div>
@@ -2627,6 +2661,8 @@ function saveNewJob(){
 
 /* ============ ROLES ============ */
 function keyFor(name){ const sl = String(name||'').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'').slice(0,24) || 'me'; return (S.baseKey || 'local') + '-' + sl; }
+/* The host's name for helper-facing text (the first host on the plan), or 'The host' */
+function hostFirst(){ const k = hostKey(); return (k && S.people[k] && S.people[k].name) || 'The host'; }
 function roleOf(me){ return me ? (me.role === 'mm' ? 'host' : me.role) : null; }
 const isHost = () => roleOf(S.me) === 'host';
 function dishesOf(key){ const p = S.people[key]; return (p && Array.isArray(p.dishes)) ? p.dishes : []; }
@@ -3571,8 +3607,9 @@ function aiApprove(){
 
 /* Builds the whole page. render() catches anything this throws and shows crashHtml() instead of a blank screen. */
 function pageHtml(landing, role, nav){
+  if(S.page) return renderOutside();
   let body;
-  if(!S.ready) body = '<div class="wrap"><section class="card"><h2>Loading the plan…</h2><p class="sub" style="margin:0">Getting the latest progress.</p></section></div>';
+  if(!S.ready) body = '<div class="wrap"><section class="card"><h2>Loading…</h2><p class="sub" style="margin:0">Getting the latest plan and progress.</p></section></div>';
   else if(landing) body = renderLanding();
   else if(S.view === 'addDish') body = renderAddDish();
   else if(S.view === 'editRecipe' && S.draft) body = renderEditRecipe();
@@ -3598,8 +3635,8 @@ function render(){
   const app = document.getElementById('app');
   const focus = document.activeElement && document.activeElement.closest && document.activeElement.closest('#app') ? captureFocus() : null;
   const logPos = S.view === 'chat' && document.getElementById('chat-log') ? {top: window.scrollY, end: window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 8} : null;
-  const landing = S.ready && (!S.me || S.view === 'landing');
-  const role = S.ready && !landing ? effRole() : null;
+  const landing = !S.page && S.ready && (!S.me || S.view === 'landing');
+  const role = S.ready && !landing && !S.page ? effRole() : null;
   if(S.ready && !landing){ if(S.view !== S.lastView) noteBack(S.lastView, S.view); S.lastView = S.view; } else S.lastView = null;
   const nav = role === 'host' || role === 'owner';
   let html;
@@ -3656,17 +3693,18 @@ function openModal(kind, id){
     const items = mm ? [
       mi('go','recipesAdmin',IC.book,'Recipes & ingredients','Add a dish, or edit, review and remove recipes'),
       mi('go','schedule',IC.cal,'Schedule','Drag steps to new times'),
-      mi('go','dinner',IC.clock,'Dinner time','Change the date or time, or rehearse the day'),
+      mi('go','dinner',IC.clock,'Dinner time', S.eid ? 'Event name, date and time, or rehearse the day' : 'Change the date or time, or rehearse the day'),
       mi('go','kitchen',IC.pot,'Kitchen setup','Oven space, burners and tools'),
       mi('go','helpers',IC.clip,'Helper jobs','Progress, who does what, and new jobs'),
-      mi('askReset','',IC.trash,'Clear all progress','Uncheck everything for everyone')
+      mi('askReset','',IC.trash,'Clear all progress','Uncheck everything for everyone'),
+      ...(S.eid && S.hostUser ? [mi('openInvite','',IC.people,'Invite people','A link for helpers and dish owners'), mi('openCohosts','',IC.user,'Co-hosts', isOwner() ? 'Run this event with someone else' : 'Who runs this event')] : [])
     ].join('') : role === 'owner' ? '' : [mi('go','addDish',IC.plus2,'Add a dish','Paste a recipe or add a photo')].join('');
     // Only while rehearsing (on any role): a switch at the top to get back to real time
     const rh = S.pretend ? `<div class="rh-row"><div><b id="rh-sw-l">Rehearse</b><span>Pretend time <span class="rh-time">${esc(fmtDT(now()))}</span>. Only this device sees it.</span></div><button class="sw" role="switch" aria-checked="true" aria-labelledby="rh-sw-l" data-act="realtime"></button></div>` : '';
     m.innerHTML = `<div class="scrim drawer" data-act="scrim"><div class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="dlg-h">
       <div class="drawer-me"><div class="avatar" aria-hidden="true">${esc((S.me && S.me.name || '?').slice(0,1).toUpperCase())}</div><div><b id="dlg-h">${esc(S.me ? S.me.name : 'Menu')}</b><span>${mm ? 'Host' : role === 'owner' ? 'Dish owner' : 'Helper'}</span></div><button class="drawer-close" data-act="close" aria-label="Close menu">×</button></div>
       ${rh}${items ? `<div class="menu">${items}</div>` : ''}
-      <div class="menu menu-foot">${mi('switch','',IC.out,'Switch user','Sign in as someone else on this device')}</div>
+      <div class="menu menu-foot">${mi('switch','',IC.swap,'Switch user','Sign in as someone else on this device')}${S.eid ? mi('goHome','',IC.home,'All events','Your other events, or start a new one') : ''}${isGoogle() ? mi('signOut','',IC.out,'Sign out', esc(AUTH.user.email || '')) : ''}</div>
       <p class="sub" style="margin:0;color:var(--cream);opacity:.8">${esc(APP_VERSION)}</p>
     </div></div>`;
     const f = m.querySelector('.menu-item'); if(f) f.focus();
@@ -3691,12 +3729,15 @@ function openModal(kind, id){
     const ms = S.pretend ? now() : at(0, '15:20'), p = zoneParts(ms);
     const val = `${ymdStr([p.y, p.mo, p.d])}T${hm(ms)}`;
     inner = `<h2 id="dlg-h">Pretend it's…</h2>
-      <label class="field" for="pretend-time">Date and time<input id="pretend-time" type="datetime-local" value="${val}" min="2026-11-24T00:00" max="2026-11-27T00:00"></label>
+      <label class="field" for="pretend-time">Date and time<input id="pretend-time" type="datetime-local" value="${val}" min="${pretendRange()[0]}" max="${pretendRange()[1]}"></label>
       <div class="sub">The clock keeps running from there. Only this device sees it.</div>
       <div class="btns"><button class="btn primary" data-act="savePretend">Use this time</button>${S.pretend?'<button class="btn" data-act="realtime">Back to real time</button>':''}<button class="btn ghost" data-act="close">Cancel</button></div>`;
   } else if(kind === 'ask'){ inner = askModalHtml(id);
   } else if(kind === 'askPerson'){ inner = askPersonModalHtml(id);
   } else if(kind === 'newJob'){ inner = newJobModalHtml(id);
+  } else if(kind === 'newEvent'){ inner = newEventModalHtml();
+  } else if(kind === 'invite'){ inner = inviteModalHtml(null);
+  } else if(kind === 'cohosts'){ inner = cohostModalHtml();
   } else if(kind === 'chatNew'){
     inner = `<h2 id="dlg-h">Start a new chat?</h2><p style="margin:0">This clears the conversation. Your plan stays as it is${S.draft && S.draft.kind === 'chat' && dirty() ? ', and changes you haven\'t applied are dropped' : ''}.</p>
       <div class="btns"><button class="btn primary" data-act="doChatNew">Start new chat</button><button class="btn ghost" data-act="close">Keep this one</button></div>`;
@@ -3718,7 +3759,7 @@ function openModal(kind, id){
       ${t.oven ? '' : `<label class="field">Minutes<input id="et-dur" type="number" min="0" max="600" value="${t.dur||0}"></label>`}</div>
       <div class="btns"><button class="btn primary" data-act="applyTime" data-id="${id}">Apply</button><button class="btn ghost" data-act="close">Cancel</button></div>`;
   }
-  m.innerHTML = `<div class="scrim" data-act="scrim"><div class="dialog${kind==='menu'?' sheet':''}" role="dialog" aria-modal="true" aria-labelledby="dlg-h">${inner}</div></div>`;
+  m.innerHTML = `<div class="scrim" data-act="scrim"><div class="dialog${kind==='menu'?' sheet':''}" role="dialog" aria-modal="true" aria-labelledby="dlg-h" data-kind="${kind}">${inner}</div></div>`;
   const f = m.querySelector('input,select,.menu-item,button'); if(f) f.focus();
 }
 function closeModal(){ document.getElementById('modal').innerHTML = ''; S.modalTask = null; }
@@ -3819,12 +3860,12 @@ function landContinue(){
   const name = document.getElementById('land-name').value.trim().slice(0,30);
   const err = document.getElementById('land-err');
   if(!name){ err.textContent = 'Enter your name so others know who\'s who.'; document.getElementById('land-name').focus(); return; }
-  if(!role){ err.textContent = 'Choose how you\'re pitching in.'; return; }
+  if(!role || (role === 'host' && S.eid && !S.hostUser)){ err.textContent = 'Choose how you\'re pitching in.'; return; }
   const dishes = role === 'owner' ? [...document.querySelectorAll('input[name="dish"]:checked')].map(x => x.value) : [];
   const addNew = role === 'owner' && !!(document.querySelector('input[name="newdish"]') || {}).checked;
   if(role === 'owner' && !dishes.length && !addNew){ err.textContent = 'Pick at least one dish, or choose "Add a new dish".'; return; }
   S.key = keyFor(name);
-  S.me = {key: S.key, name, role}; lsSet('tg-me', S.me);
+  S.me = {key: S.key, name, role}; lsSet(meStore(), S.me);
   savePerson(S.key, {name, role, dishes, joinedAt: (S.people[S.key] && S.people[S.key].joinedAt) || Date.now()});
   S.landingRole = null; S.landingName = null; S.landingDishes = null; S.landingNew = false;
   if(addNew){ S.add = null; S.view = 'addDish'; } else S.view = homeView();
@@ -3941,6 +3982,7 @@ document.addEventListener('click', e => {
     case 'crashHome': S.draft = null; closeModal(); S.view = homeView(); render(); break;
     case 'crashReload': location.reload(); break;
     case 'close': closeModal(); break;
+    default: if(Object.prototype.hasOwnProperty.call(ACCOUNT_ACTS, act)) ACCOUNT_ACTS[act](el, e);
   }
 });
 function afterLeave(v){ closeModal(); if(v === 'editRecipe' && S.pendingRecipe){ const k = S.pendingRecipe; S.pendingRecipe = null; startDraft('recipe', {recipeId:k}); S.view = 'editRecipe'; render(); } else go(v, true); }
@@ -4065,35 +4107,35 @@ function applyUpgrade(formatChanged){
 function validPlan(p){ return p && p.v === 2 && Array.isArray(p.tasks) && p.recipes && p.kitchen && Array.isArray(p.recipeOrder); }
 async function boot(){
   render();
-  setInterval(() => { if(document.getElementById('modal').innerHTML || drag) return; const a = document.activeElement; if(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) { document.querySelectorAll('.nowtxt').forEach(n => n.textContent = nowText()); document.querySelectorAll('.rh-time').forEach(n => n.textContent = fmtDT(now())); return; } render(); }, 15000);
-  const C = window.claude;
-  const finishLocal = () => {
-    S.conn = 'local'; if(!S.key) S.key = localKey();
-    const l = lsGet('tg-local2'); if(l){ S.tasks = l.tasks || {}; S.people = l.people || {}; if(planTooNew(l.plan)) S.tooNew = true; else if(validPlan(l.plan)){ const k = upgradeFormat(l.plan); S.plan = k || l.plan; applyUpgrade(!!k); } }
-    S.subs = lsGet('tg-subs') || {};
-    afterIdentity(); S.ready = true; render();
-  };
-  let u = null, d = null;
-  if(C && typeof C.use === 'function'){ try{ [u, d] = await Promise.all([C.use('user'), C.use('db')]); }catch(e){} }
-  else {
-    S.noAI = true;
-    if(FIREBASE_CONFIG){
-      try{
-        const [A, F] = window.__testFirebase || await Promise.all([import(FB_SDK + 'firebase-app.js'), import(FB_SDK + 'firebase-firestore.js')]);
-        const app = A.initializeApp(FIREBASE_CONFIG);
-        let fdb; try{ fdb = F.initializeFirestore ? F.initializeFirestore(app, {experimentalAutoDetectLongPolling: true}) : F.getFirestore(app); }catch(e){ fdb = F.getFirestore(app); }
-        d = fsAdapter(F, fdb);
-        setupGemini(app);
-      }catch(e){ d = null; }
-    }
-  }
-  userCap = u; db = d;
-  if(u){ try{ const me = await u.me(); S.key = me.id || null; S.suggestedName = (me.name || '').split(' ')[0]; }catch(e){} }
-  if(!S.key) S.key = localKey();
-  if(!db) return finishLocal();
+  setInterval(() => { if(S.page || document.getElementById('modal').innerHTML || drag) return; const a = document.activeElement; if(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) { document.querySelectorAll('.nowtxt').forEach(n => n.textContent = nowText()); document.querySelectorAll('.rh-time').forEach(n => n.textContent = fmtDT(now())); return; } render(); }, 15000);
+  S.noAI = true;
+  if(!FIREBASE_CONFIG) return finishLocal();
+  try{
+    const [A, F, Au] = window.__testFirebase || await Promise.all([import(FB_SDK + 'firebase-app.js'), import(FB_SDK + 'firebase-firestore.js'), import(FB_SDK + 'firebase-auth.js')]);
+    const app = A.initializeApp(FIREBASE_CONFIG);
+    let fdb; try{ fdb = F.initializeFirestore ? F.initializeFirestore(app, {experimentalAutoDetectLongPolling: true}) : F.getFirestore(app); }catch(e){ fdb = F.getFirestore(app); }
+    rootDb = fsAdapter(F, fdb);
+    setupGemini(app);
+    await startAuth(app, Au);
+  }catch(e){ return showPage('offline'); }
+  const r = route();
+  if(r.kind === 'home') return openHome();
+  try{ await ensureUser(); }catch(e){ return showPage('offline'); }
+  if(r.kind === 'join') return openInvite(r.eid, r.token);
+  return openEvent(r.eid);
+}
+/* No database (no Firebase config): everything stays on this device */
+function finishLocal(){
+  S.conn = 'local'; if(!S.key) S.key = localKey();
+  const l = lsGet('tg-local2'); if(l){ S.tasks = l.tasks || {}; S.people = l.people || {}; if(planTooNew(l.plan)) S.tooNew = true; else if(validPlan(l.plan)){ const k = upgradeFormat(l.plan); S.plan = k || l.plan; applyUpgrade(!!k); } }
+  S.subs = lsGet('tg-subs') || {};
+  afterIdentity(); S.ready = true; render();
+}
+/* Live listeners for the open event (db is scoped to it) */
+function connectLive(){
   S.conn = 'loading';
-  let gotTasks = false, gotPlan = false;
-  const loaded = () => { if(gotTasks && gotPlan && !S.ready){ S.ready = true; afterIdentity(); } };
+  let gotTasks = false, gotPlan = false, gotPeople = false;
+  const loaded = () => { if(gotTasks && gotPlan && gotPeople && !S.ready){ S.ready = true; afterIdentity(); } };
   const loadTimer = setTimeout(() => { if(!S.ready){ S.ready = true; afterIdentity(); } if(S.conn === 'loading'){ S.conn = 'stale'; } render(); }, 10000);
   const onTasks = snap => {
     const m = {}; snap.docs.forEach(x => { if(x.exists) m[x.id] = x.data(); });
@@ -4110,7 +4152,11 @@ async function boot(){
   }, e => { gotPlan = true; loaded(); listenFailed('plan', e); }));
   listen('tasks', () => db.collection('tasks').onSnapshot(snap => { onTasks(snap); if(!snap.metadata.fromCache) heard(); }, e => { clearTimeout(loadTimer); gotTasks = true; loaded(); listenFailed('tasks', e); }));
   listen('subs', () => db.collection('submissions').onSnapshot(snap => { const m = {}; snap.docs.forEach(x => { if(x.exists) m[x.id] = x.data(); }); S.subs = m; heard(); render(); }, e => listenFailed('subs', e)));
-  listen('people', () => db.collection('people').onSnapshot(snap => { const m = {}; snap.docs.forEach(x => { if(x.exists) m[x.id] = x.data(); }); S.people = m; heard(); render(); }, e => listenFailed('people', e)));
+  listen('people', () => db.collection('people').onSnapshot(snap => {
+    const m = {}; snap.docs.forEach(x => { if(x.exists) m[x.id] = x.data(); }); S.people = m;
+    if(!snap.metadata || !snap.metadata.fromCache){ gotPeople = true; heard(); }
+    loaded(); render();
+  }, e => { gotPeople = true; loaded(); listenFailed('people', e); }));
   listen('rev', () => db.doc('meta/rev').onSnapshot(snap => { S.revSeen = snap.exists ? ((snap.data()||{}).at || 0) : 0; if(!snap.metadata || !snap.metadata.fromCache) heard(); }, e => listenFailed('rev', e)));
   startWatchdog();
 }
@@ -4183,6 +4229,7 @@ function announceRemote(prev, next){
 function afterIdentity(){
   S.baseKey = S.baseKey || S.key;
   if(S.me && !(S.me.key && S.me.key.startsWith(S.baseKey + '-'))) S.me = null;   // saved identity from another account
+  if(S.eid) hostIdentity();
   if(S.me) S.key = S.me.key;
   S.view = S.me ? homeView() : 'landing';
 }
@@ -4197,6 +4244,368 @@ function promoteLone(root){
 }
 new MutationObserver(muts => { for(const m of muts) for(const n of m.addedNodes) if(n.nodeType === 1) promoteLone(n.parentElement || n); })
   .observe(document.body, {childList:true, subtree:true});
+/* ============ ACCOUNTS AND EVENTS ============
+   Hosts sign in with Google. Guests are signed in without an account (Firebase anonymous sign-in) and join an event
+   by opening its invite link. The address says what's open:
+     #/                       your events, or the welcome page
+     #/e/<event id>           an event
+     #/join/<event id>/<code> an invite link
+   An event's data lives under events/<id>/ (see firestore.rules). Inside an event, `db` is scoped to that folder,
+   so the plan, progress and live-update code works the same as it did before events. */
+const AUTH = {api: null, auth: null, user: null};
+let rootDb = null;
+const LEGACY_FROM = 'thanksgiving-2026';
+const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
+const siteUrl = () => location.origin + location.pathname;
+const isGoogle = () => !!(AUTH.user && !AUTH.user.isAnonymous);
+const firstName = s => String(s || '').trim().split(/\s+/)[0].slice(0, 30);
+const nameSlug = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '').slice(0, 24) || 'me';
+const meStore = () => S.eid ? 'sc-me:' + S.eid : 'tg-me';
+/* Unguessable ids for events and invite links: 64 letters, digits, - and _, so every character carries 6 random bits */
+function randomId(n){
+  const a = new Uint8Array(n); crypto.getRandomValues(a);
+  return [...a].map(b => 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'[b & 63]).join('');
+}
+function route(){
+  const h = location.hash.replace(/^#\/?/, '').split('/');
+  if(h[0] === 'e' && h[1]) return {kind:'event', eid:h[1]};
+  if(h[0] === 'join' && h[1] && h[2]) return {kind:'join', eid:h[1], token:h[2]};
+  return {kind:'home'};
+}
+/* Moving between events, or between an event and home, starts the page fresh: no listener or draft carries over */
+function goRoute(hash){ location.hash = hash; location.reload(); }
+function scopedDb(base, prefix){
+  return {doc: p => base.doc(prefix + p), collection: p => base.collection(prefix + p),
+    serverGet: base.serverGet ? p => base.serverGet(prefix + p) : null, kick: base.kick};
+}
+function showPage(page){ S.page = page; S.ready = true; closeModal(); render(); window.scrollTo(0, 0); }
+
+/* ---- signing in */
+async function startAuth(app, Au){
+  AUTH.api = Au; AUTH.auth = Au.getAuth(app);
+  AUTH.user = await new Promise(res => {
+    let done = false, un = null;
+    const finish = u => { if(done) return; done = true; res(u || null); setTimeout(() => { if(un) un(); }); };
+    un = Au.onAuthStateChanged(AUTH.auth, finish, () => finish(null));
+  });
+}
+async function ensureUser(){
+  if(AUTH.user) return AUTH.user;
+  AUTH.user = (await AUTH.api.signInAnonymously(AUTH.auth)).user;
+  return AUTH.user;
+}
+/* A guest who signs in with Google keeps the events they joined: their guest account becomes their Google account.
+   If that Google account already exists, it signs in to that one instead. */
+async function signInGoogle(){
+  const A = AUTH.api; if(!A) return;
+  const prov = new A.GoogleAuthProvider();
+  if(prov.setCustomParameters) prov.setCustomParameters({prompt: 'select_account'});
+  try{
+    if(AUTH.user && AUTH.user.isAnonymous){
+      try{ await A.linkWithPopup(AUTH.user, prov); }
+      catch(e){
+        if(!(e && /credential-already-in-use|email-already-in-use/.test(e.code || ''))) throw e;
+        const cred = A.GoogleAuthProvider.credentialFromError && A.GoogleAuthProvider.credentialFromError(e);
+        if(cred) await A.signInWithCredential(AUTH.auth, cred); else await A.signInWithPopup(AUTH.auth, prov);
+      }
+    } else await A.signInWithPopup(AUTH.auth, prov);
+    location.reload();
+  }catch(e){
+    const code = (e && e.code) || '';
+    if(/popup-closed|cancelled-popup/.test(code)) return;
+    toast(/popup-blocked/.test(code) ? 'Your browser blocked the sign-in window. Allow pop-ups for this site, then try again.'
+      : /network/.test(code) ? 'Can\'t reach Google right now. Check your connection and try again.'
+      : /unauthorized-domain|operation-not-allowed/.test(code) ? 'Google sign-in isn\'t set up for this address yet.'
+      : 'Sign-in didn\'t work. Try again.');
+  }
+}
+async function signOutAll(){ try{ await AUTH.api.signOut(AUTH.auth); }catch(e){} goRoute('#/'); }
+
+/* ---- home: your events */
+async function openHome(){
+  S.page = 'home'; S.home = {loading: true}; S.ready = true; render();
+  const H = {hosted: [], invited: [], joined: [], legacy: false};
+  if(isGoogle()){
+    const uid = AUTH.user.uid, email = String(AUTH.user.email || '').toLowerCase();
+    const evs = docs => docs.filter(d => d.exists).map(d => Object.assign({id: d.id}, d.data()));
+    try{ H.hosted = evs(await rootDb.where('events', 'hostIds', 'array-contains', uid)); }catch(e){ H.err = true; }
+    if(email){ try{ H.invited = evs(await rootDb.where('events', 'cohostEmails', 'array-contains', email)).filter(e => !(e.hostIds || []).includes(uid)); }catch(e){} }
+    if(!H.err && !H.hosted.some(e => e.from === LEGACY_FROM) && !lsGet('sc-legacy-hide')){
+      try{ H.legacy = (await rootDb.doc('plan/current').get()).exists; }catch(e){}
+    }
+  }
+  const mine = lsGet('sc-events') || {};
+  H.joined = Object.entries(mine).filter(([id]) => !H.hosted.some(e => e.id === id)).map(([id, v]) => Object.assign({id}, v));
+  H.hosted.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  H.joined.sort((a, b) => (b.at || 0) - (a.at || 0));
+  S.home = H; render();
+}
+function eventDateText(date){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return '';
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString('en-US', {timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric'});
+}
+function eventRow(e, sub){
+  return `<button class="evrow" data-act="openEvent" data-id="${esc(e.id)}"><span class="evrow-t"><b>${esc(e.name || 'Untitled event')}</b><span>${esc([eventDateText(e.date), sub].filter(Boolean).join(' · '))}</span></span>${I_CHEV_R}</button>`;
+}
+function bandHtml(title, small){ return `<div class="band"><span class="app-name">${esc(small || 'Sous Crew')}</span><h1 class="band-t">${esc(title)}</h1></div>`; }
+function renderHome(){
+  const H = S.home || {loading: true}, g = isGoogle(), uid = AUTH.user && AUTH.user.uid;
+  if(H.loading) return bandHtml('Sous Crew') + `<main class="sheet-main"><div class="wrap"><section class="card"><h2>Loading your events…</h2></section></div></main>`;
+  const cards = [];
+  if(!g) cards.push(`<section class="card hero-in"><h2>Plan a big meal together</h2>
+    <p>Sous Crew turns your recipes into one timeline for the whole kitchen: who does what, when the oven is free, and what's running late.</p>
+    <div class="btns"><button class="btn primary" data-act="signIn">Sign in with Google to host</button></div>
+    <p class="sub" style="margin:0">Helping with someone else's meal? Open the invite link they sent you. You don't need an account.</p></section>`);
+  if(H.invited && H.invited.length) cards.push(`<section class="card"><h2>Co-host invitations</h2><div class="evlist">${H.invited.map(e => `<div class="evrow static"><span class="evrow-t"><b>${esc(e.name || 'Untitled event')}</b><span>${esc(eventDateText(e.date))}</span></span><button class="btn small primary" data-act="acceptCohost" data-id="${esc(e.id)}">Accept</button></div>`).join('')}</div></section>`);
+  if(H.legacy) cards.push(`<section class="card"><h2>Your Thanksgiving plan</h2>
+    <p>Your plan from before sign-in is still here. Move it into your account to keep it. Then it works like any other event, with its own invite link.</p>
+    <div class="btns"><button class="btn primary" data-act="migrateLegacy">Move it into my account</button><button class="btn ghost" data-act="hideLegacy">Not now</button></div></section>`);
+  if(g) cards.push(`<section class="card"><div class="card-h"><h2>Your events</h2><button class="btn small secondary" data-act="newEvent">${IC.plus2}New event</button></div>
+    ${H.err ? '<p class="formerr" role="alert">Couldn\'t load your events. Check your connection and reload.</p>' : ''}
+    ${H.hosted.length ? `<div class="evlist">${H.hosted.map(e => eventRow(e, e.owner === uid ? 'Host' : 'Co-host')).join('')}</div>` : H.err ? '' : '<p class="sub" style="margin:0">No events yet. Start one for your next big meal.</p>'}</section>`);
+  if(H.joined.length) cards.push(`<section class="card"><h2>Events you've joined</h2><div class="evlist">${H.joined.map(e => eventRow(e, e.host ? 'Host' : '')).join('')}</div></section>`);
+  if(g) cards.push(`<p class="sub signed-in">Signed in as ${esc(AUTH.user.email || AUTH.user.displayName || 'you')} · <button class="btn link" data-act="signOut">Sign out</button></p>`);
+  return bandHtml(g ? 'Hi, ' + (firstName(AUTH.user.displayName) || 'there') : 'Sous Crew') + `<main class="sheet-main"><div class="wrap home">${cards.join('')}</div></main>`;
+}
+function renderOutside(){
+  if(S.page === 'home') return renderHome();
+  const page = (h, p, btns) => bandHtml('Sous Crew') + `<main class="sheet-main"><div class="wrap"><section class="card" role="alert"><h2>${h}</h2><p>${p}</p><div class="btns">${btns}</div></section></div></main>`;
+  const homeBtn = `<button class="btn" data-act="goHome">Your events</button>`;
+  if(S.page === 'joining') return page('Joining…', 'Opening the invite.', '');
+  if(S.page === 'badInvite') return page('This invite link doesn\'t work', 'The host may have turned it off. Ask them for the new link.', homeBtn);
+  if(S.page === 'offline') return page('Can\'t reach Sous Crew', 'Check your internet connection, then reload.', `<button class="btn primary" data-act="crashReload">Reload</button>`);
+  if(S.page === 'noAccess') return page('You\'re not in this event', 'Ask the host to send you the invite link. Opening it lets you in.'
+    + (isGoogle() ? '' : ' Hosting this event? Sign in with the Google account you host with.'),
+    (isGoogle() ? '' : `<button class="btn primary" data-act="signIn">Sign in with Google</button>`) + homeBtn);
+  return page('Something went wrong', 'Reload the page to try again.', `<button class="btn primary" data-act="crashReload">Reload</button>`);
+}
+
+/* ---- starting an event */
+function blankPlan(date, dinner){
+  const p = clone(DEFAULT_PLAN);
+  const serve = p.tasks.find(t => t.final);
+  p.recipes = {}; p.recipeOrder = [];
+  p.tasks = serve ? [Object.assign(serve, {needs: [], after: [], steps: ['Bring everything to the table. Dinner is served.']})] : [];
+  p.kitchen.pots = []; p.kitchen.tools = [];
+  return Object.assign(p, {date, dinner, tz: DEVICE_TZ, fmt: PLAN_FMT});
+}
+function newEventModalHtml(){
+  const d = new Date(Date.now() + 7 * 864e5), def = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  return `<h2 id="dlg-h">New event</h2>
+    <label class="field">Name<input id="ne-name" type="text" maxlength="60" placeholder="Christmas dinner" autocomplete="off"></label>
+    <div class="fgrid"><label class="field">Date<input id="ne-date" type="date" value="${def}"></label><label class="field">Dinner time<input id="ne-time" type="time" value="18:00"></label></div>
+    <p class="formerr" id="ne-err" role="alert"></p>
+    <div class="btns"><button class="btn primary" data-act="createEvent">Create event</button><button class="btn ghost" data-act="close">Cancel</button></div>`;
+}
+async function createEvent(btn){
+  const v = id => (document.getElementById(id) || {}).value || '', err = document.getElementById('ne-err');
+  const name = v('ne-name').trim().slice(0, 60), date = v('ne-date'), dinner = validHM(v('ne-time')) || '18:00';
+  if(!name){ err.textContent = 'Give the event a name.'; document.getElementById('ne-name').focus(); return; }
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){ err.textContent = 'Pick a date.'; return; }
+  btn.disabled = true; err.textContent = '';
+  const eid = randomId(20), uid = AUTH.user.uid;
+  try{
+    await rootDb.doc('events/' + eid).set({name, owner: uid, hostIds: [uid], cohostEmails: [], date, createdAt: Date.now()});
+    await rootDb.doc(`events/${eid}/plan/current`).set({plan: blankPlan(date, dinner), at: Date.now(), by: uid});
+    goRoute('#/e/' + eid);
+  }catch(e){ btn.disabled = false; err.textContent = 'Couldn\'t create the event. Check your connection and try again.'; }
+}
+
+/* ---- opening an event */
+function rememberEvent(){
+  const all = lsGet('sc-events') || {};
+  all[S.eid] = {name: S.event.name || '', date: S.event.date || '', host: !!S.hostUser, at: Date.now()};
+  lsSet('sc-events', all);
+}
+async function openEvent(eid){
+  if(!ID_RE.test(eid)) return showPage('noAccess');
+  let snap = null;
+  try{ snap = await rootDb.doc('events/' + eid).get(); }
+  catch(e){ if(!(e && e.code === 'permission-denied')) return showPage('offline'); }
+  if(!snap || !snap.exists) return showPage('noAccess');
+  S.page = null; S.eid = eid; S.event = snap.data(); S.uid = AUTH.user.uid;
+  S.hostUser = (S.event.hostIds || []).includes(S.uid);
+  rememberEvent();
+  db = scopedDb(rootDb, `events/${eid}/`);
+  S.key = S.baseKey = S.uid;
+  S.me = lsGet(meStore());
+  if(S.me && (!String(S.me.key || '').startsWith(S.uid + '-') || (S.me.role === 'host' && !S.hostUser))) S.me = null;
+  if(!S.me && S.hostUser){ const name = firstName(AUTH.user.displayName) || 'Host'; S.me = {key: S.uid + '-' + nameSlug(name), name, role: 'host'}; S.autoHost = true; }
+  listen('event', () => rootDb.doc('events/' + eid).onSnapshot(s => {
+    if(!s.exists){ showPage('noAccess'); return; }
+    S.event = s.data(); const was = S.hostUser; S.hostUser = (S.event.hostIds || []).includes(S.uid);
+    if(was && !S.hostUser && S.me && S.me.role === 'host'){ S.me = null; lsSet(meStore(), null); S.view = 'landing'; }
+    render();
+  }, e => { if(e && e.code === 'permission-denied') showPage('noAccess'); else listenFailed('event', e); }));
+  connectLive();
+}
+/* After the plan and people load: a host's own name on the plan, made the first time they open the event */
+function hostIdentity(){
+  if(!S.autoHost || !S.me) return;
+  S.autoHost = false;
+  const mine = Object.entries(S.people).find(([k, p]) => k.startsWith(S.uid + '-') && roleOf(p) === 'host');
+  if(mine) S.me = {key: mine[0], name: mine[1].name || S.me.name, role: 'host'};
+  lsSet(meStore(), S.me);
+  if(!S.people[S.me.key]) savePerson(S.me.key, {name: S.me.name, role: 'host', joinedAt: Date.now()});
+}
+
+/* ---- invite links */
+async function openInvite(eid, token){
+  if(!ID_RE.test(eid) || !ID_RE.test(token)) return showPage('badInvite');
+  showPage('joining');
+  let invite = null, inside = false;
+  try{ const s = await rootDb.doc(`events/${eid}/invites/${token}`).get(); invite = s.exists; }
+  catch(e){ if(!(e && e.code === 'permission-denied')) return showPage('offline'); }
+  try{ inside = (await rootDb.doc('events/' + eid).get()).exists; }catch(e){}
+  if(!inside){
+    if(!invite) return showPage('badInvite');
+    try{ await rootDb.doc(`events/${eid}/members/${AUTH.user.uid}`).set({invite: token, at: Date.now()}); }
+    catch(e){ return showPage(e && e.code === 'permission-denied' ? 'badInvite' : 'offline'); }
+  }
+  history.replaceState(null, '', '#/e/' + eid);
+  S.page = null; S.ready = false;
+  return openEvent(eid);
+}
+async function inviteLink(fresh){
+  if(S.inviteToken && !fresh) return siteUrl() + '#/join/' + S.eid + '/' + S.inviteToken;
+  let token = null;
+  if(!fresh){ const list = await db.collection('invites').get(); const d = list.docs.find(x => x.exists); token = d ? d.id : null; }
+  if(!token){
+    token = randomId(22);
+    await db.doc('invites/' + token).set({by: S.uid, at: Date.now(), eventName: S.event.name || '', hostName: (S.me && S.me.name) || ''});
+  }
+  S.inviteToken = token;
+  return siteUrl() + '#/join/' + S.eid + '/' + token;
+}
+function inviteModalHtml(link, err){
+  const body = err ? `<p class="formerr" role="alert">${esc(err)}</p>`
+    : !link ? '<p class="sub">Making your link…</p>'
+    : `<div class="linkbox"><input id="inv-link" type="text" readonly value="${esc(link)}" aria-label="Invite link"><button class="btn primary" data-act="copyInvite">Copy link</button></div>
+      ${navigator.share ? '<div class="btns"><button class="btn" data-act="shareInvite">Share…</button></div>' : ''}`;
+  return `<div class="card-h dlg-h"><h2 id="dlg-h">Invite people</h2>${xClose()}</div>
+    <p style="margin:0">Send this link to your helpers and dish owners. They open it, type their name, and they're in. No account needed.</p>
+    ${body}
+    <p class="sub" style="margin:0">Anyone with the link can join and change the plan, so share it only with people you're cooking with.</p>
+    ${link ? `<div class="btns"><button class="btn ghost" data-act="resetInvite">Turn off this link and make a new one</button></div>` : ''}`;
+}
+async function openInviteModal(fresh){
+  const show = (link, err) => { const dlg = document.querySelector('.dialog[data-kind="invite"]'); if(dlg) dlg.innerHTML = inviteModalHtml(link, err); };
+  if(!document.querySelector('.dialog[data-kind="invite"]')) openModal('invite');
+  else show(null);
+  try{
+    if(fresh && S.inviteToken){ await db.doc('invites/' + S.inviteToken).delete(); S.inviteToken = null; }
+    show(await inviteLink(fresh));
+    if(fresh) toast('The old link is off. People who already joined keep their place.');
+  }catch(e){ show(null, 'Couldn\'t make the link. Check your connection and try again.'); }
+}
+async function copyInvite(){
+  const el = document.getElementById('inv-link'); if(!el) return;
+  try{ await navigator.clipboard.writeText(el.value); toast('Link copied.'); }
+  catch(e){ el.select(); toast('Select the link and copy it.'); }
+}
+
+/* ---- co-hosts: only the owner adds or removes them, by the email they sign in to Google with */
+const isOwner = () => !!(S.event && S.uid && S.event.owner === S.uid);
+function hostName(uid){
+  if(uid === S.uid) return 'You';
+  const p = Object.entries(S.people).find(([k, x]) => k.startsWith(uid + '-') && roleOf(x) === 'host');
+  return p ? p[1].name : 'A co-host who hasn\'t opened the event yet';
+}
+function cohostModalHtml(err){
+  const ev = S.event || {}, own = isOwner();
+  const hosts = (ev.hostIds || []).map(uid => `<div class="evrow static"><span class="evrow-t"><b>${esc(hostName(uid))}</b><span>${uid === ev.owner ? 'Owner' : 'Co-host'}</span></span>${own && uid !== ev.owner ? `<button class="btn small ghost" data-act="removeCohost" data-id="${esc(uid)}">Remove</button>` : ''}</div>`).join('');
+  const pending = (ev.cohostEmails || []).map(em => `<div class="evrow static"><span class="evrow-t"><b>${esc(em)}</b><span>Invited · waiting for them to sign in</span></span>${own ? `<button class="btn small ghost" data-act="cancelCohost" data-v="${esc(em)}">Cancel</button>` : ''}</div>`).join('');
+  return `<div class="card-h dlg-h"><h2 id="dlg-h">Co-hosts</h2>${xClose()}</div>
+    <p style="margin:0">Co-hosts run the event with you: every dish, the schedule and the Assistant. They sign in with Google.</p>
+    <div class="evlist">${hosts}${pending}</div>
+    ${own ? `<label class="field">Their Google email<input id="ch-email" type="email" autocomplete="off" placeholder="name@gmail.com"></label>
+      <p class="formerr" id="ch-err" role="alert">${esc(err || '')}</p>
+      <div class="btns"><button class="btn primary" data-act="addCohost">Invite co-host</button></div>
+      <p class="sub" style="margin:0">Then send them ${esc(siteUrl())}. When they sign in with that email, the invitation is waiting on their home page.</p>`
+      : `<div class="btns"><button class="btn ghost" data-act="leaveCohost">Stop co-hosting this event</button></div>`}`;
+}
+function showCohosts(err){ const dlg = document.querySelector('.dialog[data-kind="cohosts"]'); if(dlg) dlg.innerHTML = cohostModalHtml(err); else openModal('cohosts'); }
+async function saveEvent(next, okMsg){
+  try{ await rootDb.doc('events/' + S.eid).set(next); S.event = next; showCohosts(); if(okMsg) toast(okMsg); return true; }
+  catch(e){ showCohosts('Couldn\'t save that. Check your connection and try again.'); return false; }
+}
+async function addCohost(){
+  const el = document.getElementById('ch-email'), em = String(el && el.value || '').trim().toLowerCase();
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return showCohosts('Enter the email address they use with Google.');
+  const ev = S.event;
+  if((ev.cohostEmails || []).includes(em)) return showCohosts('They\'re already invited.');
+  if((ev.hostIds || []).length + (ev.cohostEmails || []).length >= 20) return showCohosts('An event can have up to 20 hosts.');
+  await saveEvent(Object.assign({}, ev, {cohostEmails: [...(ev.cohostEmails || []), em]}), 'Invited. Send them the link to Sous Crew.');
+}
+async function acceptCohost(eid, btn){
+  const h = (S.home && S.home.invited || []).find(e => e.id === eid); if(!h) return;
+  const uid = AUTH.user.uid, em = String(AUTH.user.email || '').toLowerCase();
+  const {id, ...ev} = h;
+  btn.disabled = true;
+  try{
+    await rootDb.doc('events/' + eid).set(Object.assign({}, ev, {hostIds: [...ev.hostIds, uid], cohostEmails: ev.cohostEmails.filter(x => x !== em)}));
+    goRoute('#/e/' + eid);
+  }catch(e){ btn.disabled = false; toast('Couldn\'t accept. Check your connection and try again.'); }
+}
+
+/* ---- Thanksgiving 2026, saved before events: copied into an event in the host's account.
+   The host's old name key becomes their account's key, so "done by you" still means them. */
+async function migrateLegacy(btn){
+  btn.disabled = true; toast('Moving your plan…');
+  try{
+    const one = async p => { const s = await rootDb.doc(p).get(); return s.exists ? s.data() : null; };
+    const all = async c => { const q = await rootDb.collection(c).get(); const m = {}; q.docs.forEach(d => { if(d.exists) m[d.id] = d.data(); }); return m; };
+    const [plan, tasks, people, subs, chat, rev] = await Promise.all([one('plan/current'), all('tasks'), all('people'), all('submissions'), one('chats/host'), one('meta/rev')]);
+    if(!plan || !validPlan(plan.plan)) throw new Error('no plan');
+    const uid = AUTH.user.uid;
+    const oldHost = Object.keys(people).find(k => roleOf(people[k]) === 'host');
+    const name = (oldHost && people[oldHost].name) || firstName(AUTH.user.displayName) || 'Host';
+    const newHost = uid + '-' + nameSlug(name);
+    const swap = o => oldHost ? JSON.parse(JSON.stringify(o).split(JSON.stringify(oldHost)).join(JSON.stringify(newHost))) : o;
+    const p = upgradeFormat(plan.plan) || plan.plan; if(!p.tz) p.tz = DEVICE_TZ;
+    const eid = randomId(20), E = `events/${eid}/`;
+    const ev = {name: 'Thanksgiving 2026', owner: uid, hostIds: [uid], cohostEmails: [], date: p.date || DEFAULT_DATE, createdAt: Date.now()};
+    await rootDb.doc('events/' + eid).set(ev);
+    const writes = [[E + 'plan/current', swap(Object.assign({}, plan, {plan: p}))]];
+    for(const [k, v] of Object.entries(swap(tasks))) writes.push([E + 'tasks/' + k, v]);
+    for(const [k, v] of Object.entries(swap(people))) writes.push([E + 'people/' + k, k === newHost ? Object.assign({}, v, {role: 'host'}) : v]);
+    for(const [k, v] of Object.entries(swap(subs))) writes.push([E + 'submissions/' + k, v]);
+    if(chat) writes.push([E + 'chats/host', swap(chat)]);
+    if(rev) writes.push([E + 'meta/rev', rev]);
+    for(let i = 0; i < writes.length; i += 20) await Promise.all(writes.slice(i, i + 20).map(([path, d]) => rootDb.doc(path).set(d)));
+    // marked last, so a move that stopped partway is offered again
+    await rootDb.doc('events/' + eid).set(Object.assign({}, ev, {from: LEGACY_FROM}));
+    lsSet('sc-me:' + eid, {key: newHost, name, role: 'host'});
+    goRoute('#/e/' + eid);
+  }catch(e){ btn.disabled = false; toast('Couldn\'t move the plan. Check your connection and try again.'); }
+}
+
+/* ---- buttons for all of the above (the main click handler sends unknown actions here) */
+const ACCOUNT_ACTS = {
+  signIn: () => signInGoogle(),
+  signOut: () => signOutAll(),
+  goHome: () => goRoute('#/'),
+  openEvent: el => goRoute('#/e/' + el.dataset.id),
+  newEvent: () => openModal('newEvent'),
+  createEvent: el => createEvent(el),
+  acceptCohost: el => acceptCohost(el.dataset.id, el),
+  migrateLegacy: el => migrateLegacy(el),
+  hideLegacy: () => { lsSet('sc-legacy-hide', true); S.home.legacy = false; render(); },
+  openInvite: () => { closeModal(); openInviteModal(false); },
+  resetInvite: () => openInviteModal(true),
+  copyInvite: () => copyInvite(),
+  shareInvite: () => { const el = document.getElementById('inv-link'); if(el && navigator.share) navigator.share({title: S.event.name || 'Sous Crew', text: 'Join me in Sous Crew', url: el.value}).catch(() => {}); },
+  openCohosts: () => { closeModal(); openModal('cohosts'); },
+  addCohost: () => addCohost(),
+  cancelCohost: el => saveEvent(Object.assign({}, S.event, {cohostEmails: (S.event.cohostEmails || []).filter(x => x !== el.dataset.v)}), 'Invitation cancelled.'),
+  removeCohost: el => saveEvent(Object.assign({}, S.event, {hostIds: (S.event.hostIds || []).filter(x => x !== el.dataset.id)}), 'Removed.'),
+  leaveCohost: async () => {
+    try{ await rootDb.doc('events/' + S.eid).set(Object.assign({}, S.event, {hostIds: (S.event.hostIds || []).filter(x => x !== S.uid)})); lsSet(meStore(), null); goRoute('#/'); }
+    catch(e){ showCohosts('Couldn\'t save that. Check your connection and try again.'); }
+  }
+};
+/* ============ START ============ */
 boot();
 
 </script>

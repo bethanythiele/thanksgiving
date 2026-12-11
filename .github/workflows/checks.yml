@@ -40,3 +40,25 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           npm test
+
+  deploy-rules:
+    # Publishes firestore.rules once the app and the rules pass their tests on main.
+    # Skips when the live rules already match the file.
+    needs: [test, rules]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency: deploy-rules
+    env:
+      PROJECT: thanksgiving-planner-bd998
+    steps:
+      - uses: actions/checkout@v5
+      - name: Sign in as the deploy account
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          gcloud auth activate-service-account --key-file="$RUNNER_TEMP/sa.json" --quiet
+          rm -f "$RUNNER_TEMP/sa.json"
+      - name: Publish the rules if they changed
+        run: python3 .github/deploy_rules.py

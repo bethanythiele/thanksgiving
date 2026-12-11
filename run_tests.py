@@ -15,8 +15,24 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parent
 
 
+def script_parses():
+    """Fail fast on a syntax error: otherwise every test waits out its timeout on a page that never starts."""
+    import re
+    import shutil
+    if not shutil.which('node'):
+        return True
+    html = (ROOT / 'index.html').read_text()
+    script = re.findall(r'<script>([\s\S]*?)</script>', html)[-1]
+    r = subprocess.run(['node', '-e', 'new Function(require("fs").readFileSync(0, "utf8"))'], input=script, text=True, capture_output=True)
+    if r.returncode:
+        print('index.html has a JavaScript syntax error:\n' + r.stderr.strip().splitlines()[-1] if r.stderr.strip() else r.stderr)
+    return r.returncode == 0
+
+
 def main():
     if subprocess.call([sys.executable, str(ROOT / 'build.py'), '--check']):
+        return 1
+    if not script_parses():
         return 1
     sys.path.insert(0, str(ROOT / 'tests'))
     loader = unittest.TestLoader()

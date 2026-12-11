@@ -897,3 +897,22 @@ h2 .opt{font-size:var(--fs-caption);font-weight:500;color:var(--muted);margin-le
 .toolrow .tr-steps{align-items:center;column-gap:8px}
 .toolrow .tr-lbl{font-size:var(--fs-caption);color:var(--muted);white-space:nowrap}
 .toolrow .tr-pills{display:contents}
+
+/* ---- events: home page, event list, invite link, co-hosts ---- */
+.home{max-width:640px}
+.evlist{display:grid;gap:8px}
+.evrow{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left;border:0;background:var(--yellow2);border-radius:14px;padding:10px 14px;min-height:56px;cursor:pointer;color:var(--ink);font:inherit}
+.evrow.static{cursor:default}
+.evrow:not(.static):hover{background:#EFE2A0}
+.evrow:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.evrow-t{display:grid;gap:2px;min-width:0}
+.evrow-t b{font-weight:600;overflow-wrap:anywhere}
+.evrow-t span{font-size:var(--fs-body-sm);color:var(--muted);overflow-wrap:anywhere}
+.evrow > svg{width:20px;height:20px;flex:0 0 auto}
+.linkbox{display:flex;gap:8px;align-items:stretch}
+.linkbox input{flex:1 1 auto;min-width:0;font:inherit;font-size:var(--fs-body-sm);padding:10px 14px;border-radius:13px;border:1px solid var(--line);background:var(--ask-bg);color:var(--ink);min-height:46px}
+.signed-in{text-align:center;margin:0}
+@media (max-width:719px){ .linkbox{flex-direction:column} }
+.home .card-h{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.home .card-h .btn{white-space:nowrap}
+.home .card-h .btn svg{width:18px;height:18px;margin-right:4px;vertical-align:-3px}

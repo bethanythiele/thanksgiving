@@ -86,7 +86,15 @@ function saveTask(id, patch){
   S.tasks[id] = next; persist('tasks/' + id, next); render();
 }
 function savePerson(key, data){ S.people[key] = Object.assign({}, S.people[key], data); persist('people/' + key, S.people[key]); }
-function savePlan(plan){ if(S.tooNew) return; const ud = upgradeDays(plan); if(ud) plan = ud; if(plan) plan.fmt = PLAN_FMT; if(plan && !plan.tz && isHost()) plan.tz = DEVICE_TZ; if(plan && plan.kitchen && plan.kitchen.burners != null) for(const t of plan.tasks || []) if(t.uses) t.uses = normUses(plan, t.uses); S.plan = plan; persist('plan/current', {plan, at: Date.now(), by: S.key}); render(); }
+/* The event list shows each event's name and date, so a host's change to them is copied to the event */
+function syncEvent(plan){
+  if(!S.eid || !S.hostUser || !S.event || !rootDb || !plan) return;
+  const name = plan.name || S.event.name, date = plan.date || S.event.date;
+  if(name === S.event.name && date === S.event.date) return;
+  S.event = Object.assign({}, S.event, {name, date});
+  rootDb.doc('events/' + S.eid).set(S.event).catch(() => {});
+}
+function savePlan(plan){ if(S.tooNew) return; const ud = upgradeDays(plan); if(ud) plan = ud; if(plan) plan.fmt = PLAN_FMT; if(plan && !plan.tz && isHost()) plan.tz = DEVICE_TZ; if(plan && plan.kitchen && plan.kitchen.burners != null) for(const t of plan.tasks || []) if(t.uses) t.uses = normUses(plan, t.uses); S.plan = plan; persist('plan/current', {plan, at: Date.now(), by: S.key}); syncEvent(plan); render(); }
 function persist(path, data){
   if(S.tooNew && path === 'plan/current') return;
   if(!db){ lsSet('tg-local2', {tasks:S.tasks, people:S.people, plan:S.plan}); lsSet('tg-subs', S.subs); return; }

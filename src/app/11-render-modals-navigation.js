@@ -1,7 +1,8 @@
 /* Builds the whole page. render() catches anything this throws and shows crashHtml() instead of a blank screen. */
 function pageHtml(landing, role, nav){
+  if(S.page) return renderOutside();
   let body;
-  if(!S.ready) body = '<div class="wrap"><section class="card"><h2>Loading the plan…</h2><p class="sub" style="margin:0">Getting the latest progress.</p></section></div>';
+  if(!S.ready) body = '<div class="wrap"><section class="card"><h2>Loading…</h2><p class="sub" style="margin:0">Getting the latest plan and progress.</p></section></div>';
   else if(landing) body = renderLanding();
   else if(S.view === 'addDish') body = renderAddDish();
   else if(S.view === 'editRecipe' && S.draft) body = renderEditRecipe();
@@ -27,8 +28,8 @@ function render(){
   const app = document.getElementById('app');
   const focus = document.activeElement && document.activeElement.closest && document.activeElement.closest('#app') ? captureFocus() : null;
   const logPos = S.view === 'chat' && document.getElementById('chat-log') ? {top: window.scrollY, end: window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 8} : null;
-  const landing = S.ready && (!S.me || S.view === 'landing');
-  const role = S.ready && !landing ? effRole() : null;
+  const landing = !S.page && S.ready && (!S.me || S.view === 'landing');
+  const role = S.ready && !landing && !S.page ? effRole() : null;
   if(S.ready && !landing){ if(S.view !== S.lastView) noteBack(S.lastView, S.view); S.lastView = S.view; } else S.lastView = null;
   const nav = role === 'host' || role === 'owner';
   let html;
@@ -85,17 +86,18 @@ function openModal(kind, id){
     const items = mm ? [
       mi('go','recipesAdmin',IC.book,'Recipes & ingredients','Add a dish, or edit, review and remove recipes'),
       mi('go','schedule',IC.cal,'Schedule','Drag steps to new times'),
-      mi('go','dinner',IC.clock,'Dinner time','Change the date or time, or rehearse the day'),
+      mi('go','dinner',IC.clock,'Dinner time', S.eid ? 'Event name, date and time, or rehearse the day' : 'Change the date or time, or rehearse the day'),
       mi('go','kitchen',IC.pot,'Kitchen setup','Oven space, burners and tools'),
       mi('go','helpers',IC.clip,'Helper jobs','Progress, who does what, and new jobs'),
-      mi('askReset','',IC.trash,'Clear all progress','Uncheck everything for everyone')
+      mi('askReset','',IC.trash,'Clear all progress','Uncheck everything for everyone'),
+      ...(S.eid && S.hostUser ? [mi('openInvite','',IC.people,'Invite people','A link for helpers and dish owners'), mi('openCohosts','',IC.user,'Co-hosts', isOwner() ? 'Run this event with someone else' : 'Who runs this event')] : [])
     ].join('') : role === 'owner' ? '' : [mi('go','addDish',IC.plus2,'Add a dish','Paste a recipe or add a photo')].join('');
     // Only while rehearsing (on any role): a switch at the top to get back to real time
     const rh = S.pretend ? `<div class="rh-row"><div><b id="rh-sw-l">Rehearse</b><span>Pretend time <span class="rh-time">${esc(fmtDT(now()))}</span>. Only this device sees it.</span></div><button class="sw" role="switch" aria-checked="true" aria-labelledby="rh-sw-l" data-act="realtime"></button></div>` : '';
     m.innerHTML = `<div class="scrim drawer" data-act="scrim"><div class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="dlg-h">
       <div class="drawer-me"><div class="avatar" aria-hidden="true">${esc((S.me && S.me.name || '?').slice(0,1).toUpperCase())}</div><div><b id="dlg-h">${esc(S.me ? S.me.name : 'Menu')}</b><span>${mm ? 'Host' : role === 'owner' ? 'Dish owner' : 'Helper'}</span></div><button class="drawer-close" data-act="close" aria-label="Close menu">×</button></div>
       ${rh}${items ? `<div class="menu">${items}</div>` : ''}
-      <div class="menu menu-foot">${mi('switch','',IC.out,'Switch user','Sign in as someone else on this device')}</div>
+      <div class="menu menu-foot">${mi('switch','',IC.swap,'Switch user','Sign in as someone else on this device')}${S.eid ? mi('goHome','',IC.home,'All events','Your other events, or start a new one') : ''}${isGoogle() ? mi('signOut','',IC.out,'Sign out', esc(AUTH.user.email || '')) : ''}</div>
       <p class="sub" style="margin:0;color:var(--cream);opacity:.8">${esc(APP_VERSION)}</p>
     </div></div>`;
     const f = m.querySelector('.menu-item'); if(f) f.focus();
@@ -120,12 +122,15 @@ function openModal(kind, id){
     const ms = S.pretend ? now() : at(0, '15:20'), p = zoneParts(ms);
     const val = `${ymdStr([p.y, p.mo, p.d])}T${hm(ms)}`;
     inner = `<h2 id="dlg-h">Pretend it's…</h2>
-      <label class="field" for="pretend-time">Date and time<input id="pretend-time" type="datetime-local" value="${val}" min="2026-11-24T00:00" max="2026-11-27T00:00"></label>
+      <label class="field" for="pretend-time">Date and time<input id="pretend-time" type="datetime-local" value="${val}" min="${pretendRange()[0]}" max="${pretendRange()[1]}"></label>
       <div class="sub">The clock keeps running from there. Only this device sees it.</div>
       <div class="btns"><button class="btn primary" data-act="savePretend">Use this time</button>${S.pretend?'<button class="btn" data-act="realtime">Back to real time</button>':''}<button class="btn ghost" data-act="close">Cancel</button></div>`;
   } else if(kind === 'ask'){ inner = askModalHtml(id);
   } else if(kind === 'askPerson'){ inner = askPersonModalHtml(id);
   } else if(kind === 'newJob'){ inner = newJobModalHtml(id);
+  } else if(kind === 'newEvent'){ inner = newEventModalHtml();
+  } else if(kind === 'invite'){ inner = inviteModalHtml(null);
+  } else if(kind === 'cohosts'){ inner = cohostModalHtml();
   } else if(kind === 'chatNew'){
     inner = `<h2 id="dlg-h">Start a new chat?</h2><p style="margin:0">This clears the conversation. Your plan stays as it is${S.draft && S.draft.kind === 'chat' && dirty() ? ', and changes you haven\'t applied are dropped' : ''}.</p>
       <div class="btns"><button class="btn primary" data-act="doChatNew">Start new chat</button><button class="btn ghost" data-act="close">Keep this one</button></div>`;
@@ -147,7 +152,7 @@ function openModal(kind, id){
       ${t.oven ? '' : `<label class="field">Minutes<input id="et-dur" type="number" min="0" max="600" value="${t.dur||0}"></label>`}</div>
       <div class="btns"><button class="btn primary" data-act="applyTime" data-id="${id}">Apply</button><button class="btn ghost" data-act="close">Cancel</button></div>`;
   }
-  m.innerHTML = `<div class="scrim" data-act="scrim"><div class="dialog${kind==='menu'?' sheet':''}" role="dialog" aria-modal="true" aria-labelledby="dlg-h">${inner}</div></div>`;
+  m.innerHTML = `<div class="scrim" data-act="scrim"><div class="dialog${kind==='menu'?' sheet':''}" role="dialog" aria-modal="true" aria-labelledby="dlg-h" data-kind="${kind}">${inner}</div></div>`;
   const f = m.querySelector('input,select,.menu-item,button'); if(f) f.focus();
 }
 function closeModal(){ document.getElementById('modal').innerHTML = ''; S.modalTask = null; }

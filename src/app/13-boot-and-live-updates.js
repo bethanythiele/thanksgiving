@@ -25,35 +25,35 @@ function applyUpgrade(formatChanged){
 function validPlan(p){ return p && p.v === 2 && Array.isArray(p.tasks) && p.recipes && p.kitchen && Array.isArray(p.recipeOrder); }
 async function boot(){
   render();
-  setInterval(() => { if(document.getElementById('modal').innerHTML || drag) return; const a = document.activeElement; if(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) { document.querySelectorAll('.nowtxt').forEach(n => n.textContent = nowText()); document.querySelectorAll('.rh-time').forEach(n => n.textContent = fmtDT(now())); return; } render(); }, 15000);
-  const C = window.claude;
-  const finishLocal = () => {
-    S.conn = 'local'; if(!S.key) S.key = localKey();
-    const l = lsGet('tg-local2'); if(l){ S.tasks = l.tasks || {}; S.people = l.people || {}; if(planTooNew(l.plan)) S.tooNew = true; else if(validPlan(l.plan)){ const k = upgradeFormat(l.plan); S.plan = k || l.plan; applyUpgrade(!!k); } }
-    S.subs = lsGet('tg-subs') || {};
-    afterIdentity(); S.ready = true; render();
-  };
-  let u = null, d = null;
-  if(C && typeof C.use === 'function'){ try{ [u, d] = await Promise.all([C.use('user'), C.use('db')]); }catch(e){} }
-  else {
-    S.noAI = true;
-    if(FIREBASE_CONFIG){
-      try{
-        const [A, F] = window.__testFirebase || await Promise.all([import(FB_SDK + 'firebase-app.js'), import(FB_SDK + 'firebase-firestore.js')]);
-        const app = A.initializeApp(FIREBASE_CONFIG);
-        let fdb; try{ fdb = F.initializeFirestore ? F.initializeFirestore(app, {experimentalAutoDetectLongPolling: true}) : F.getFirestore(app); }catch(e){ fdb = F.getFirestore(app); }
-        d = fsAdapter(F, fdb);
-        setupGemini(app);
-      }catch(e){ d = null; }
-    }
-  }
-  userCap = u; db = d;
-  if(u){ try{ const me = await u.me(); S.key = me.id || null; S.suggestedName = (me.name || '').split(' ')[0]; }catch(e){} }
-  if(!S.key) S.key = localKey();
-  if(!db) return finishLocal();
+  setInterval(() => { if(S.page || document.getElementById('modal').innerHTML || drag) return; const a = document.activeElement; if(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) { document.querySelectorAll('.nowtxt').forEach(n => n.textContent = nowText()); document.querySelectorAll('.rh-time').forEach(n => n.textContent = fmtDT(now())); return; } render(); }, 15000);
+  S.noAI = true;
+  if(!FIREBASE_CONFIG) return finishLocal();
+  try{
+    const [A, F, Au] = window.__testFirebase || await Promise.all([import(FB_SDK + 'firebase-app.js'), import(FB_SDK + 'firebase-firestore.js'), import(FB_SDK + 'firebase-auth.js')]);
+    const app = A.initializeApp(FIREBASE_CONFIG);
+    let fdb; try{ fdb = F.initializeFirestore ? F.initializeFirestore(app, {experimentalAutoDetectLongPolling: true}) : F.getFirestore(app); }catch(e){ fdb = F.getFirestore(app); }
+    rootDb = fsAdapter(F, fdb);
+    setupGemini(app);
+    await startAuth(app, Au);
+  }catch(e){ return showPage('offline'); }
+  const r = route();
+  if(r.kind === 'home') return openHome();
+  try{ await ensureUser(); }catch(e){ return showPage('offline'); }
+  if(r.kind === 'join') return openInvite(r.eid, r.token);
+  return openEvent(r.eid);
+}
+/* No database (no Firebase config): everything stays on this device */
+function finishLocal(){
+  S.conn = 'local'; if(!S.key) S.key = localKey();
+  const l = lsGet('tg-local2'); if(l){ S.tasks = l.tasks || {}; S.people = l.people || {}; if(planTooNew(l.plan)) S.tooNew = true; else if(validPlan(l.plan)){ const k = upgradeFormat(l.plan); S.plan = k || l.plan; applyUpgrade(!!k); } }
+  S.subs = lsGet('tg-subs') || {};
+  afterIdentity(); S.ready = true; render();
+}
+/* Live listeners for the open event (db is scoped to it) */
+function connectLive(){
   S.conn = 'loading';
-  let gotTasks = false, gotPlan = false;
-  const loaded = () => { if(gotTasks && gotPlan && !S.ready){ S.ready = true; afterIdentity(); } };
+  let gotTasks = false, gotPlan = false, gotPeople = false;
+  const loaded = () => { if(gotTasks && gotPlan && gotPeople && !S.ready){ S.ready = true; afterIdentity(); } };
   const loadTimer = setTimeout(() => { if(!S.ready){ S.ready = true; afterIdentity(); } if(S.conn === 'loading'){ S.conn = 'stale'; } render(); }, 10000);
   const onTasks = snap => {
     const m = {}; snap.docs.forEach(x => { if(x.exists) m[x.id] = x.data(); });
@@ -70,7 +70,11 @@ async function boot(){
   }, e => { gotPlan = true; loaded(); listenFailed('plan', e); }));
   listen('tasks', () => db.collection('tasks').onSnapshot(snap => { onTasks(snap); if(!snap.metadata.fromCache) heard(); }, e => { clearTimeout(loadTimer); gotTasks = true; loaded(); listenFailed('tasks', e); }));
   listen('subs', () => db.collection('submissions').onSnapshot(snap => { const m = {}; snap.docs.forEach(x => { if(x.exists) m[x.id] = x.data(); }); S.subs = m; heard(); render(); }, e => listenFailed('subs', e)));
-  listen('people', () => db.collection('people').onSnapshot(snap => { const m = {}; snap.docs.forEach(x => { if(x.exists) m[x.id] = x.data(); }); S.people = m; heard(); render(); }, e => listenFailed('people', e)));
+  listen('people', () => db.collection('people').onSnapshot(snap => {
+    const m = {}; snap.docs.forEach(x => { if(x.exists) m[x.id] = x.data(); }); S.people = m;
+    if(!snap.metadata || !snap.metadata.fromCache){ gotPeople = true; heard(); }
+    loaded(); render();
+  }, e => { gotPeople = true; loaded(); listenFailed('people', e); }));
   listen('rev', () => db.doc('meta/rev').onSnapshot(snap => { S.revSeen = snap.exists ? ((snap.data()||{}).at || 0) : 0; if(!snap.metadata || !snap.metadata.fromCache) heard(); }, e => listenFailed('rev', e)));
   startWatchdog();
 }
@@ -143,6 +147,7 @@ function announceRemote(prev, next){
 function afterIdentity(){
   S.baseKey = S.baseKey || S.key;
   if(S.me && !(S.me.key && S.me.key.startsWith(S.baseKey + '-'))) S.me = null;   // saved identity from another account
+  if(S.eid) hostIdentity();
   if(S.me) S.key = S.me.key;
   S.view = S.me ? homeView() : 'landing';
 }
@@ -157,4 +162,3 @@ function promoteLone(root){
 }
 new MutationObserver(muts => { for(const m of muts) for(const n of m.addedNodes) if(n.nodeType === 1) promoteLone(n.parentElement || n); })
   .observe(document.body, {childList:true, subtree:true});
-boot();

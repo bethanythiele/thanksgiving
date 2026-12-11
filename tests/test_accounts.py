@@ -1,0 +1,200 @@
+"""Accounts and events: signing in, your events, starting an event, invite links,
+co-hosts, and moving the Thanksgiving plan from before accounts into an event.
+
+The fake database doesn't enforce the access rules (rules/ tests the real ones), so
+tests that depend on who may see what add RULES_LITE, a small imitation of them.
+"""
+import json
+import unittest
+
+from harness import HOST, HELPER, NOONE, WEB, PHONE, RULES_LITE, INVITE, AppTest, shutdown
+
+SIGNED_OUT = "window.__testUser = null;"
+def google(uid, name, email):
+    return "window.__testGoogle = %s;" % json.dumps({'uid': uid, 'isAnonymous': False, 'displayName': name, 'email': email})
+def as_google(uid, name, email):
+    """Start already signed in with this Google account."""
+    return "window.__testUser = %s;" % json.dumps({'uid': uid, 'isAnonymous': False, 'displayName': name, 'email': email})
+NEW_GUEST = "window.__testUser = null;"   # the app signs them in as a guest when they open a link
+APP_TEXT = "document.getElementById('app').innerText"
+
+
+class Accounts(AppTest):
+    # ---- home
+    def test_signed_out_home_invites_hosts_to_sign_in_and_explains_links(self):
+        app = self.open(NOONE, PHONE, SIGNED_OUT, hash='#/')
+        text = app.js(APP_TEXT)
+        self.assertIn('Sign in with Google to host', text)
+        self.assertIn('Open the invite link', text)
+        self.assertEqual(app.js("document.documentElement.scrollWidth - document.documentElement.clientWidth"), 0)
+
+    def test_signing_in_shows_your_events(self):
+        app = self.open(NOONE, WEB, SIGNED_OUT + google('local-fig', 'Bethany Thiele', 'bethany@example.com'), hash='#/')
+        app.reloading(lambda: app.page.click('[data-act=signIn]'))
+        text = app.js(APP_TEXT)
+        self.assertIn('Hi, Bethany', text)
+        self.assertIn('Thanksgiving', text)
+        self.assertIn('Signed in as bethany@example.com', text)
+
+    def test_a_new_host_starts_an_event_and_lands_in_it(self):
+        app = self.open(NOONE, WEB, as_google('zoe', 'Zoe Park', 'zoe@example.com'), hash='#/')
+        self.assertIn('No events yet', app.js(APP_TEXT))
+        app.page.click('[data-act=newEvent]')
+        app.page.fill('#ne-name', 'Christmas dinner')
+        app.page.fill('#ne-date', '2026-12-25')
+        app.page.fill('#ne-time', '17:30')
+        app.reloading(lambda: app.page.click('[data-act=createEvent]'))
+        eid = app.js("S.eid")
+        self.assertRegex(app.js("location.hash"), r'^#/e/[A-Za-z0-9_-]{20}$')
+        self.assertEqual(app.js("[S.me.role, S.me.name, S.view]"), ['host', 'Zoe', 'dashboard'])
+        ev = app.js("window.__fakeGet('events/' + S.eid)")
+        self.assertEqual((ev['name'], ev['owner'], ev['hostIds'], ev['date']), ('Christmas dinner', 'zoe', ['zoe'], '2026-12-25'))
+        plan = app.stored('plan/current')['plan']
+        self.assertEqual((plan['recipeOrder'], plan['dinner'], plan['date']), ([], '17:30', '2026-12-25'))
+        app.page.wait_for_timeout(200)
+        self.assertEqual(app.stored('people/zoe-zoe')['role'], 'host')
+        # every host screen works on an empty plan
+        for view in ['dashboard', 'recipes', 'helpers', 'chat', 'recipesAdmin', 'kitchen', 'dinner', 'schedule']:
+            app.run(f"go('{view}');")
+            self.assertNotIn('This page hit a problem', app.js(APP_TEXT), view)
+        # and it's listed at home
+        app.reloading(lambda: app.run("goRoute('#/');"))
+        self.assertIn('Christmas dinner', app.js(APP_TEXT))
+
+    def test_creating_an_event_needs_a_name(self):
+        app = self.open(NOONE, WEB, as_google('zoe', 'Zoe Park', 'zoe@example.com'), hash='#/')
+        app.page.click('[data-act=newEvent]')
+        app.page.click('[data-act=createEvent]')
+        self.assertIn('Give the event a name', app.js("document.getElementById('ne-err').textContent"))
+
+    def test_renaming_the_event_or_moving_its_date_updates_the_event_list(self):
+        app = self.open(HOST, WEB)
+        app.run("go('dinner');")
+        app.page.fill('#dinner-name', 'Friendsgiving')
+        app.page.fill('#dinner-date', '2026-11-28')
+        app.page.dispatch_event('#dinner-date', 'change')
+        app.page.click('.savebar [data-act=saveDraft]')
+        app.page.wait_for_timeout(200)
+        ev = app.js("window.__fakeGet('events/ev1')")
+        self.assertEqual((ev['name'], ev['date'], ev['hostIds']), ('Friendsgiving', '2026-11-28', ['local-fig']))
+        self.assertEqual(app.stored('plan/current')['plan']['name'], 'Friendsgiving')
+
+    # ---- invite links
+    def test_a_guest_opens_the_invite_link_picks_a_name_and_is_in(self):
+        app = self.open(NOONE, PHONE, NEW_GUEST + RULES_LITE, hash=f'#/join/ev1/{INVITE}')
+        uid = app.js("AUTH.user.uid")
+        self.assertTrue(uid.startswith('anon-'))
+        self.assertEqual(app.js("[location.hash, S.view]"), ['#/e/ev1', 'landing'])
+        self.assertNotIn("I'm the host", app.js(APP_TEXT))
+        self.assertEqual(app.js(f"window.__fakeGet('events/ev1/members/{uid}').invite"), INVITE)
+        app.page.fill('#land-name', 'Riley')
+        app.page.click('input[name=role][value=h]')
+        app.page.click('[data-act=landContinue]')
+        app.page.wait_for_timeout(150)
+        self.assertEqual(app.js("[S.view, S.me.key]"), ['helper', uid + '-riley'])
+        self.assertEqual(app.stored(f'people/{uid}-riley')['role'], 'h')
+
+    def test_a_link_that_was_turned_off_says_so(self):
+        app = self.open(NOONE, PHONE, NEW_GUEST + RULES_LITE, hash='#/join/ev1/tok-old-link')
+        self.assertIn("This invite link doesn't work", app.js(APP_TEXT))
+        self.assertIsNone(app.js("window.__fakeGet('events/ev1/members/' + AUTH.user.uid)"))
+
+    def test_someone_without_the_link_cannot_open_the_event(self):
+        app = self.open(NOONE, PHONE, NEW_GUEST + RULES_LITE, hash='#/e/ev1')
+        text = app.js(APP_TEXT)
+        self.assertIn("You're not in this event", text)
+        self.assertNotIn('Brisket', text)
+
+    def test_the_host_shares_the_invite_link_and_can_replace_it(self):
+        app = self.open(HOST, WEB)
+        app.run("go('helpers');")
+        app.page.click('.team-btns [data-act=openInvite]')
+        app.page.wait_for_selector('#inv-link')
+        link = app.js("document.getElementById('inv-link').value")
+        self.assertTrue(link.endswith(f'#/join/ev1/{INVITE}'), link)
+        app.page.click('[data-act=resetInvite]')
+        app.page.wait_for_function(f"document.getElementById('inv-link') && !document.getElementById('inv-link').value.endsWith('{INVITE}')")
+        new = app.js("document.getElementById('inv-link').value").rsplit('/', 1)[1]
+        self.assertEqual(len(new), 22)
+        self.assertIsNone(app.js(f"window.__fakeGet('events/ev1/invites/{INVITE}')"))
+        self.assertIsNotNone(app.js(f"window.__fakeGet('events/ev1/invites/{new}')"))
+
+    def test_guests_dont_get_host_tools_in_the_menu(self):
+        app = self.open(HELPER, PHONE)
+        app.run("openModal('menu');")
+        items = app.js("[...document.querySelectorAll('.menu-item b')].map(b => b.textContent)")
+        self.assertNotIn('Invite people', items)
+        self.assertNotIn('Co-hosts', items)
+        self.assertNotIn('Sign out', items)
+        self.assertIn('All events', items)
+
+    # ---- co-hosts
+    def test_the_owner_invites_a_co_host_by_email(self):
+        app = self.open(HOST, WEB)
+        app.run("openModal('menu');")
+        app.page.click('[data-act=openCohosts]')
+        app.page.fill('#ch-email', 'Alex@Example.com ')
+        app.page.click('[data-act=addCohost]')
+        app.page.wait_for_function("window.__fakeGet('events/ev1').cohostEmails.length === 1")
+        self.assertEqual(app.js("window.__fakeGet('events/ev1').cohostEmails"), ['alex@example.com'])
+        self.assertIn('waiting for them to sign in', app.js("document.querySelector('.dialog').innerText"))
+        app.page.fill('#ch-email', 'not an email')
+        app.page.click('[data-act=addCohost]')
+        self.assertIn('Enter the email', app.js("document.getElementById('ch-err').textContent"))
+
+    def test_an_invited_co_host_accepts_and_becomes_a_host(self):
+        invited = "(() => { const mk = window.__mkStore; window.__mkStore = () => { const s = mk(); s['events/ev1'].cohostEmails = ['alex@example.com']; return s; }; })();"
+        app = self.open(NOONE, WEB, as_google('alex-g', 'Alex Kim', 'alex@example.com') + invited + RULES_LITE, hash='#/')
+        self.assertIn('Co-host invitations', app.js(APP_TEXT))
+        app.reloading(lambda: app.page.click('[data-act=acceptCohost]'))
+        ev = app.js("window.__fakeGet('events/ev1')")
+        self.assertEqual((ev['hostIds'], ev['cohostEmails'], ev['owner']), (['local-fig', 'alex-g'], [], 'local-fig'))
+        self.assertEqual(app.js("[S.hostUser, S.me.role, S.view]"), [True, 'host', 'dashboard'])
+        app.page.wait_for_timeout(200)
+        self.assertEqual(app.stored('people/alex-g-alex')['role'], 'host')
+        # a co-host can see who hosts but not change it
+        app.run("openModal('menu');")
+        app.page.click('[data-act=openCohosts]')
+        self.assertEqual(app.js("document.querySelectorAll('#ch-email, [data-act=removeCohost]').length"), 0)
+        self.assertIn('Stop co-hosting', app.js("document.querySelector('.dialog').innerText"))
+
+    def test_a_guest_cannot_pick_host_on_the_landing_page(self):
+        app = self.open(NOONE, PHONE)
+        self.assertEqual(app.js("document.querySelectorAll('input[name=role][value=host]').length"), 0)
+        app.run("S.landingRole = 'host'; render();")
+        self.assertEqual(app.js("document.querySelectorAll('input[name=role]:checked').length"), 0)
+
+    # ---- moving Thanksgiving 2026 into an account
+    def test_moving_the_old_thanksgiving_plan_into_an_event(self):
+        legacy = "window.__extraStore = () => window.__mkSeed();"   # the seeded dinner, at the top level like before events
+        app = self.open(NOONE, WEB, as_google('beth-g', 'Bethany Thiele', 'bethany@example.com') + legacy, hash='#/')
+        self.assertIn('Your Thanksgiving plan', app.js(APP_TEXT))
+        app.reloading(lambda: app.page.click('[data-act=migrateLegacy]'))
+        ev = app.js("window.__fakeGet('events/' + S.eid)")
+        self.assertEqual((ev['name'], ev['owner'], ev['from']), ('Thanksgiving 2026', 'beth-g', 'thanksgiving-2026'))
+        self.assertEqual(app.js("[S.me.key, S.me.role, S.view]"), ['beth-g-bethany', 'host', 'dashboard'])
+        self.assertEqual(app.stored('tasks/w-season')['doneBy'], 'beth-g-bethany')    # done by the host before the move
+        self.assertEqual(app.stored('tasks/w-rub')['doneBy'], 'h1-alex')              # others keep their names
+        self.assertIsNone(app.stored('people/local-fig-bethany'))
+        self.assertEqual(app.stored('people/beth-g-bethany')['role'], 'host')
+        self.assertEqual(len(app.stored('chats/host')['msgs']), 4)
+        self.assertIn('Done by you', app.js(APP_TEXT))
+        # home doesn't offer the move again
+        app.reloading(lambda: app.run("goRoute('#/');"))
+        text = app.js(APP_TEXT)
+        self.assertNotIn('Your Thanksgiving plan', text)
+        self.assertIn('Thanksgiving 2026', text)
+
+    def test_signing_out_goes_back_to_the_welcome_page(self):
+        app = self.open(HOST, WEB)
+        app.run("openModal('menu');")
+        app.reloading(lambda: app.page.click('[data-act=signOut]'))
+        self.assertIn('Sign in with Google to host', app.js(APP_TEXT))
+
+
+def tearDownModule():
+    shutdown()
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -247,6 +247,7 @@ function renderKitchen(){
 function renderDinner(){
   const d = S.draft;
   const body = `<section class="card" aria-labelledby="dn-h"><h2 id="dn-h">Dinner on the table</h2><div class="fgrid">
+      ${S.eid ? `<label class="field wide">Event name<input type="text" id="dinner-name" data-dinner="1" maxlength="60" value="${esc(d.plan.name || (S.event && S.event.name) || '')}"></label>` : ''}
       <label class="field">Date<input type="date" id="dinner-date" data-dinner="1" value="${esc(d.plan.date || DEFAULT_DATE)}"></label>
       <label class="field">Time<input type="time" id="dinner-time" data-dinner="1" value="${esc(d.plan.dinner)}"></label>
       <label class="field check-field wide"><input type="checkbox" id="dinner-shift" data-dinner="1" ${d.shift!==false?'checked':''}> When the time changes, move dinner day's afternoon steps with it (recommended)</label>
@@ -275,6 +276,8 @@ function applyDinner(){
   if(!v) return;
   d.shift = shift;
   const plan = clone(d.base), delta = toMin(v) - toMin(d.base.dinner);
+  const nameEl = document.getElementById('dinner-name'), name = nameEl ? nameEl.value.trim().slice(0, 60) : '';
+  if(name && name !== (d.base.name || (S.event && S.event.name))) plan.name = name;
   plan.dinner = v;
   if(dv && dv !== (d.base.date || DEFAULT_DATE)) plan.date = dv; else if(d.base.date) plan.date = d.base.date;
   if(shift && delta){
