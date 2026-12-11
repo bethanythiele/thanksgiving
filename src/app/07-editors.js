@@ -280,14 +280,16 @@ function applyDinner(){
   if(name && name !== (d.base.name || (S.event && S.event.name))) plan.name = name;
   plan.dinner = v;
   if(dv && dv !== (d.base.date || DEFAULT_DATE)) plan.date = dv; else if(d.base.date) plan.date = d.base.date;
-  if(shift && delta){
-    for(const t of plan.tasks){
-      if(dayNum(t.day) === 0 && toMin(t.t) >= 12*60) t.t = fromMin(toMin(t.t) + delta);
-      if(t.who === 'h' && t.from && dayNum(t.from[0]) === 0 && toMin(t.from[1]) >= 12*60) t.from = [0, fromMin(toMin(t.from[1]) + delta)];
-      if(t.due && dayNum(t.due[0]) === 0 && toMin(t.due[1]) >= 12*60) t.due = [0, fromMin(toMin(t.due[1]) + delta)];
-    }
-  }
+  if(shift && delta) shiftAfternoon(plan.tasks, delta);
   d.plan = plan;
+}
+/* Dinner moved by `delta` minutes: dinner day's afternoon steps (and helper windows) move with it; mornings stay */
+function shiftAfternoon(tasks, delta){
+  for(const t of tasks){
+    if(dayNum(t.day) === 0 && toMin(t.t) >= 12*60) t.t = fromMin(toMin(t.t) + delta);
+    if(t.who === 'h' && t.from && dayNum(t.from[0]) === 0 && toMin(t.from[1]) >= 12*60) t.from = [0, fromMin(toMin(t.from[1]) + delta)];
+    if(t.due && dayNum(t.due[0]) === 0 && toMin(t.due[1]) >= 12*60) t.due = [0, fromMin(toMin(t.due[1]) + delta)];
+  }
 }
 
 /* ============ LANE LAYOUT (estimates text height so nothing is cut off) ============ */

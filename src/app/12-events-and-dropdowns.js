@@ -117,7 +117,7 @@ document.addEventListener('click', e => {
     case 'saveAndGo': if(S.draft && S.draft.kind === 'chat') chatSettle('applied'); if(S.draft && (dirty() || S.draft.mode === 'new')) commitDraft(); S.draft = null; afterLeave(v); break;
     case 'declineSub': if(S.draft && S.draft.subId){ removeSub(S.draft.subId); S.draft = null; toast('Declined. It won\'t be added.'); go('recipes', true); } break;
     case 'reviewSub': openReview(id); break;
-    case 'addMode': if(S.add){ const ta = document.getElementById('add-text'); if(ta) S.add.text = ta.value; const ic = document.getElementById('import-code'); if(ic) S.add.code = ic.value; const u = document.getElementById('add-url'); if(u) S.add.url = u.value; S.add.mode = v; S.add.error = ''; render(); } break;
+    case 'addMode': if(S.add){ const ta = document.getElementById('add-text'); if(ta) S.add.text = ta.value; const ic = document.getElementById('import-code'); if(ic) S.add.code = ic.value; const u = document.getElementById('add-url'); if(u) S.add.url = u.value; S.add.mode = v; S.add.error = ''; if(v === 'library') S.lib = null; render(); } break;
     case 'readRecipe': readRecipe(); break;
     case 'importDish': importDish(); break;
     case 'useImport': S.add = {code:'', own: !isHost(), error:'', showPrompt:false, forceImport:true}; render(); break;

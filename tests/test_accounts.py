@@ -214,6 +214,64 @@ class Accounts(AppTest):
         self.assertTrue(r['text'].startswith("You've used today's 200 Assistant requests"), r['text'])
         self.assertIsNone(app.js("window.__lastPrompt || null"))    # nothing was sent
 
+    # ---- your dishes, and making an event again
+    SECOND_EVENT = """(() => { const mk = window.__mkStore; window.__mkStore = () => { const s = mk();
+      s['events/ev3'] = {name:'Christmas dinner', owner:'local-fig', hostIds:['local-fig'], cohostEmails:[], date:'2026-12-25'};
+      s['events/ev3/plan/current'] = {plan: blankPlan('2026-12-25', '17:30'), at: 1, by: 'local-fig'};
+      return s; }; })();"""
+
+    def test_a_host_adds_a_dish_from_another_event_timed_for_this_dinner(self):
+        app = self.open(HOST, WEB, self.SECOND_EVENT + "localStorage.setItem('sc-me:ev3', JSON.stringify({key:'local-fig-bethany', name:'Bethany', role:'host'}));", hash='#/e/ev3')
+        app.run("go('addDish');")
+        app.page.click('[data-act=addMode][data-v=library]')
+        app.page.wait_for_selector('[data-act=addFromLib]')
+        rows = app.js("[...document.querySelectorAll('.evrow b')].map(b => b.textContent)")
+        mash = [i for i, r in enumerate(rows) if 'mashed' in r.lower()][0]
+        app.page.click(f'[data-act=addFromLib][data-v="{mash}"]')
+        self.assertEqual(app.js("[S.view, S.draft.mode]"), ['editRecipe', 'new'])
+        self.assertIn("doesn't list", app.js("document.getElementById('toast').textContent"))
+        app.page.click('.savebar [data-act=saveDraft]')
+        app.page.wait_for_timeout(200)
+        plan = app.stored('plan/current')['plan']
+        self.assertIn('mash', plan['recipeOrder'])
+        mine = [t for t in plan['tasks'] if t['r'] == 'mash']
+        src = app.js("DEFAULT_PLAN.tasks.filter(t => t.r === 'mash')")
+        self.assertEqual(len(mine), len(src))
+        ids = {t['id'] for t in plan['tasks']}
+        for t in mine:
+            self.assertTrue(all(n in ids for n in t.get('needs', [])), t['id'])
+            self.assertEqual(t.get('uses', {}).keys() - {'burner'}, set(), t['id'])   # no pots here, so none booked
+        late = {t['id']: t['t'] for t in mine if t['day'] == 0 and t['t'] >= '12:00'}
+        src_late = {t['id']: t['t'] for t in src if t['day'] == 0 and t['t'] >= '12:00'}
+        self.assertTrue(late)
+        for k, v in src_late.items():   # dinner is 30 minutes later here, so its afternoon is too
+            h, m = map(int, v.split(':')); m += 30
+            self.assertEqual(late[k], f'{h + m // 60:02d}:{m % 60:02d}')
+
+    def test_make_this_again_starts_a_new_event_with_the_same_dishes_and_no_progress(self):
+        app = self.open(HOST, WEB)
+        app.run("openModal('menu');")
+        app.page.click('[data-act=makeAgain]')
+        self.assertEqual(app.js("[document.getElementById('ne-name').value, document.getElementById('ne-from').value, document.getElementById('ne-time').value]"), ['Thanksgiving (again)', 'ev1', '17:00'])
+        app.page.fill('#ne-date', '2027-11-25')
+        app.reloading(lambda: app.page.click('[data-act=createEvent]'))
+        self.assertNotEqual(app.js("S.eid"), 'ev1')
+        plan = app.stored('plan/current')['plan']
+        src = app.js("DEFAULT_PLAN")
+        self.assertEqual((plan['recipeOrder'], plan['date'], plan['dinner']), (src['recipeOrder'], '2027-11-25', '17:00'))
+        self.assertEqual(len(plan['tasks']), len(src['tasks']))
+        self.assertEqual(app.js("Object.keys(S.tasks).length"), 0)          # nobody's progress came along
+        self.assertEqual(app.js("Object.keys(S.people)"), ['local-fig-bethany'])
+        self.assertEqual(app.js("[...document.querySelectorAll('.setup-list li')].map(li => li.classList.contains('done'))"), [True, False, False])
+        self.assertEqual(app.js("window.__fakeGet('events/' + S.eid).copiedFrom"), 'ev1')
+
+    def test_starting_from_an_event_at_home_fills_in_its_name_and_dinner_time(self):
+        app = self.open(NOONE, WEB, as_google('local-fig', 'Bethany Thiele', 'bethany@example.com'), hash='#/')
+        app.page.click('[data-act=newEvent]')
+        app.page.select_option('#ne-from', 'ev1')
+        app.page.wait_for_function("document.getElementById('ne-time').value === '17:00'")
+        self.assertEqual(app.js("document.getElementById('ne-name').value"), 'Thanksgiving (again)')
+
     # ---- deleting and leaving
     def test_the_owner_deletes_the_event_for_everyone(self):
         app = self.open(HOST, WEB)

@@ -91,6 +91,7 @@ function openModal(kind, id){
       mi('go','helpers',IC.clip,'Helper jobs','Progress, who does what, and new jobs'),
       mi('askReset','',IC.trash,'Clear all progress','Uncheck everything for everyone'),
       ...(S.eid && S.hostUser ? [mi('openInvite','',IC.people,'Invite people','A link for helpers and dish owners'), mi('openCohosts','',IC.user,'Co-hosts', isOwner() ? 'Run this event with someone else' : 'Who runs this event')] : []),
+      ...(S.eid && isGoogle() ? [mi('makeAgain','',IC.replay,'Make this again','A new event with these dishes and steps')] : []),
       ...(S.eid && isOwner() ? [mi('askDeleteEvent','',IC.trash,'Delete this event','For everyone. It can\'t be undone')] : [])
     ].join('') : role === 'owner' ? '' : [mi('go','addDish',IC.plus2,'Add a dish','Paste a recipe or add a photo')].join('');
     // Only while rehearsing (on any role): a switch at the top to get back to real time
@@ -129,7 +130,7 @@ function openModal(kind, id){
   } else if(kind === 'ask'){ inner = askModalHtml(id);
   } else if(kind === 'askPerson'){ inner = askPersonModalHtml(id);
   } else if(kind === 'newJob'){ inner = newJobModalHtml(id);
-  } else if(kind === 'newEvent'){ inner = newEventModalHtml();
+  } else if(kind === 'newEvent'){ inner = newEventModalHtml(id);
   } else if(kind === 'invite'){ inner = inviteModalHtml(null);
   } else if(kind === 'cohosts'){ inner = cohostModalHtml();
   } else if(kind === 'deleteEvent'){ inner = confirmModalHtml(`Delete ${(S.event && S.event.name) || 'this event'}?`, 'This deletes the plan, the recipes, everyone\'s progress and names, and the invite link, for everyone. It can\'t be undone.', 'deleteEvent', 'Delete event');

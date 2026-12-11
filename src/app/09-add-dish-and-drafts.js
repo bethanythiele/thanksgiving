@@ -10,22 +10,23 @@ async function getSample(){
 function renderAddDish(){
   if(S.noAI) return renderImportDish();
   const A = S.add || (S.add = {mode: gemini ? 'link' : 'text', text:'', url:'', files:[], own: !isHost(), busy:false, status:'', error:''});
-  const photo = A.mode === 'photo', link = A.mode === 'link', canLink = !!gemini;
+  const photo = A.mode === 'photo', link = A.mode === 'link', canLink = !!gemini, canLib = !!(S.eid && S.hostUser && isGoogle());
+  if(A.mode === 'library' && canLib) loadLibrary();
   return `<div class="wrap">${backLink('addDish')}<section class="card add-card">
     <div class="card-h pg-h"><div class="pg-t"><h1 class="ed-h">Add a dish</h1><span class="pill neutral">Step 1 of 2</span></div></div>
     <p class="sub" style="margin:0">${canLink ? 'Paste a link to the recipe, paste the recipe itself, or add a photo of it.' : 'Paste a recipe or add a photo of it.'} The planner reads it, writes the steps and fits it into the cooking schedule. You'll review everything before it's saved.</p>
-    <div class="seg" role="group" aria-label="How to add it">${canLink ? `<button data-act="addMode" data-v="link" aria-pressed="${link}">Link</button>` : ''}<button data-act="addMode" data-v="text" aria-pressed="${A.mode === 'text'}">Paste text</button><button data-act="addMode" data-v="photo" aria-pressed="${photo}">Photo</button><button data-act="addMode" data-v="claude" aria-pressed="${A.mode === 'claude'}">Claude</button></div>
-    ${A.mode === 'claude' ? claudeSteps(A) : photo ? `<label class="field" for="add-files">Recipe photos or screenshots (up to 4)<input id="add-files" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label>
+    <div class="seg" role="group" aria-label="How to add it">${canLib ? `<button data-act="addMode" data-v="library" aria-pressed="${A.mode === 'library'}">Your dishes</button>` : ''}${canLink ? `<button data-act="addMode" data-v="link" aria-pressed="${link}">Link</button>` : ''}<button data-act="addMode" data-v="text" aria-pressed="${A.mode === 'text'}">Paste text</button><button data-act="addMode" data-v="photo" aria-pressed="${photo}">Photo</button><button data-act="addMode" data-v="claude" aria-pressed="${A.mode === 'claude'}">Claude</button></div>
+    ${A.mode === 'library' && canLib ? libraryHtml() : A.mode === 'claude' ? claudeSteps(A) : photo ? `<label class="field" for="add-files">Recipe photos or screenshots (up to 4)<input id="add-files" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label>
       ${A.files.length ? `<p class="sub" style="margin:0">${A.files.length} photo${A.files.length>1?'s':''} ready: ${A.files.map(f=>esc(f.name)).join(', ')}</p>` : ''}`
       : link ? `<label class="field" for="add-url">Recipe link<input id="add-url" type="url" inputmode="url" placeholder="https://…" value="${esc(A.url||'')}"></label>
         <p class="sub" style="margin:0">Works with most public recipe pages. If a site blocks it, copy the recipe text into Paste text, or use a screenshot.</p>`
       : `<label class="field" for="add-text">Recipe text<textarea id="add-text" rows="12" placeholder="Paste the title, ingredients and instructions">${esc(A.text)}</textarea></label>`}
-    ${isHost() ? '' : `<label class="check-field"><input type="checkbox" id="add-own" ${A.own?'checked':''}> I'm making this dish</label>`}
-    <div class="actionbar">
+    ${isHost() || A.mode === 'library' ? '' : `<label class="check-field"><input type="checkbox" id="add-own" ${A.own?'checked':''}> I'm making this dish</label>`}
+    ${A.mode === 'library' && canLib ? '' : `<div class="actionbar">
     ${A.error ? `<p class="formerr" role="alert">${esc(A.error)}</p>` : ''}
     ${A.busy ? `<div class="thinking" role="status"><span class="spinner" aria-hidden="true"></span><span>${esc(A.status || 'Reading the recipe…')}</span></div>` : ''}
     <div class="btns">${A.busy ? `<button class="btn" data-act="stopRead">Stop</button>` : (A.mode === 'claude' ? `<button class="btn primary" data-act="importDish">Add Claude's answer to the plan</button>` : `<button class="btn primary" data-act="readRecipe">Analyze with the Assistant and add to the plan</button>`)}<button class="btn ghost" data-act="manualRecipe" ${A.busy?'disabled':''}>Manually add to the plan</button></div>
-    </div>
+    </div>`}
   </section></div>`;
 }
 function importPrompt(){

@@ -158,11 +158,15 @@ function blankPlan(date, dinner){
   p.kitchen.pots = []; p.kitchen.tools = [];
   return Object.assign(p, {date, dinner, tz: DEVICE_TZ, fmt: PLAN_FMT, setup: {}});
 }
-function newEventModalHtml(){
+function newEventModalHtml(fromId){
   const d = new Date(Date.now() + 7 * 864e5), def = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-  return `<h2 id="dlg-h">New event</h2>
-    <label class="field">Name<input id="ne-name" type="text" maxlength="60" placeholder="Christmas dinner" autocomplete="off"></label>
-    <div class="fgrid"><label class="field">Date<input id="ne-date" type="date" value="${def}"></label><label class="field">Dinner time<input id="ne-time" type="time" value="18:00"></label></div>
+  const mine = S.eid ? [Object.assign({id: S.eid}, S.event)] : ((S.home && S.home.hosted) || []);
+  const from = mine.find(e => e.id === fromId);
+  return `<h2 id="dlg-h">${from ? 'Make this again' : 'New event'}</h2>
+    ${mine.length ? `<label class="field">Start from<select id="ne-from"><option value="">A blank plan</option>${mine.map(e => `<option value="${esc(e.id)}" ${e.id === fromId ? 'selected' : ''}>${esc(e.name || 'Untitled event')}: same dishes and steps</option>`).join('')}</select></label>` : ''}
+    <label class="field">Name<input id="ne-name" type="text" maxlength="60" placeholder="Christmas dinner" autocomplete="off" value="${esc(from ? againName(from.name) : '')}"></label>
+    <div class="fgrid"><label class="field">Date<input id="ne-date" type="date" value="${def}"></label><label class="field">Dinner time<input id="ne-time" type="time" value="${esc(S.eid && from ? S.plan.dinner : '18:00')}"></label></div>
+    <p class="sub" style="margin:0" id="ne-note">${from ? 'Nobody\'s progress, names or chat come along. Check the kitchen if you\'re cooking somewhere else.' : ''}</p>
     <p class="formerr" id="ne-err" role="alert"></p>
     <div class="btns"><button class="btn primary" data-act="createEvent">Create event</button><button class="btn ghost" data-act="close">Cancel</button></div>`;
 }
@@ -172,10 +176,11 @@ async function createEvent(btn){
   if(!name){ err.textContent = 'Give the event a name.'; document.getElementById('ne-name').focus(); return; }
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){ err.textContent = 'Pick a date.'; return; }
   btn.disabled = true; err.textContent = '';
-  const eid = randomId(20), uid = AUTH.user.uid;
+  const eid = randomId(20), uid = AUTH.user.uid, from = v('ne-from');
   try{
-    await rootDb.doc('events/' + eid).set({name, owner: uid, hostIds: [uid], cohostEmails: [], date, createdAt: Date.now()});
-    await rootDb.doc(`events/${eid}/plan/current`).set({plan: blankPlan(date, dinner), at: Date.now(), by: uid});
+    const plan = from ? await planForCopy(from, date, dinner) : blankPlan(date, dinner);
+    await rootDb.doc('events/' + eid).set(Object.assign({name, owner: uid, hostIds: [uid], cohostEmails: [], date, createdAt: Date.now()}, from ? {copiedFrom: from} : {}));
+    await rootDb.doc(`events/${eid}/plan/current`).set({plan, at: Date.now(), by: uid});
     goRoute('#/e/' + eid);
   }catch(e){ btn.disabled = false; err.textContent = 'Couldn\'t create the event. Check your connection and try again.'; }
 }
@@ -369,6 +374,78 @@ async function migrateLegacy(btn){
   }catch(e){ btn.disabled = false; toast('Couldn\'t move the plan. Check your connection and try again.'); }
 }
 
+/* ---- your dishes: recipes from your other events, copied into this one */
+function loadLibrary(){
+  if(S.lib) return;
+  S.lib = {loading: true};
+  (async () => {
+    try{
+      const evs = (await rootDb.where('events', 'hostIds', 'array-contains', S.uid)).filter(d => d.exists && d.id !== S.eid).map(d => Object.assign({id: d.id}, d.data()));
+      const items = [];
+      await Promise.all(evs.map(async e => {
+        try{
+          const s = await rootDb.doc(`events/${e.id}/plan/current`).get(), p = s.exists && s.data().plan;
+          if(p && validPlan(p)) for(const k of p.recipeOrder) if(p.recipes[k]) items.push({event: e.name || 'Untitled event', date: e.date || '', key: k, name: p.recipes[k].name, plan: upgradeFormat(p) || p});
+        }catch(err){}
+      }));
+      items.sort((a, b) => String(b.date).localeCompare(String(a.date)) || a.name.localeCompare(b.name));
+      S.lib = {items};
+    }catch(e){ S.lib = {error: true}; }
+    render();
+  })();
+}
+function libraryHtml(){
+  const L = S.lib || {loading: true};
+  if(L.loading) return '<p class="sub" style="margin:0">Looking through your other events…</p>';
+  if(L.error) return '<p class="formerr" role="alert">Couldn\'t load your other events. Check your connection and try again.</p>';
+  if(!L.items.length) return '<p class="sub" style="margin:0">Dishes from your other events show up here, so you can cook them again. You don\'t have any yet.</p>';
+  const have = new Set(Object.values(S.plan.recipes).map(r => String(r.name).toLowerCase()));
+  return `<p class="sub" style="margin:0">Add a dish you've made before. It comes with its steps and prep jobs, timed for this dinner.</p>
+    <div class="evlist">${L.items.map((it, i) => `<div class="evrow static"><span class="evrow-t"><b>${esc(it.name)}</b><span>${esc(it.event)}</span></span>${have.has(String(it.name).toLowerCase()) ? '<span class="sub">In this plan</span>' : `<button class="btn small secondary" data-act="addFromLib" data-v="${i}">Add</button>`}</div>`).join('')}</div>`;
+}
+/* One recipe and its steps from another plan, fitted into this one: new ids where they'd clash, links to steps
+   that didn't come along dropped, equipment this kitchen doesn't list left out (and named, so the host can add it),
+   and dinner day's afternoon moved if dinner is at a different time. */
+function copyRecipe(plan, src, rk){
+  const p = clone(plan), r = clone(src.recipes[rk]);
+  let key = rk; while(p.recipes[key]) key = rid(rk + '-');
+  const tasks = src.tasks.filter(t => t.r === rk && !t.final && !t.adhoc).map(t => clone(t));
+  const taken = new Set(p.tasks.map(t => t.id)), idMap = {};
+  for(const t of tasks){ let id = t.id; while(taken.has(id)) id = rid('c-'); taken.add(id); idMap[t.id] = id; }
+  const kitchen = new Set(equip(p).map(x => x.id)), names = {}, missing = new Set();
+  for(const x of equip(src)) names[x.id] = x.name;
+  for(const t of tasks){
+    t.id = idMap[t.id]; t.r = key;
+    if(Array.isArray(t.needs)) t.needs = t.needs.map(id => idMap[id]).filter(Boolean);
+    if(t.after){ if(idMap[t.after.id]) t.after.id = idMap[t.after.id]; else delete t.after; }
+    if(t.for){ if(idMap[t.for.id]) t.for.id = idMap[t.for.id]; else delete t.for; }
+    if(t.uses){ for(const k of Object.keys(t.uses)) if(!kitchen.has(k) && !isLegacyBurner(k) && names[k]) missing.add(names[k]); t.uses = normUses(p, t.uses); }
+  }
+  const delta = toMin(p.dinner) - toMin(src.dinner || p.dinner);
+  if(delta) shiftAfternoon(tasks, delta);
+  p.recipes[key] = r; p.recipeOrder.push(key); p.tasks.push(...tasks);
+  return {plan: p, recipeId: key, missing: [...missing]};
+}
+function addFromLib(i){
+  const it = S.lib && S.lib.items && S.lib.items[+i]; if(!it) return;
+  const c = copyRecipe(S.plan, it.plan, it.key);
+  S.draft = {kind: 'recipe', mode: 'new', plan: c.plan, base: clone(S.plan), recipeId: c.recipeId, own: false, ownerKey: null};
+  S.add = null; S.openTask = null; S.view = 'editRecipe'; render(); window.scrollTo(0, 0);
+  if(c.missing.length) toast(`This kitchen doesn't list ${c.missing.join(', ')}. If you have ${c.missing.length > 1 ? 'them' : 'it'}, add ${c.missing.length > 1 ? 'them' : 'it'} in Kitchen setup.`);
+}
+
+/* ---- make this again: a new event from an earlier one's plan, with no progress, people or chat */
+function againName(name){ const y = /\b(20\d\d)\b/.exec(name || ''); return y ? name.replace(y[1], String(+y[1] + 1)) : (name ? name + ' (again)' : ''); }
+async function planForCopy(eid, date, dinner){
+  const s = await rootDb.doc(`events/${eid}/plan/current`).get();
+  if(!s.exists || !validPlan(s.data().plan)) throw new Error('no plan');
+  const src = s.data().plan, p = clone(upgradeFormat(src) || src);
+  p.tasks = p.tasks.filter(t => !t.adhoc);
+  if(p.dinner && dinner !== p.dinner) shiftAfternoon(p.tasks, toMin(dinner) - toMin(p.dinner));
+  delete p.name;
+  return Object.assign(p, {date, dinner, tz: DEVICE_TZ, fmt: PLAN_FMT, setup: {dishes: true}});
+}
+
 /* ---- deleting and leaving */
 const EVENT_PARTS = ['tasks', 'people', 'submissions', 'chats', 'meta', 'invites', 'ai', 'plan', 'members'];
 async function deleteEventData(eid){
@@ -432,6 +509,8 @@ const ACCOUNT_ACTS = {
   copyInvite: () => copyInvite(),
   shareInvite: () => { const el = document.getElementById('inv-link'); if(el && navigator.share) navigator.share({title: S.event.name || 'Sous Crew', text: 'Join me in Sous Crew', url: el.value}).then(() => setupDone('invite'), () => {}); },
   hideSetup: () => setupDone('hidden'),
+  addFromLib: el => addFromLib(el.dataset.v),
+  makeAgain: () => { closeModal(); openModal('newEvent', S.eid); },
   privacy: () => goRoute('#/privacy'),
   askDeleteEvent: () => { closeModal(); openModal('deleteEvent'); },
   deleteEvent: el => busy(el, async () => { await deleteEventData(S.eid); forgetEvent(S.eid); goRoute('#/'); }, 'Couldn\'t delete everything. Check your connection and try again.'),
@@ -448,3 +527,13 @@ const ACCOUNT_ACTS = {
     catch(e){ showCohosts('Couldn\'t save that. Check your connection and try again.'); }
   }
 };
+/* New event dialog: picking an event to start from fills in its next name and its dinner time */
+document.addEventListener('change', async e => {
+  if(!e.target || e.target.id !== 'ne-from') return;
+  const id = e.target.value, name = document.getElementById('ne-name'), time = document.getElementById('ne-time'), note = document.getElementById('ne-note');
+  const ev = [...((S.home && S.home.hosted) || []), ...(S.eid ? [Object.assign({id: S.eid}, S.event)] : [])].find(x => x.id === id);
+  if(note) note.textContent = id ? 'Nobody\'s progress, names or chat come along. Check the kitchen if you\'re cooking somewhere else.' : '';
+  if(!ev) return;
+  if(name && !name.value.trim()) name.value = againName(ev.name);
+  try{ const s = await rootDb.doc(`events/${id}/plan/current`).get(); const p = s.exists && s.data().plan; if(p && p.dinner && time) time.value = p.dinner; }catch(err){}
+});
