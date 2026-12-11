@@ -147,6 +147,8 @@ document.addEventListener('click', e => {
     case 'realtime': { const sw = document.querySelector('.sw[data-act=realtime]'); if(sw) sw.setAttribute('aria-checked', 'false'); S.pretend = null; lsSet('tg-pretend', null); setTimeout(() => { closeModal(); render(); toast('Rehearse is off. Back to real time.'); }, sw ? 180 : 0); break; }
     case 'askReset': openModal('reset'); break;
     case 'doReset': resetAll(); closeModal(); break;
+    case 'crashHome': S.draft = null; closeModal(); S.view = homeView(); render(); break;
+    case 'crashReload': location.reload(); break;
     case 'close': closeModal(); break;
   }
 });

@@ -1,13 +1,5 @@
-/* ============ ROOT RENDER ============ */
-function render(){
-  if(drag){ return; }
-  ddClose();
-  const app = document.getElementById('app');
-  const focus = document.activeElement && document.activeElement.closest && document.activeElement.closest('#app') ? captureFocus() : null;
-  const logPos = S.view === 'chat' && document.getElementById('chat-log') ? {top: window.scrollY, end: window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 8} : null;
-  const landing = S.ready && (!S.me || S.view === 'landing');
-  const role = S.ready && !landing ? effRole() : null;
-  if(S.ready && !landing){ if(S.view !== S.lastView) noteBack(S.lastView, S.view); S.lastView = S.view; } else S.lastView = null;
+/* Builds the whole page. render() catches anything this throws and shows crashHtml() instead of a blank screen. */
+function pageHtml(landing, role, nav){
   let body;
   if(!S.ready) body = '<div class="wrap"><section class="card"><h2>Loading the plan…</h2><p class="sub" style="margin:0">Getting the latest progress.</p></section></div>';
   else if(landing) body = renderLanding();
@@ -18,11 +10,32 @@ function render(){
     kitchen:renderKitchen, dinner:renderDinner, schedule:renderSchedule, chat:renderChat}[S.view] || renderDashboard)();
   else if(role === 'owner') body = ({mine:renderOwner, recipes:renderRecipes, help:renderHelper}[S.view] || renderOwner)();
   else body = renderHelper();
+  if(!S.ready) return `<div class="band"><h1 class="band-t">Hello!</h1></div><main class="sheet-main">${body}</main>`;
+  if(landing) return rehearseBar() + body;
+  return rehearseBar() + header() + `<main class="sheet-main">${banner()}${body}</main>` + (nav ? bottomNav() : '');
+}
+function crashHtml(){
+  return `<main class="sheet-main" data-crash><div class="wrap"><section class="card" role="alert"><h2>This page hit a problem</h2>
+    <p class="sub">Your saved plan and progress are safe. Go back to the start, or reload the page.</p>
+    <div class="btns"><button class="btn primary" data-act="crashHome">Go to the start</button><button class="btn" data-act="crashReload">Reload</button></div></section></div></main>`;
+}
+
+/* ============ ROOT RENDER ============ */
+function render(){
+  if(drag){ return; }
+  ddClose();
+  const app = document.getElementById('app');
+  const focus = document.activeElement && document.activeElement.closest && document.activeElement.closest('#app') ? captureFocus() : null;
+  const logPos = S.view === 'chat' && document.getElementById('chat-log') ? {top: window.scrollY, end: window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 8} : null;
+  const landing = S.ready && (!S.me || S.view === 'landing');
+  const role = S.ready && !landing ? effRole() : null;
+  if(S.ready && !landing){ if(S.view !== S.lastView) noteBack(S.lastView, S.view); S.lastView = S.view; } else S.lastView = null;
   const nav = role === 'host' || role === 'owner';
-  document.body.classList.toggle('has-nav', !!nav);
-  if(!S.ready) app.innerHTML = `<div class="band"><h1 class="band-t">Hello!</h1></div><main class="sheet-main">${body}</main>`;
-  else if(landing) app.innerHTML = rehearseBar() + body;
-  else app.innerHTML = rehearseBar() + header() + `<main class="sheet-main">${banner()}${body}</main>` + (nav ? bottomNav() : '');
+  let html;
+  try{ html = pageHtml(landing, role, nav); }
+  catch(e){ console.error('Render failed', e); html = crashHtml(); }
+  document.body.classList.toggle('has-nav', !!nav && !html.includes('data-crash'));
+  app.innerHTML = html;
   enhanceCards();
   { const sb = app.querySelector('.savebar'); document.body.classList.toggle('has-bar', !!sb); document.body.style.setProperty('--barh', sb ? ((sb.querySelector('.savebar-in') || sb).offsetHeight + 12) + 'px' : '0px'); }
   if(focus) restoreFocus(focus);

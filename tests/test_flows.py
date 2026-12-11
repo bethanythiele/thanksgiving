@@ -132,6 +132,29 @@ class KitchenFlows(AppTest):
         self.assertEqual((k['burners'], len(k['pots']), len(k['tools'])), (4, 4, 2))
         self.assertEqual(app.js('planIssues(S.plan).length'), 0)
 
+class Hardening(AppTest):
+    def test_saving_keeps_a_change_someone_else_made_meanwhile(self):
+        app = self.open(HOST, WEB)
+        app.run("openRecipeEditor('mash'); S.openTask = 't-potatoes'; render();")
+        app.page.fill('[data-b="t.t-potatoes.dur"]', '44')
+        # another device saves a different change while this editor is open
+        app.run("const p = clone(S.plan); findTask(p, 't-blanch').dur = 9; S.plan = p;")
+        app.page.click('.savebar [data-act=saveDraft]')
+        app.page.wait_for_timeout(200)
+        saved = {t['id']: t for t in app.stored('plan/current')['plan']['tasks']}
+        self.assertEqual((saved['t-potatoes']['dur'], saved['t-blanch']['dur']), (44, 9))
+        self.assertNotIn('also changed', app.js("document.getElementById('toast').textContent"))
+
+    def test_a_screen_that_breaks_shows_a_way_out_instead_of_a_blank_page(self):
+        app = self.open(HOST, PHONE)
+        app.run("window.__realKitchen = renderKitchen; renderKitchen = () => { throw new Error('boom'); }; go('kitchen');")
+        self.assertIn('This page hit a problem', app.js("document.getElementById('app').innerText"))
+        app.run("renderKitchen = window.__realKitchen;")
+        app.page.click('[data-act=crashHome]')
+        self.assertEqual(app.js('S.view'), 'dashboard')
+        self.assertIn('Render failed', ' '.join(app.errors))
+        app.errors.clear()
+
 
 def tearDownModule():
     shutdown()

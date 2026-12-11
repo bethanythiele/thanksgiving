@@ -186,6 +186,40 @@ function setOwner(rk, key){
   for(const [k,p] of Object.entries(S.people)) if(Array.isArray(p.dishes) && p.dishes.includes(rk) && k !== key) savePerson(k, {dishes: p.dishes.filter(r => r !== rk)});
   if(key){ const cur = dishesOf(key); if(!cur.includes(rk)) savePerson(key, {dishes: [...cur, rk]}); }
 }
+/* Someone may have saved the plan while this draft was open (another device, a co-host, an accepted dish).
+   Re-apply this draft's own changes on top of the latest plan, piece by piece, instead of overwriting theirs.
+   Where both sides changed the same thing, this draft wins and the clash is reported. */
+const sameJSON = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+function rebaseDraft(base, mine, theirs){
+  if(sameJSON(base, theirs)) return {plan: mine, clashes: []};
+  const out = clone(theirs), clashes = [];
+  for(const k of new Set([...Object.keys(base), ...Object.keys(mine)])){
+    if(k === 'tasks' || k === 'recipes' || sameJSON(base[k], mine[k])) continue;
+    if(!sameJSON(base[k], theirs[k]) && !sameJSON(mine[k], theirs[k])) clashes.push(k === 'kitchen' ? 'Kitchen setup' : k === 'dinner' || k === 'date' ? 'Dinner time' : k);
+    if(mine[k] === undefined) delete out[k]; else out[k] = clone(mine[k]);
+  }
+  const bR = base.recipes || {}, mR = mine.recipes || {}, tR = theirs.recipes || {};
+  out.recipes = out.recipes || {};
+  for(const id of new Set([...Object.keys(bR), ...Object.keys(mR)])){
+    if(sameJSON(bR[id], mR[id])) continue;
+    if(!sameJSON(bR[id], tR[id]) && !sameJSON(mR[id], tR[id])) clashes.push((mR[id] || bR[id]).name);
+    if(mR[id] === undefined) delete out.recipes[id]; else out.recipes[id] = clone(mR[id]);
+  }
+  const byId = a => Object.fromEntries((a || []).map(t => [t.id, t])), B = byId(base.tasks), M = byId(mine.tasks), T = byId(theirs.tasks);
+  const tasks = (out.tasks || []).filter(t => !(B[t.id] && !M[t.id])).map(t => {
+    const b = B[t.id], m = M[t.id];
+    if(!m || sameJSON(b, m)) return t;
+    if(b && !sameJSON(b, t) && !sameJSON(m, t)) clashes.push(m.title);
+    return clone(m);
+  });
+  for(const m of mine.tasks || []){
+    if(T[m.id]) continue;
+    if(!B[m.id]) tasks.push(clone(m));
+    else if(!sameJSON(B[m.id], m)){ tasks.push(clone(m)); clashes.push(m.title); }
+  }
+  out.tasks = tasks;
+  return {plan: out, clashes: [...new Set(clashes)]};
+}
 function commitDraft(){
   const d = S.draft; if(!d) return null;
   if(d.kind === 'kitchen'){ const k = d.plan.kitchen; k.pots = (k.pots || []).filter(x => str(x.name)); k.tools = (k.tools || []).filter(x => str(x.name)); }
@@ -197,17 +231,19 @@ function commitDraft(){
     S.draft = null; toast('Sent to the host. It joins the plan once they accept it.');
     return homeView();
   }
-  savePlan(clone(d.plan));
+  const merged = rebaseDraft(d.base, d.plan, S.plan);
+  savePlan(clone(merged.plan));
+  const clashNote = merged.clashes.length ? ` Someone else also changed ${merged.clashes.slice(0, 2).map(x => `"${x}"`).join(' and ')}${merged.clashes.length > 2 ? ' and more' : ''}; your version was kept.` : '';
   if(mode === 'review'){
     const sub = S.subs[d.subId];
     if(sub && sub.own) setOwner(d.recipeId, sub.by);
     removeSub(d.subId);
-    S.draft = null; toast('Accepted. It\'s in the plan now.');
+    S.draft = null; toast('Accepted. It\'s in the plan now.' + clashNote);
     return 'recipes';
   }
   if('ownerKey' in d && (mode === 'new' || d.ownerChanged)) setOwner(d.recipeId, d.ownerKey);
-  if(mode === 'new'){ S.draft = null; S.recipeTab = d.recipeId; toast('Added to the plan.'); return isHost() ? 'recipes' : homeView(); }
-  d.base = clone(d.plan); toast('Saved. Everyone now sees the updated plan.');
+  if(mode === 'new'){ S.draft = null; S.recipeTab = d.recipeId; toast('Added to the plan.' + clashNote); return isHost() ? 'recipes' : homeView(); }
+  d.plan = clone(merged.plan); d.base = clone(merged.plan); toast('Saved. Everyone now sees the updated plan.' + clashNote);
   return null;
 }
 function removeSub(id){

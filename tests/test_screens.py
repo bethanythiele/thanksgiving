@@ -75,6 +75,37 @@ for _name, _who, _setup in SCREENS:
         setattr(Screens, f'test_{_label}_{_name.replace("-", "_")}', _make(_who, _setup, _size))
 
 
+# Names, dish names, step text and chat messages come from people and the AI, so the
+# app must show them as text. This rewrites the seeded data with markup that would
+# run script if it ever reached the page as HTML.
+HOSTILE = """(() => { const make = window.__mkSeed; window.__mkSeed = () => { const s = make();
+  const X = `"'><img src=x onerror="window.__xss=1"><svg onload="window.__xss=1"></svg>`;
+  for (const k of Object.keys(s)) if (k.startsWith('people/')) s[k].name += X;
+  const p = s['plan/current'].plan;
+  for (const r of Object.values(p.recipes)) { r.name += X; r.short += X; if (Array.isArray(r.notes)) r.notes = r.notes.map(n => n + X); }
+  p.tasks.forEach(t => { t.title += X; if (Array.isArray(t.steps)) t.steps = t.steps.map(x => x + X); if (Array.isArray(t.notes)) t.notes = t.notes.map(x => x + X); });
+  (p.kitchen.pots || []).forEach(x => x.name += X); (p.kitchen.tools || []).forEach(x => x.name += X);
+  if (s['chats/host']) s['chats/host'].msgs.forEach(m => { m.text += X; if (m.changes) m.changes = m.changes.map(c => c + X); });
+  return s; }; })();"""
+
+
+class HostileText(AppTest):
+    def check(self, who, setup):
+        app = self.open(who, WEB, extra_init=HOSTILE)
+        app.run(setup + "; if(!document.querySelector('.dialog')) render();")
+        app.page.wait_for_timeout(150)
+        self.assertIsNone(app.js('window.__xss'), 'markup from data ran as HTML')
+        self.assertEqual(app.js("document.querySelectorAll('img[src=x], svg[onload]').length"), 0, 'markup from data became elements')
+
+
+def _make_hostile(who, setup):
+    return lambda self: self.check(who, setup)
+
+
+for _name, _who, _setup in SCREENS:
+    setattr(HostileText, f'test_{_name.replace("-", "_")}', _make_hostile(_who, _setup))
+
+
 def tearDownModule():
     shutdown()
 

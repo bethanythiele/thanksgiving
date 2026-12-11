@@ -119,6 +119,33 @@ class PlanLogic(unittest.TestCase):
     def test_esc(self):
         self.assertEqual(self.js("return esc(`<img src=x onerror=\"alert(1)\">&'`);"), '&lt;img src=x onerror=&quot;alert(1)&quot;&gt;&amp;&#39;')
 
+    # --- saving a draft never wipes out changes someone else saved meanwhile
+    REBASE = """const base = JSON.parse(JSON.stringify(DEFAULT_PLAN));
+        const mine = JSON.parse(JSON.stringify(base)), theirs = JSON.parse(JSON.stringify(base));
+        const T = (p, id) => p.tasks.find(t => t.id === id);"""
+
+    def test_rebase_returns_the_draft_when_nobody_else_changed_anything(self):
+        r = self.js(self.REBASE + "T(mine, 't-potatoes').dur = 41; const x = rebaseDraft(base, mine, theirs); return [x.plan === mine, x.clashes];")
+        self.assertEqual(r, [True, []])
+
+    def test_rebase_keeps_both_sides_when_they_touched_different_things(self):
+        r = self.js(self.REBASE + """T(mine, 't-potatoes').dur = 41; T(theirs, 't-blanch').dur = 7; theirs.kitchen.burners = 6;
+            theirs.recipes.extra = {name: 'Extra dish', short: 'Extra'}; mine.tasks = mine.tasks.filter(t => t.id !== 't-slice');
+            const x = rebaseDraft(base, mine, theirs);
+            return [T(x.plan, 't-potatoes').dur, T(x.plan, 't-blanch').dur, x.plan.kitchen.burners, !!x.plan.recipes.extra, !!T(x.plan, 't-slice'), x.clashes];""")
+        self.assertEqual(r, [41, 7, 6, True, False, []])
+
+    def test_rebase_lets_the_draft_win_a_real_clash_and_reports_it(self):
+        r = self.js(self.REBASE + """T(mine, 't-potatoes').dur = 41; T(theirs, 't-potatoes').dur = 50; mine.kitchen.burners = 5; theirs.kitchen.burners = 6;
+            const x = rebaseDraft(base, mine, theirs); return [T(x.plan, 't-potatoes').dur, x.plan.kitchen.burners, x.clashes];""")
+        self.assertEqual(r, [41, 5, ['Kitchen setup', 'Boil the potatoes']])
+
+    def test_rebase_keeps_new_steps_from_both_sides(self):
+        r = self.js(self.REBASE + """const a = Object.assign({}, T(base, 't-potatoes'), {id: 't-new-mine'}), b = Object.assign({}, T(base, 't-potatoes'), {id: 't-new-theirs'});
+            mine.tasks.push(a); theirs.tasks.push(b); theirs.tasks = theirs.tasks.filter(t => t.id !== 't-blanch');
+            const x = rebaseDraft(base, mine, theirs); return [!!T(x.plan, 't-new-mine'), !!T(x.plan, 't-new-theirs'), !!T(x.plan, 't-blanch'), x.clashes];""")
+        self.assertEqual(r, [True, True, False, []])
+
 
 if __name__ == '__main__':
     unittest.main()
