@@ -928,3 +928,5 @@ h2 .opt{font-size:var(--fs-caption);font-weight:500;color:var(--muted);margin-le
 .setup-list li.done .su-n{background:var(--orange);color:var(--white)}
 .setup-list li.done .su-n svg{width:16px;height:16px}
 .setup-list li.done b{color:var(--muted)}
+.btn.primary.danger{background:#B3261E;border-color:#B3261E}
+.privacy .card p{margin:0}

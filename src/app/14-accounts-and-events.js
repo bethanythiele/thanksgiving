@@ -24,6 +24,7 @@ function route(){
   const h = location.hash.replace(/^#\/?/, '').split('/');
   if(h[0] === 'e' && h[1]) return {kind:'event', eid:h[1]};
   if(h[0] === 'join' && h[1] && h[2]) return {kind:'join', eid:h[1], token:h[2]};
+  if(h[0] === 'privacy') return {kind:'privacy'};
   return {kind:'home'};
 }
 /* Moving between events, or between an event and home, starts the page fresh: no listener or draft carries over */
@@ -119,11 +120,24 @@ function renderHome(){
     ${H.err ? '<p class="formerr" role="alert">Couldn\'t load your events. Check your connection and reload.</p>' : ''}
     ${H.hosted.length ? `<div class="evlist">${H.hosted.map(e => eventRow(e, e.owner === uid ? 'Host' : 'Co-host')).join('')}</div>` : H.err ? '' : '<p class="sub" style="margin:0">No events yet. Start one for your next big meal.</p>'}</section>`);
   if(H.joined.length) cards.push(`<section class="card"><h2>Events you've joined</h2><div class="evlist">${H.joined.map(e => eventRow(e, e.host ? 'Host' : '')).join('')}</div></section>`);
-  if(g) cards.push(`<p class="sub signed-in">Signed in as ${esc(AUTH.user.email || AUTH.user.displayName || 'you')} · <button class="btn link" data-act="signOut">Sign out</button></p>`);
+  cards.push(`<p class="sub signed-in">${g ? `Signed in as ${esc(AUTH.user.email || AUTH.user.displayName || 'you')} · <button class="btn link" data-act="signOut">Sign out</button> · <button class="btn link" data-act="askDeleteAccount">Delete account</button> · ` : ''}<button class="btn link" data-act="privacy">Privacy</button></p>`);
   return bandHtml(g ? 'Hi, ' + (firstName(AUTH.user.displayName) || 'there') : 'Sous Crew') + `<main class="sheet-main"><div class="wrap home">${cards.join('')}</div></main>`;
+}
+/* What Sous Crew keeps and who can see it. Keep this in step with firestore.rules and the Assistant setup. */
+function renderPrivacy(){
+  const sec = (h, p) => `<section class="card"><h2>${h}</h2>${p}</section>`;
+  return bandHtml('Privacy') + `<main class="sheet-main"><div class="wrap home privacy">
+    ${backRow('goHome', 'Back to your events')}
+    ${sec('What Sous Crew keeps', `<p>For each event: the plan, recipes, who's doing what and what's done, and the names people type in. If you host, your Google name and email, so you can sign in and co-hosts can be invited. Guests don't make an account. Their device keeps a random ID so they stay in the event.</p>`)}
+    ${sec('Who can see it', `<p>Only an event's hosts and the people who joined it with its invite link. Anyone who has the link can join, so share it only with people you're cooking with. A host can turn the link off and make a new one at any time.</p>`)}
+    ${sec('The Assistant', `<p>When you use the Assistant, what you send it (a recipe, a photo, a link or a message) and parts of the plan go to Google's Gemini model through Firebase, to write the answer. Because Sous Crew pays for Gemini, Google doesn't use this to improve its products. Google keeps it for a limited time, only to detect misuse. Each person can make a limited number of Assistant requests a day.</p>`)}
+    ${sec('Where it\'s kept', `<p>In Google Firebase. Sous Crew doesn't sell your data, show ads or use analytics. The page loads its font from Google Fonts, and Google's reCAPTCHA checks that Assistant requests come from this site.</p>`)}
+    ${sec('Deleting it', `<p>A host can delete an event (menu → Delete this event). That removes its plan, progress and names for everyone. A guest can leave an event (menu → Leave this event), which removes their name from it. A host can delete their account from their events page, which deletes the events they own.</p>`)}
+  </div></main>`;
 }
 function renderOutside(){
   if(S.page === 'home') return renderHome();
+  if(S.page === 'privacy') return renderPrivacy();
   const page = (h, p, btns) => bandHtml('Sous Crew') + `<main class="sheet-main"><div class="wrap"><section class="card" role="alert"><h2>${h}</h2><p>${p}</p><div class="btns">${btns}</div></section></div></main>`;
   const homeBtn = `<button class="btn" data-act="goHome">Your events</button>`;
   if(S.page === 'joining') return page('Joining…', 'Opening the invite.', '');
@@ -355,6 +369,53 @@ async function migrateLegacy(btn){
   }catch(e){ btn.disabled = false; toast('Couldn\'t move the plan. Check your connection and try again.'); }
 }
 
+/* ---- deleting and leaving */
+const EVENT_PARTS = ['tasks', 'people', 'submissions', 'chats', 'meta', 'invites', 'ai', 'plan', 'members'];
+async function deleteEventData(eid){
+  for(const c of EVENT_PARTS){
+    const base = `events/${eid}/${c}`, q = await rootDb.collection(base).get();
+    const ids = q.docs.filter(d => d.exists).map(d => d.id);
+    for(let i = 0; i < ids.length; i += 20) await Promise.all(ids.slice(i, i + 20).map(id => rootDb.doc(base + '/' + id).delete()));
+  }
+  await rootDb.doc('events/' + eid).delete();
+}
+/* A guest leaving: their names on the plan and their Assistant count go, then their membership */
+async function leaveEventData(eid, uid){
+  const people = await rootDb.collection(`events/${eid}/people`).get();
+  for(const d of people.docs) if(d.exists && d.id.startsWith(uid + '-')) await rootDb.doc(`events/${eid}/people/${d.id}`).delete();
+  try{ await rootDb.doc(`events/${eid}/ai/${uid}`).delete(); }catch(e){}
+  await rootDb.doc(`events/${eid}/members/${uid}`).delete();
+}
+function forgetEvent(eid){ const all = lsGet('sc-events') || {}; delete all[eid]; lsSet('sc-events', all); lsSet('sc-me:' + eid, null); }
+function confirmModalHtml(h, p, act, label){
+  return `<h2 id="dlg-h">${esc(h)}</h2><p style="margin:0">${p}</p><p class="formerr" id="cf-err" role="alert"></p>
+    <div class="btns"><button class="btn primary danger" data-act="${act}">${esc(label)}</button><button class="btn ghost" data-act="close" data-autofocus>Cancel</button></div>`;
+}
+async function busy(btn, work, failMsg){
+  btn.disabled = true; const err = document.getElementById('cf-err');
+  try{ await work(); }
+  catch(e){ btn.disabled = false; if(err) err.textContent = failMsg; }
+}
+async function deleteAccount(btn){
+  await busy(btn, async () => {
+    const uid = AUTH.user.uid, H = S.home || {};
+    for(const e of (H.hosted || [])){
+      if(e.owner === uid) await deleteEventData(e.id);
+      else { const {id, ...ev} = e; await rootDb.doc('events/' + id).set(Object.assign({}, ev, {hostIds: ev.hostIds.filter(x => x !== uid)})); }
+    }
+    for(const e of (H.joined || [])){ try{ await leaveEventData(e.id, uid); }catch(err){} }
+    const A = AUTH.api;
+    try{ await AUTH.user.delete(); }
+    catch(e){
+      if(!(e && e.code === 'auth/requires-recent-login')) throw e;
+      await A.reauthenticateWithPopup(AUTH.user, new A.GoogleAuthProvider());
+      await AUTH.user.delete();
+    }
+    try{ localStorage.clear(); }catch(e){}
+    goRoute('#/');
+  }, 'Couldn\'t finish deleting. Check your connection and try again. Anything already deleted stays deleted.');
+}
+
 /* ---- buttons for all of the above (the main click handler sends unknown actions here) */
 const ACCOUNT_ACTS = {
   signIn: () => signInGoogle(),
@@ -371,6 +432,13 @@ const ACCOUNT_ACTS = {
   copyInvite: () => copyInvite(),
   shareInvite: () => { const el = document.getElementById('inv-link'); if(el && navigator.share) navigator.share({title: S.event.name || 'Sous Crew', text: 'Join me in Sous Crew', url: el.value}).then(() => setupDone('invite'), () => {}); },
   hideSetup: () => setupDone('hidden'),
+  privacy: () => goRoute('#/privacy'),
+  askDeleteEvent: () => { closeModal(); openModal('deleteEvent'); },
+  deleteEvent: el => busy(el, async () => { await deleteEventData(S.eid); forgetEvent(S.eid); goRoute('#/'); }, 'Couldn\'t delete everything. Check your connection and try again.'),
+  askLeave: () => { closeModal(); openModal('leaveEvent'); },
+  leaveEvent: el => busy(el, async () => { await leaveEventData(S.eid, S.uid); forgetEvent(S.eid); goRoute('#/'); }, 'Couldn\'t leave. Check your connection and try again.'),
+  askDeleteAccount: () => openModal('deleteAccount'),
+  deleteAccount: el => deleteAccount(el),
   openCohosts: () => { closeModal(); openModal('cohosts'); },
   addCohost: () => addCohost(),
   cancelCohost: el => saveEvent(Object.assign({}, S.event, {cohostEmails: (S.event.cohostEmails || []).filter(x => x !== el.dataset.v)}), 'Invitation cancelled.'),

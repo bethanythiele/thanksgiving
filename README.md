@@ -29,6 +29,11 @@ Live at https://bethanythiele.github.io/thanksgiving/
   Inside an event the app's `db` is scoped to that folder.
 - Only an event's owner adds or removes co-hosts, by the email they use with
   Google. The co-host accepts the invitation on their home page.
+- Each person's Assistant requests are counted per day in `events/<id>/ai/<uid>`
+  (200 for hosts, 30 for guests); the rules enforce the cap.
+- Hosts can delete an event, guests can leave one, and a host can delete their
+  account (which deletes the events they own). The privacy page (`#/privacy`)
+  says what's kept and who sees it: keep it in step with the rules.
 - `firestore.rules` enforces all of this. The data from before events
   (Thanksgiving 2026, at the top level) is read-only, so the host can move it
   into an event from their home page.

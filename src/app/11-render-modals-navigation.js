@@ -90,14 +90,15 @@ function openModal(kind, id){
       mi('go','kitchen',IC.pot,'Kitchen setup','Oven space, burners and tools'),
       mi('go','helpers',IC.clip,'Helper jobs','Progress, who does what, and new jobs'),
       mi('askReset','',IC.trash,'Clear all progress','Uncheck everything for everyone'),
-      ...(S.eid && S.hostUser ? [mi('openInvite','',IC.people,'Invite people','A link for helpers and dish owners'), mi('openCohosts','',IC.user,'Co-hosts', isOwner() ? 'Run this event with someone else' : 'Who runs this event')] : [])
+      ...(S.eid && S.hostUser ? [mi('openInvite','',IC.people,'Invite people','A link for helpers and dish owners'), mi('openCohosts','',IC.user,'Co-hosts', isOwner() ? 'Run this event with someone else' : 'Who runs this event')] : []),
+      ...(S.eid && isOwner() ? [mi('askDeleteEvent','',IC.trash,'Delete this event','For everyone. It can\'t be undone')] : [])
     ].join('') : role === 'owner' ? '' : [mi('go','addDish',IC.plus2,'Add a dish','Paste a recipe or add a photo')].join('');
     // Only while rehearsing (on any role): a switch at the top to get back to real time
     const rh = S.pretend ? `<div class="rh-row"><div><b id="rh-sw-l">Rehearse</b><span>Pretend time <span class="rh-time">${esc(fmtDT(now()))}</span>. Only this device sees it.</span></div><button class="sw" role="switch" aria-checked="true" aria-labelledby="rh-sw-l" data-act="realtime"></button></div>` : '';
     m.innerHTML = `<div class="scrim drawer" data-act="scrim"><div class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="dlg-h">
       <div class="drawer-me"><div class="avatar" aria-hidden="true">${esc((S.me && S.me.name || '?').slice(0,1).toUpperCase())}</div><div><b id="dlg-h">${esc(S.me ? S.me.name : 'Menu')}</b><span>${mm ? 'Host' : role === 'owner' ? 'Dish owner' : 'Helper'}</span></div><button class="drawer-close" data-act="close" aria-label="Close menu">×</button></div>
       ${rh}${items ? `<div class="menu">${items}</div>` : ''}
-      <div class="menu menu-foot">${mi('switch','',IC.swap,'Switch user','Sign in as someone else on this device')}${S.eid ? mi('goHome','',IC.home,'All events','Your other events, or start a new one') : ''}${isGoogle() ? mi('signOut','',IC.out,'Sign out', esc(AUTH.user.email || '')) : ''}</div>
+      <div class="menu menu-foot">${mi('switch','',IC.swap,'Switch user','Sign in as someone else on this device')}${S.eid && !S.hostUser ? mi('askLeave','',IC.out,'Leave this event','Takes your name off the plan') : ''}${S.eid ? mi('goHome','',IC.home,'All events','Your other events, or start a new one') : ''}${S.eid ? mi('privacy','',IC.book,'Privacy','What Sous Crew keeps and who sees it') : ''}${isGoogle() ? mi('signOut','',IC.out,'Sign out', esc(AUTH.user.email || '')) : ''}</div>
       <p class="sub" style="margin:0;color:var(--cream);opacity:.8">${esc(APP_VERSION)}</p>
     </div></div>`;
     const f = m.querySelector('.menu-item'); if(f) f.focus();
@@ -131,6 +132,9 @@ function openModal(kind, id){
   } else if(kind === 'newEvent'){ inner = newEventModalHtml();
   } else if(kind === 'invite'){ inner = inviteModalHtml(null);
   } else if(kind === 'cohosts'){ inner = cohostModalHtml();
+  } else if(kind === 'deleteEvent'){ inner = confirmModalHtml(`Delete ${(S.event && S.event.name) || 'this event'}?`, 'This deletes the plan, the recipes, everyone\'s progress and names, and the invite link, for everyone. It can\'t be undone.', 'deleteEvent', 'Delete event');
+  } else if(kind === 'leaveEvent'){ inner = confirmModalHtml(`Leave ${(S.event && S.event.name) || 'this event'}?`, 'Your name comes off the plan. Steps you finished stay finished. To come back, you\'ll need the invite link again.', 'leaveEvent', 'Leave event');
+  } else if(kind === 'deleteAccount'){ const H = S.home || {}, own = (H.hosted || []).filter(e => e.owner === (AUTH.user && AUTH.user.uid)); inner = confirmModalHtml('Delete your account?', (own.length ? `This deletes ${own.length === 1 ? 'your event' : 'your ' + own.length + ' events'} (${own.map(e => esc(e.name)).join(', ')}) for everyone. ` : '') + 'You\'re removed from events you co-host or joined, and your sign-in is deleted. It can\'t be undone.', 'deleteAccount', 'Delete account');
   } else if(kind === 'chatNew'){
     inner = `<h2 id="dlg-h">Start a new chat?</h2><p style="margin:0">This clears the conversation. Your plan stays as it is${S.draft && S.draft.kind === 'chat' && dirty() ? ', and changes you haven\'t applied are dropped' : ''}.</p>
       <div class="btns"><button class="btn primary" data-act="doChatNew">Start new chat</button><button class="btn ghost" data-act="close">Keep this one</button></div>`;
@@ -153,7 +157,7 @@ function openModal(kind, id){
       <div class="btns"><button class="btn primary" data-act="applyTime" data-id="${id}">Apply</button><button class="btn ghost" data-act="close">Cancel</button></div>`;
   }
   m.innerHTML = `<div class="scrim" data-act="scrim"><div class="dialog${kind==='menu'?' sheet':''}" role="dialog" aria-modal="true" aria-labelledby="dlg-h" data-kind="${kind}">${inner}</div></div>`;
-  const f = m.querySelector('input,select,.menu-item,button'); if(f) f.focus();
+  const f = m.querySelector('[data-autofocus]') || m.querySelector('input,select,.menu-item,button'); if(f) f.focus();
 }
 function closeModal(){ document.getElementById('modal').innerHTML = ''; S.modalTask = null; }
 function taskModalHtml(id){

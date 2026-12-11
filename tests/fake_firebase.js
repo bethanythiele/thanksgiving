@@ -44,14 +44,17 @@
   // The signed-in user starts as window.__testUser (set by the harness) and is kept across reloads
   let user = SS.getItem('__fakeUser') !== null ? JSON.parse(SS.getItem('__fakeUser')) : (window.__testUser || null);
   const setUser = u => { user = u; SS.setItem('__fakeUser', JSON.stringify(u)); };
+  // what the SDK hands the app: the user's fields plus delete()
+  const live = () => user ? Object.assign({}, user, {delete: async () => { window.__fakeDeleted = user.uid; setUser(null); }}) : null;
   const closed = () => { const e = new Error('The popup was closed'); e.code = 'auth/popup-closed-by-user'; return e; };
   function GoogleAuthProvider(){}
   GoogleAuthProvider.prototype.setCustomParameters = function(){};
   GoogleAuthProvider.credentialFromError = () => null;
   const Au = {
     getAuth: () => ({}),
-    onAuthStateChanged: (a, cb) => { setTimeout(() => cb(user), 0); return () => {}; },
-    signInAnonymously: async () => { setUser({uid: 'anon-' + Math.random().toString(36).slice(2, 8), isAnonymous: true}); return {user}; },
+    onAuthStateChanged: (a, cb) => { setTimeout(() => cb(live()), 0); return () => {}; },
+    signInAnonymously: async () => { setUser({uid: 'anon-' + Math.random().toString(36).slice(2, 8), isAnonymous: true}); return {user: live()}; },
+    reauthenticateWithPopup: async () => ({user: live()}),
     GoogleAuthProvider,
     signInWithPopup: async () => { if(!window.__testGoogle) throw closed(); setUser(window.__testGoogle); return {user}; },
     linkWithPopup: async () => { if(!window.__testGoogle) throw closed(); setUser(Object.assign({}, window.__testGoogle, {uid: user.uid})); return {user}; },

@@ -214,6 +214,57 @@ class Accounts(AppTest):
         self.assertTrue(r['text'].startswith("You've used today's 200 Assistant requests"), r['text'])
         self.assertIsNone(app.js("window.__lastPrompt || null"))    # nothing was sent
 
+    # ---- deleting and leaving
+    def test_the_owner_deletes_the_event_for_everyone(self):
+        app = self.open(HOST, WEB)
+        app.run("openModal('menu');")
+        app.page.click('[data-act=askDeleteEvent]')
+        self.assertIn("can't be undone", app.js("document.querySelector('.dialog').innerText"))
+        app.reloading(lambda: app.page.click('[data-act=deleteEvent]'))
+        self.assertEqual(app.js("location.hash"), '#/')
+        self.assertEqual(app.js("Object.keys(JSON.parse(sessionStorage.getItem('__fakeStore')).reduce((m, [k]) => (m[k] = 1, m), {})).filter(k => k.startsWith('events/ev1'))"), [])
+
+    def test_a_guest_leaves_and_their_name_comes_off(self):
+        app = self.open(HELPER, PHONE)
+        app.run("openModal('menu');")
+        items = app.js("[...document.querySelectorAll('.menu-item b')].map(b => b.textContent)")
+        self.assertIn('Leave this event', items)
+        self.assertNotIn('Delete this event', items)
+        app.page.click('[data-act=askLeave]')
+        app.reloading(lambda: app.page.click('[data-act=leaveEvent]'))
+        has = lambda p: app.js(f"window.__fakeHas('{p}')")
+        self.assertFalse(has('events/ev1/members/h1'))
+        self.assertFalse(has('events/ev1/people/h1-alex'))
+        self.assertTrue(has('events/ev1/people/h2-sam'))
+        self.assertTrue(has('events/ev1/plan/current'))
+        self.assertNotIn('Thanksgiving', app.js(APP_TEXT))
+
+    def test_deleting_an_account_deletes_owned_events_and_leaves_co_hosted_ones(self):
+        mine = """(() => { const mk = window.__mkStore; window.__mkStore = () => { const s = mk();
+          s['events/ev1'].hostIds.push('zoe');
+          s['events/ev2'] = {name:'Brunch', owner:'zoe', hostIds:['zoe'], cohostEmails:[], date:'2027-01-01'};
+          s['events/ev2/plan/current'] = s['events/ev1/plan/current'];
+          return s; }; })();"""
+        app = self.open(NOONE, WEB, as_google('zoe', 'Zoe Park', 'zoe@example.com') + mine, hash='#/')
+        app.page.click('[data-act=askDeleteAccount]')
+        self.assertIn('Brunch', app.js("document.querySelector('.dialog').innerText"))
+        app.reloading(lambda: app.page.click('[data-act=deleteAccount]'))
+        self.assertIsNone(app.js("window.__fakeGet('events/ev2')"))
+        self.assertIsNone(app.js("window.__fakeGet('events/ev2/plan/current')"))
+        self.assertEqual(app.js("window.__fakeGet('events/ev1').hostIds"), ['local-fig'])
+        self.assertIsNone(app.js("window.__fakeUid()"))
+        self.assertIn('Sign in with Google to host', app.js(APP_TEXT))
+
+    def test_the_privacy_page_says_what_is_kept_and_who_sees_it(self):
+        app = self.open(NOONE, PHONE, SIGNED_OUT, hash='#/')
+        app.reloading(lambda: app.page.click('[data-act=privacy]'))
+        text = app.js(APP_TEXT)
+        for words in ['What Sous Crew keeps', 'Who can see it', 'The Assistant', 'Deleting it']:
+            self.assertIn(words, text)
+        self.assertEqual(app.js("document.documentElement.scrollWidth - document.documentElement.clientWidth"), 0)
+        app.reloading(lambda: app.page.click('[data-act=goHome]'))
+        self.assertIn('Sign in with Google to host', app.js(APP_TEXT))
+
     # ---- moving Thanksgiving 2026 into an account
     def test_moving_the_old_thanksgiving_plan_into_an_event(self):
         legacy = "window.__extraStore = () => window.__mkSeed();"   # the seeded dinner, at the top level like before events

@@ -37,6 +37,7 @@ async function boot(){
     await startAuth(app, Au);
   }catch(e){ return showPage('offline'); }
   const r = route();
+  if(r.kind === 'privacy') return showPage('privacy');
   if(r.kind === 'home') return openHome();
   try{ await ensureUser(); }catch(e){ return showPage('offline'); }
   if(r.kind === 'join') return openInvite(r.eid, r.token);
