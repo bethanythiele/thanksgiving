@@ -142,7 +142,7 @@ function blankPlan(date, dinner){
   p.recipes = {}; p.recipeOrder = [];
   p.tasks = serve ? [Object.assign(serve, {needs: [], after: [], steps: ['Bring everything to the table. Dinner is served.']})] : [];
   p.kitchen.pots = []; p.kitchen.tools = [];
-  return Object.assign(p, {date, dinner, tz: DEVICE_TZ, fmt: PLAN_FMT});
+  return Object.assign(p, {date, dinner, tz: DEVICE_TZ, fmt: PLAN_FMT, setup: {}});
 }
 function newEventModalHtml(){
   const d = new Date(Date.now() + 7 * 864e5), def = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
@@ -273,9 +273,11 @@ async function openInviteModal(fresh){
 }
 async function copyInvite(){
   const el = document.getElementById('inv-link'); if(!el) return;
-  try{ await navigator.clipboard.writeText(el.value); toast('Link copied.'); }
+  try{ await navigator.clipboard.writeText(el.value); toast('Link copied.'); setupDone('invite'); }
   catch(e){ el.select(); toast('Select the link and copy it.'); }
 }
+/* Ticks a step of the new-event checklist (see setupCard) */
+function setupDone(step){ if(S.plan && S.plan.setup && !S.plan.setup[step] && isHost()){ const p = clone(S.plan); p.setup[step] = true; savePlan(p); } }
 
 /* ---- co-hosts: only the owner adds or removes them, by the email they sign in to Google with */
 const isOwner = () => !!(S.event && S.uid && S.event.owner === S.uid);
@@ -367,7 +369,8 @@ const ACCOUNT_ACTS = {
   openInvite: () => { closeModal(); openInviteModal(false); },
   resetInvite: () => openInviteModal(true),
   copyInvite: () => copyInvite(),
-  shareInvite: () => { const el = document.getElementById('inv-link'); if(el && navigator.share) navigator.share({title: S.event.name || 'Sous Crew', text: 'Join me in Sous Crew', url: el.value}).catch(() => {}); },
+  shareInvite: () => { const el = document.getElementById('inv-link'); if(el && navigator.share) navigator.share({title: S.event.name || 'Sous Crew', text: 'Join me in Sous Crew', url: el.value}).then(() => setupDone('invite'), () => {}); },
+  hideSetup: () => setupDone('hidden'),
   openCohosts: () => { closeModal(); openModal('cohosts'); },
   addCohost: () => addCohost(),
   cancelCohost: el => saveEvent(Object.assign({}, S.event, {cohostEmails: (S.event.cohostEmails || []).filter(x => x !== el.dataset.v)}), 'Invitation cancelled.'),

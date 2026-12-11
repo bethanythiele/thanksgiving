@@ -46,7 +46,7 @@ function renderHelper(){
       ${doing.length ? doing.map(t=>jobCard(t,'mine')).join('') : '<p class="empty">You haven\'t picked a job yet. Choose one below.</p>'}</section>
     <section class="card" aria-labelledby="open-h"><div class="card-h"><h2 id="open-h">Open jobs</h2><span class="sub">${open.length} open</span></div>
       <div class="group-h">Ready now</div>
-      ${ready.length ? `<div class="joblist">${ready.map(t=>jobCard(t,'open')).join('')}</div>` : `<p class="empty">${later.length ? 'Nothing needs doing right this minute. You can claim a job that opens later.' : 'Every job is claimed or done. Thank you!'}</p>`}
+      ${ready.length ? `<div class="joblist">${ready.map(t=>jobCard(t,'open')).join('')}</div>` : `<p class="empty">${later.length ? 'Nothing needs doing right this minute. You can claim a job that opens later.' : S.plan.tasks.some(t => t.who === 'h') ? 'Every job is claimed or done. Thank you!' : `No jobs yet. They show up here when ${esc(hostFirst())} adds them.`}</p>`}
       ${later.length ? `<div class="group-h">Coming up</div><div class="joblist">${later.map(t=>jobCard(t,'open')).join('')}</div>` : ''}
     </section>
     ${takenHtml}
@@ -246,6 +246,27 @@ function upNextCard(list, emptyText){
     <div class="tasks">${list.length ? list.map((t,i)=>taskRow(t,{withDay:true, open:i===0})).join('') : `<p class="empty">${esc(emptyText)}</p>`}</div></section>`;
 }
 
+/* Getting a new event ready: shown to hosts on events started in the app (plan.setup), until done or hidden */
+function setupSteps(plan){
+  const n = plan.recipeOrder.filter(k => plan.recipes[k]).length, st = plan.setup || {};
+  const guests = Object.values(S.people).some(p => roleOf(p) !== 'host');
+  return [
+    {done: n > 0, act: 'go', v: 'addDish', btn: 'Add a dish', h: 'Add your dishes',
+      p: n ? `${n} dish${n > 1 ? 'es' : ''} so far. Add more any time.` : 'Paste a recipe, a link or a photo. The Assistant turns it into timed steps and prep jobs.'},
+    {done: !!st.kitchen, act: 'go', v: 'kitchen', btn: 'Check the kitchen', h: 'Check your kitchen',
+      p: 'Oven space, burners, and the pots and tools you have, so steps don\'t clash.'},
+    {done: !!st.invite || guests, act: 'openInvite', v: '', btn: 'Get the invite link', h: 'Invite your crew',
+      p: 'Send helpers and dish owners a link. They don\'t need an account.'}
+  ];
+}
+function setupCard(plan){
+  if(!plan.setup || plan.setup.hidden || !isHost()) return '';
+  const steps = setupSteps(plan), left = steps.filter(s => !s.done).length, next = steps.findIndex(s => !s.done);
+  if(!left) return '';
+  return `<section class="card setup" aria-labelledby="su-h"><div class="card-h"><h2 id="su-h">Get your meal ready</h2><button class="btn link" data-act="hideSetup">Hide</button></div>
+    <ol class="setup-list">${steps.map((s, i) => `<li class="${s.done ? 'done' : ''}"><span class="su-n" aria-hidden="true">${s.done ? I_CHECK : i + 1}</span><div><b>${esc(s.h)}${s.done ? '<span class="sr-only"> (done)</span>' : ''}</b><p>${esc(s.p)}</p>${s.done && i ? '' : `<button class="btn small ${i === next ? 'primary' : 'secondary'}" data-act="${s.act}"${s.v ? ` data-v="${s.v}"` : ''}>${esc(s.btn)}</button>`}</div></li>`).join('')}</ol>
+  </section>`;
+}
 function renderDashboard(){
   const plan = S.plan, nowMs = now();
   const pr = progress(), perDay = planDays(plan).map(d => [d, progress(t => dayNum(t.day) === d)]);
@@ -270,9 +291,9 @@ function renderDashboard(){
   const helpersHtml = `<section class="card" aria-labelledby="hp-h"><div class="card-h"><h2 id="hp-h">Helpers & dish owners</h2><button class="btn link" data-act="go" data-v="helpers">See all</button></div>
     <div class="prog" aria-label="Helper jobs done"><i style="width:${hp}%"></i></div>
     <div class="sub">${hDone} of ${hj.length} helper jobs done · ${hClaimed} in progress · ${hj.length-hDone-hClaimed} open</div>
-    ${people.length ? `<div class="hlist">${people.map(([k,p]) => personRow(k,p)).join('')}</div>` : '<p class="empty">Nobody else has signed in yet.</p>'}
+    ${people.length ? `<div class="hlist">${people.map(([k,p]) => personRow(k,p)).join('')}</div>` : `<p class="empty">Nobody has joined yet.${S.eid ? ' Share the invite link from Helpers.' : ''}</p>`}
   </section>`;
-  return `<div class="wrap split"><div class="col">${hero}${alertsCard(al)}${nextHtml}${planCard(plan.tasks, 'Full plan')}</div><aside class="rail">${ovenCard()}${helpersHtml}</aside></div>`;
+  return `<div class="wrap split"><div class="col">${setupCard(plan)}${hero}${alertsCard(al)}${nextHtml}${planCard(plan.tasks, 'Full plan')}</div><aside class="rail">${ovenCard()}${helpersHtml}</aside></div>`;
 }
 function personRow(k, p){
   const plan = S.plan, hj = plan.tasks.filter(t => t.who==='h');

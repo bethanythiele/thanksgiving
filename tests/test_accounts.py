@@ -79,6 +79,28 @@ class Accounts(AppTest):
         self.assertEqual((ev['name'], ev['date'], ev['hostIds']), ('Friendsgiving', '2026-11-28', ['local-fig']))
         self.assertEqual(app.stored('plan/current')['plan']['name'], 'Friendsgiving')
 
+    def test_a_new_event_shows_a_checklist_that_ticks_off_and_can_be_hidden(self):
+        app = self.open(NOONE, PHONE, as_google('zoe', 'Zoe Park', 'zoe@example.com'), hash='#/')
+        app.page.click('[data-act=newEvent]')
+        app.page.fill('#ne-name', 'Christmas dinner')
+        app.reloading(lambda: app.page.click('[data-act=createEvent]'))
+        steps = lambda: app.js("[...document.querySelectorAll('.setup-list li')].map(li => li.classList.contains('done'))")
+        self.assertEqual(steps(), [False, False, False])
+        self.assertEqual(app.js("[...document.querySelectorAll('.setup-list .btn.primary')].map(b => b.textContent)"), ['Add a dish'])
+        app.run("go('kitchen');")
+        app.page.wait_for_timeout(100)
+        app.run("go('dashboard');")
+        self.assertEqual(steps(), [False, True, False])
+        app.run("savePerson(S.uid + '-riley', {name: 'Riley', role: 'h'});")    # someone joined through the link
+        self.assertEqual(steps(), [False, True, True])
+        app.page.click('[data-act=hideSetup]')
+        self.assertEqual(app.js("document.querySelectorAll('.setup').length"), 0)
+        self.assertTrue(app.stored('plan/current')['plan']['setup']['hidden'])
+
+    def test_events_from_before_the_checklist_dont_show_it(self):
+        app = self.open(HOST, WEB)
+        self.assertEqual(app.js("document.querySelectorAll('.setup').length"), 0)
+
     # ---- invite links
     def test_a_guest_opens_the_invite_link_picks_a_name_and_is_in(self):
         app = self.open(NOONE, PHONE, NEW_GUEST + RULES_LITE, hash=f'#/join/ev1/{INVITE}')

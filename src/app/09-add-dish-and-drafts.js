@@ -236,6 +236,7 @@ function commitDraft(){
     return homeView();
   }
   const merged = rebaseDraft(d.base, d.plan, S.plan);
+  if(d.kind === 'kitchen' && merged.plan.setup) merged.plan.setup.kitchen = true;
   savePlan(clone(merged.plan));
   const clashNote = merged.clashes.length ? ` Someone else also changed ${merged.clashes.slice(0, 2).map(x => `"${x}"`).join(' and ')}${merged.clashes.length > 2 ? ' and more' : ''}; your version was kept.` : '';
   if(mode === 'review'){

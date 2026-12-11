@@ -916,3 +916,15 @@ h2 .opt{font-size:var(--fs-caption);font-weight:500;color:var(--muted);margin-le
 .home .card-h{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .home .card-h .btn{white-space:nowrap}
 .home .card-h .btn svg{width:18px;height:18px;margin-right:4px;vertical-align:-3px}
+
+/* ---- getting a new event ready ---- */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.setup-list{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.setup-list li{display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;align-items:start}
+.setup-list li > div{display:grid;gap:6px;justify-items:start}
+.setup-list b{font-weight:600}
+.setup-list p{margin:0;color:var(--muted);font-size:var(--fs-body-sm)}
+.su-n{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--yellow2);color:var(--ink);font-weight:700}
+.setup-list li.done .su-n{background:var(--orange);color:var(--white)}
+.setup-list li.done .su-n svg{width:16px;height:16px}
+.setup-list li.done b{color:var(--muted)}

@@ -171,7 +171,7 @@ function go(v, force){
   const editorViews = ['editRecipe','aiReview','kitchen','dinner','schedule','chat'];
   if(S.view === 'aiReview' && S.draft && S.draft.ai && S.draft.ai.ctl && S.draft.ai.busy) S.draft.ai.ctl.abort();
   if(!force && editorViews.includes(S.view) && S.draft && (dirty() || S.draft.mode === 'new') && S.draft.mode !== 'review' && v !== S.view){ openModal('leave', v); return; }
-  if(v === 'kitchen'){ startDraft('kitchen'); }
+  if(v === 'kitchen'){ startDraft('kitchen'); setTimeout(() => setupDone('kitchen')); }
   else if(v === 'dinner'){ startDraft('dinner', {shift:true}); }
   else if(v === 'schedule'){ startDraft('schedule'); }
   else if(v === 'chat'){ if(S.draft && S.draft.kind !== 'chat') S.draft = null; }

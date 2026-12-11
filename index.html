@@ -925,6 +925,18 @@ h2 .opt{font-size:var(--fs-caption);font-weight:500;color:var(--muted);margin-le
 .home .card-h{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .home .card-h .btn{white-space:nowrap}
 .home .card-h .btn svg{width:18px;height:18px;margin-right:4px;vertical-align:-3px}
+
+/* ---- getting a new event ready ---- */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.setup-list{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.setup-list li{display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;align-items:start}
+.setup-list li > div{display:grid;gap:6px;justify-items:start}
+.setup-list b{font-weight:600}
+.setup-list p{margin:0;color:var(--muted);font-size:var(--fs-body-sm)}
+.su-n{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--yellow2);color:var(--ink);font-weight:700}
+.setup-list li.done .su-n{background:var(--orange);color:var(--white)}
+.setup-list li.done .su-n svg{width:16px;height:16px}
+.setup-list li.done b{color:var(--muted)}
 </style>
 </head>
 <body>
@@ -1278,7 +1290,7 @@ const FIREBASE_CONFIG = {
 };
 
 const FB_SDK = 'https://www.gstatic.com/firebasejs/12.12.1/';
-const APP_VERSION = 'v60 · Dec 11';
+const APP_VERSION = 'v61 · Dec 11';
 (function(){ // record what App Check pass the AI requests carry (for troubleshooting)
   const f0 = window.fetch;
   if(!f0) return;
@@ -2138,7 +2150,7 @@ function renderHelpersAdmin(){
   };
   const team = `<section class="card" aria-labelledby="team-h"><div class="card-h"><h2 id="team-h">Who's helping</h2><span class="sub">${people.length} joined${people.length ? ' · ' + working + ' working' : ''}</span></div>
     <div class="btns team-btns"><button class="btn small primary" data-act="newJob">${IC.plus2}New helper job</button>${S.eid && S.hostUser ? `<button class="btn small" data-act="openInvite">${IC.people}Invite people</button>` : ''}</div>
-    ${people.length ? `<div class="pgrid">${roster.map(card).join('')}</div>` : '<p class="empty">Nobody has joined yet. Share the page link; people enter their name and pick their dishes or "I\'m helping."</p>'}
+    ${people.length ? `<div class="pgrid">${roster.map(card).join('')}</div>` : '<p class="empty">Nobody has joined yet. Share your invite link: people open it, enter their name and pick their dishes or "I\'m helping."</p>'}
     ${mine.length ? `<p class="pc-l" style="margin-top:6px">You're doing</p><ul class="pjobs">${mine.map(jobLi).join('').replace(/>Unassign</g, '>Give it back<')}</ul>` : ''}
   </section>`;
   const openCard = `<section class="card" aria-labelledby="open-h"><div class="card-h"><h2 id="open-h">Open helper jobs</h2><span class="sub">${open.length ? open.length + ' nobody has claimed' : 'All claimed'}</span></div>
@@ -2155,7 +2167,7 @@ function renderHelpersAdmin(){
         ${offerOf(t) ? claimBar(t, prog(t.id), false) : ''}
         <div class="btns"><button class="btn small" data-act="claim" data-id="${t.id}">I'm doing this</button></div>
       </div></div>`;
-    }).join('') : '<p class="empty">Every helper job has someone on it.</p>'}</div>
+    }).join('') : `<p class="empty">${plan.tasks.some(t => t.who === 'h') ? 'Every helper job has someone on it.' : 'No helper jobs yet. When you add a dish, the Assistant suggests prep jobs for helpers. You can also make one with New helper job.'}</p>`}</div>
   </section>`;
   const doneCard = finished.length ? `<section class="card"><details class="fin"><summary><h2>Finished jobs</h2><span class="sub">${finished.length} of ${hj.length}</span></summary>
     <ul class="pjobs">${finished.map(t => { const by = prog(t.id).doneBy || prog(t.id).assignee; return `<li class="pj done"><div class="pj-main"><b>${esc(t.title)}</b><div class="pj-meta">${chipR(t)}${by ? (by === S.key ? 'You' : esc(personName(by))) : ''}${prog(t.id).doneAt ? ' · ' + esc(fmtTime(prog(t.id).doneAt)) : ''}</div></div></li>`; }).join('')}</ul></details></section>` : '';
@@ -2222,7 +2234,7 @@ function renderRecipesAdmin(){
     <p class="sub" style="margin:0">Edit a recipe's ingredients, method and plan steps. Removing a recipe also removes its steps from the plan.</p>
     <div class="btns team-btns"><button class="btn small primary" data-act="go" data-v="addDish">${IC.plus2}Add a dish</button></div>${reviewQueue()}
     <div class="rlist">${plan.recipeOrder.filter(k=>plan.recipes[k]).map(k => { const r = plan.recipes[k], n = plan.tasks.filter(t=>t.r===k).length; return `<div class="ritem"><span class="tile" aria-hidden="true">${esc((r.short||'?').slice(0,1).toUpperCase())}</span><div><b>${esc(r.name)}</b><div class="sub">${n} plan step${n===1?'':'s'} · ${(r.ingredients||[]).reduce((a,g)=>a+g.items.length,0)} ingredients</div></div><div class="btns"><button class="btn small" data-act="editRecipe" data-id="${k}">Edit</button><button class="btn small ghost" data-act="askRemoveRecipe" data-id="${k}">Remove</button></div></div>`; }).join('')}</div>
-    <div class="ritem"><span class="tile" aria-hidden="true">K</span><div><b>Kitchen jobs</b><div class="sub">${plan.tasks.filter(t=>!plan.recipes[t.r]).length} steps not tied to a recipe, like dishes</div></div><div class="btns"><button class="btn small secondary" data-act="editRecipe" data-id="general">Edit</button></div></div>
+    <div class="ritem"><span class="tile" aria-hidden="true">K</span><div><b>Kitchen jobs</b><div class="sub">${(n => n + (n === 1 ? ' step' : ' steps'))(plan.tasks.filter(t=>!plan.recipes[t.r]).length)} not tied to a recipe, like dishes</div></div><div class="btns"><button class="btn small secondary" data-act="editRecipe" data-id="general">Edit</button></div></div>
   </section></div>`;
 }
 
@@ -2575,7 +2587,7 @@ function renderHelper(){
       ${doing.length ? doing.map(t=>jobCard(t,'mine')).join('') : '<p class="empty">You haven\'t picked a job yet. Choose one below.</p>'}</section>
     <section class="card" aria-labelledby="open-h"><div class="card-h"><h2 id="open-h">Open jobs</h2><span class="sub">${open.length} open</span></div>
       <div class="group-h">Ready now</div>
-      ${ready.length ? `<div class="joblist">${ready.map(t=>jobCard(t,'open')).join('')}</div>` : `<p class="empty">${later.length ? 'Nothing needs doing right this minute. You can claim a job that opens later.' : 'Every job is claimed or done. Thank you!'}</p>`}
+      ${ready.length ? `<div class="joblist">${ready.map(t=>jobCard(t,'open')).join('')}</div>` : `<p class="empty">${later.length ? 'Nothing needs doing right this minute. You can claim a job that opens later.' : S.plan.tasks.some(t => t.who === 'h') ? 'Every job is claimed or done. Thank you!' : `No jobs yet. They show up here when ${esc(hostFirst())} adds them.`}</p>`}
       ${later.length ? `<div class="group-h">Coming up</div><div class="joblist">${later.map(t=>jobCard(t,'open')).join('')}</div>` : ''}
     </section>
     ${takenHtml}
@@ -2775,6 +2787,27 @@ function upNextCard(list, emptyText){
     <div class="tasks">${list.length ? list.map((t,i)=>taskRow(t,{withDay:true, open:i===0})).join('') : `<p class="empty">${esc(emptyText)}</p>`}</div></section>`;
 }
 
+/* Getting a new event ready: shown to hosts on events started in the app (plan.setup), until done or hidden */
+function setupSteps(plan){
+  const n = plan.recipeOrder.filter(k => plan.recipes[k]).length, st = plan.setup || {};
+  const guests = Object.values(S.people).some(p => roleOf(p) !== 'host');
+  return [
+    {done: n > 0, act: 'go', v: 'addDish', btn: 'Add a dish', h: 'Add your dishes',
+      p: n ? `${n} dish${n > 1 ? 'es' : ''} so far. Add more any time.` : 'Paste a recipe, a link or a photo. The Assistant turns it into timed steps and prep jobs.'},
+    {done: !!st.kitchen, act: 'go', v: 'kitchen', btn: 'Check the kitchen', h: 'Check your kitchen',
+      p: 'Oven space, burners, and the pots and tools you have, so steps don\'t clash.'},
+    {done: !!st.invite || guests, act: 'openInvite', v: '', btn: 'Get the invite link', h: 'Invite your crew',
+      p: 'Send helpers and dish owners a link. They don\'t need an account.'}
+  ];
+}
+function setupCard(plan){
+  if(!plan.setup || plan.setup.hidden || !isHost()) return '';
+  const steps = setupSteps(plan), left = steps.filter(s => !s.done).length, next = steps.findIndex(s => !s.done);
+  if(!left) return '';
+  return `<section class="card setup" aria-labelledby="su-h"><div class="card-h"><h2 id="su-h">Get your meal ready</h2><button class="btn link" data-act="hideSetup">Hide</button></div>
+    <ol class="setup-list">${steps.map((s, i) => `<li class="${s.done ? 'done' : ''}"><span class="su-n" aria-hidden="true">${s.done ? I_CHECK : i + 1}</span><div><b>${esc(s.h)}${s.done ? '<span class="sr-only"> (done)</span>' : ''}</b><p>${esc(s.p)}</p>${s.done && i ? '' : `<button class="btn small ${i === next ? 'primary' : 'secondary'}" data-act="${s.act}"${s.v ? ` data-v="${s.v}"` : ''}>${esc(s.btn)}</button>`}</div></li>`).join('')}</ol>
+  </section>`;
+}
 function renderDashboard(){
   const plan = S.plan, nowMs = now();
   const pr = progress(), perDay = planDays(plan).map(d => [d, progress(t => dayNum(t.day) === d)]);
@@ -2799,9 +2832,9 @@ function renderDashboard(){
   const helpersHtml = `<section class="card" aria-labelledby="hp-h"><div class="card-h"><h2 id="hp-h">Helpers & dish owners</h2><button class="btn link" data-act="go" data-v="helpers">See all</button></div>
     <div class="prog" aria-label="Helper jobs done"><i style="width:${hp}%"></i></div>
     <div class="sub">${hDone} of ${hj.length} helper jobs done · ${hClaimed} in progress · ${hj.length-hDone-hClaimed} open</div>
-    ${people.length ? `<div class="hlist">${people.map(([k,p]) => personRow(k,p)).join('')}</div>` : '<p class="empty">Nobody else has signed in yet.</p>'}
+    ${people.length ? `<div class="hlist">${people.map(([k,p]) => personRow(k,p)).join('')}</div>` : `<p class="empty">Nobody has joined yet.${S.eid ? ' Share the invite link from Helpers.' : ''}</p>`}
   </section>`;
-  return `<div class="wrap split"><div class="col">${hero}${alertsCard(al)}${nextHtml}${planCard(plan.tasks, 'Full plan')}</div><aside class="rail">${ovenCard()}${helpersHtml}</aside></div>`;
+  return `<div class="wrap split"><div class="col">${setupCard(plan)}${hero}${alertsCard(al)}${nextHtml}${planCard(plan.tasks, 'Full plan')}</div><aside class="rail">${ovenCard()}${helpersHtml}</aside></div>`;
 }
 function personRow(k, p){
   const plan = S.plan, hj = plan.tasks.filter(t => t.who==='h');
@@ -3074,6 +3107,7 @@ function commitDraft(){
     return homeView();
   }
   const merged = rebaseDraft(d.base, d.plan, S.plan);
+  if(d.kind === 'kitchen' && merged.plan.setup) merged.plan.setup.kitchen = true;
   savePlan(clone(merged.plan));
   const clashNote = merged.clashes.length ? ` Someone else also changed ${merged.clashes.slice(0, 2).map(x => `"${x}"`).join(' and ')}${merged.clashes.length > 2 ? ' and more' : ''}; your version was kept.` : '';
   if(mode === 'review'){
@@ -3783,7 +3817,7 @@ function go(v, force){
   const editorViews = ['editRecipe','aiReview','kitchen','dinner','schedule','chat'];
   if(S.view === 'aiReview' && S.draft && S.draft.ai && S.draft.ai.ctl && S.draft.ai.busy) S.draft.ai.ctl.abort();
   if(!force && editorViews.includes(S.view) && S.draft && (dirty() || S.draft.mode === 'new') && S.draft.mode !== 'review' && v !== S.view){ openModal('leave', v); return; }
-  if(v === 'kitchen'){ startDraft('kitchen'); }
+  if(v === 'kitchen'){ startDraft('kitchen'); setTimeout(() => setupDone('kitchen')); }
   else if(v === 'dinner'){ startDraft('dinner', {shift:true}); }
   else if(v === 'schedule'){ startDraft('schedule'); }
   else if(v === 'chat'){ if(S.draft && S.draft.kind !== 'chat') S.draft = null; }
@@ -4393,7 +4427,7 @@ function blankPlan(date, dinner){
   p.recipes = {}; p.recipeOrder = [];
   p.tasks = serve ? [Object.assign(serve, {needs: [], after: [], steps: ['Bring everything to the table. Dinner is served.']})] : [];
   p.kitchen.pots = []; p.kitchen.tools = [];
-  return Object.assign(p, {date, dinner, tz: DEVICE_TZ, fmt: PLAN_FMT});
+  return Object.assign(p, {date, dinner, tz: DEVICE_TZ, fmt: PLAN_FMT, setup: {}});
 }
 function newEventModalHtml(){
   const d = new Date(Date.now() + 7 * 864e5), def = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
@@ -4524,9 +4558,11 @@ async function openInviteModal(fresh){
 }
 async function copyInvite(){
   const el = document.getElementById('inv-link'); if(!el) return;
-  try{ await navigator.clipboard.writeText(el.value); toast('Link copied.'); }
+  try{ await navigator.clipboard.writeText(el.value); toast('Link copied.'); setupDone('invite'); }
   catch(e){ el.select(); toast('Select the link and copy it.'); }
 }
+/* Ticks a step of the new-event checklist (see setupCard) */
+function setupDone(step){ if(S.plan && S.plan.setup && !S.plan.setup[step] && isHost()){ const p = clone(S.plan); p.setup[step] = true; savePlan(p); } }
 
 /* ---- co-hosts: only the owner adds or removes them, by the email they sign in to Google with */
 const isOwner = () => !!(S.event && S.uid && S.event.owner === S.uid);
@@ -4618,7 +4654,8 @@ const ACCOUNT_ACTS = {
   openInvite: () => { closeModal(); openInviteModal(false); },
   resetInvite: () => openInviteModal(true),
   copyInvite: () => copyInvite(),
-  shareInvite: () => { const el = document.getElementById('inv-link'); if(el && navigator.share) navigator.share({title: S.event.name || 'Sous Crew', text: 'Join me in Sous Crew', url: el.value}).catch(() => {}); },
+  shareInvite: () => { const el = document.getElementById('inv-link'); if(el && navigator.share) navigator.share({title: S.event.name || 'Sous Crew', text: 'Join me in Sous Crew', url: el.value}).then(() => setupDone('invite'), () => {}); },
+  hideSetup: () => setupDone('hidden'),
   openCohosts: () => { closeModal(); openModal('cohosts'); },
   addCohost: () => addCohost(),
   cancelCohost: el => saveEvent(Object.assign({}, S.event, {cohostEmails: (S.event.cohostEmails || []).filter(x => x !== el.dataset.v)}), 'Invitation cancelled.'),

@@ -55,7 +55,7 @@ function renderRecipesAdmin(){
     <p class="sub" style="margin:0">Edit a recipe's ingredients, method and plan steps. Removing a recipe also removes its steps from the plan.</p>
     <div class="btns team-btns"><button class="btn small primary" data-act="go" data-v="addDish">${IC.plus2}Add a dish</button></div>${reviewQueue()}
     <div class="rlist">${plan.recipeOrder.filter(k=>plan.recipes[k]).map(k => { const r = plan.recipes[k], n = plan.tasks.filter(t=>t.r===k).length; return `<div class="ritem"><span class="tile" aria-hidden="true">${esc((r.short||'?').slice(0,1).toUpperCase())}</span><div><b>${esc(r.name)}</b><div class="sub">${n} plan step${n===1?'':'s'} · ${(r.ingredients||[]).reduce((a,g)=>a+g.items.length,0)} ingredients</div></div><div class="btns"><button class="btn small" data-act="editRecipe" data-id="${k}">Edit</button><button class="btn small ghost" data-act="askRemoveRecipe" data-id="${k}">Remove</button></div></div>`; }).join('')}</div>
-    <div class="ritem"><span class="tile" aria-hidden="true">K</span><div><b>Kitchen jobs</b><div class="sub">${plan.tasks.filter(t=>!plan.recipes[t.r]).length} steps not tied to a recipe, like dishes</div></div><div class="btns"><button class="btn small secondary" data-act="editRecipe" data-id="general">Edit</button></div></div>
+    <div class="ritem"><span class="tile" aria-hidden="true">K</span><div><b>Kitchen jobs</b><div class="sub">${(n => n + (n === 1 ? ' step' : ' steps'))(plan.tasks.filter(t=>!plan.recipes[t.r]).length)} not tied to a recipe, like dishes</div></div><div class="btns"><button class="btn small secondary" data-act="editRecipe" data-id="general">Edit</button></div></div>
   </section></div>`;
 }
 

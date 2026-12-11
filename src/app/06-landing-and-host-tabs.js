@@ -115,7 +115,7 @@ function renderHelpersAdmin(){
   };
   const team = `<section class="card" aria-labelledby="team-h"><div class="card-h"><h2 id="team-h">Who's helping</h2><span class="sub">${people.length} joined${people.length ? ' · ' + working + ' working' : ''}</span></div>
     <div class="btns team-btns"><button class="btn small primary" data-act="newJob">${IC.plus2}New helper job</button>${S.eid && S.hostUser ? `<button class="btn small" data-act="openInvite">${IC.people}Invite people</button>` : ''}</div>
-    ${people.length ? `<div class="pgrid">${roster.map(card).join('')}</div>` : '<p class="empty">Nobody has joined yet. Share the page link; people enter their name and pick their dishes or "I\'m helping."</p>'}
+    ${people.length ? `<div class="pgrid">${roster.map(card).join('')}</div>` : '<p class="empty">Nobody has joined yet. Share your invite link: people open it, enter their name and pick their dishes or "I\'m helping."</p>'}
     ${mine.length ? `<p class="pc-l" style="margin-top:6px">You're doing</p><ul class="pjobs">${mine.map(jobLi).join('').replace(/>Unassign</g, '>Give it back<')}</ul>` : ''}
   </section>`;
   const openCard = `<section class="card" aria-labelledby="open-h"><div class="card-h"><h2 id="open-h">Open helper jobs</h2><span class="sub">${open.length ? open.length + ' nobody has claimed' : 'All claimed'}</span></div>
@@ -132,7 +132,7 @@ function renderHelpersAdmin(){
         ${offerOf(t) ? claimBar(t, prog(t.id), false) : ''}
         <div class="btns"><button class="btn small" data-act="claim" data-id="${t.id}">I'm doing this</button></div>
       </div></div>`;
-    }).join('') : '<p class="empty">Every helper job has someone on it.</p>'}</div>
+    }).join('') : `<p class="empty">${plan.tasks.some(t => t.who === 'h') ? 'Every helper job has someone on it.' : 'No helper jobs yet. When you add a dish, the Assistant suggests prep jobs for helpers. You can also make one with New helper job.'}</p>`}</div>
   </section>`;
   const doneCard = finished.length ? `<section class="card"><details class="fin"><summary><h2>Finished jobs</h2><span class="sub">${finished.length} of ${hj.length}</span></summary>
     <ul class="pjobs">${finished.map(t => { const by = prog(t.id).doneBy || prog(t.id).assignee; return `<li class="pj done"><div class="pj-main"><b>${esc(t.title)}</b><div class="pj-meta">${chipR(t)}${by ? (by === S.key ? 'You' : esc(personName(by))) : ''}${prog(t.id).doneAt ? ' · ' + esc(fmtTime(prog(t.id).doneAt)) : ''}</div></div></li>`; }).join('')}</ul></details></section>` : '';
