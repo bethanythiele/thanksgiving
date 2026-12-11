@@ -1,0 +1,124 @@
+"""Plan logic: conflict checks, equipment, upgrades of old saved plans, dates.
+
+These call the app's own functions inside a loaded page, so they test exactly
+what ships. One page is shared by the whole class to keep the run fast.
+"""
+import unittest
+
+from harness import HOST, AppPage, shutdown
+
+# Two cook steps from the default plan, moved to the same slot so they overlap.
+OVERLAP = """
+const p = JSON.parse(JSON.stringify(DEFAULT_PLAN));
+const cook = p.tasks.filter(t => t.who === 'mm' && !t.final && !t.oven);
+const [a, b] = [cook[0], cook[1]];
+for (const t of [a, b]) { t.day = 'thu'; t.t = '12:00'; t.dur = 30; t.uses = {}; t.after = []; }
+"""
+
+
+class PlanLogic(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        cls.app = AppPage(HOST)
+
+    @classmethod
+    def tearDownClass(cls):
+        errors = cls.app.errors
+        cls.app.close()
+        shutdown()
+        assert not errors, errors
+
+    def js(self, code):
+        return self.app.js('() => {' + code + '}')
+
+    def issues(self, setup):
+        return self.js(setup + "; return planIssues(p).map(i => i.lv + ': ' + i.text);")
+
+    # --- baseline
+    def test_default_plan_has_no_conflicts(self):
+        self.assertEqual(self.js("return planIssues(JSON.parse(JSON.stringify(DEFAULT_PLAN))).map(i => i.text);"), [])
+
+    # --- equipment
+    def test_burners_overlapping_beyond_the_stove_is_a_conflict(self):
+        found = self.issues(OVERLAP + "a.uses = {burner: 3}; b.uses = {burner: 2}; p.kitchen.burners = 4;")
+        self.assertTrue(any(i.startswith('crit: Not enough burners') for i in found), found)
+
+    def test_burners_within_the_stove_is_fine(self):
+        found = self.issues(OVERLAP + "a.uses = {burner: 2}; b.uses = {burner: 2}; p.kitchen.burners = 4;")
+        self.assertFalse(any('burner' in i for i in found), found)
+
+    def test_a_step_needing_more_burners_than_exist(self):
+        found = self.issues(OVERLAP + "a.uses = {burner: 1}; p.kitchen.burners = 0;")
+        self.assertTrue(any('needs a burner, but your stove has 0' in i for i in found), found)
+
+    def test_listed_pot_used_twice_at_once_is_a_conflict(self):
+        found = self.issues(OVERLAP + "a.uses = {bigPot: 1}; b.uses = {bigPot: 1};")
+        self.assertTrue(any(i.startswith('crit: Large stock pot:') and 'overlap' in i for i in found), found)
+
+    def test_unlisted_equipment_is_not_a_constraint(self):
+        found = self.issues(OVERLAP + "a.uses = {ghostPan: 1}; b.uses = {ghostPan: 1}; p.kitchen.pots = []; a.uses.bigPot = 1; b.uses.bigPot = 1;")
+        self.assertEqual([i for i in found if 'pot' in i.lower() or 'pan' in i.lower()], [])
+
+    def test_oven_capacity_and_temperature(self):
+        found = self.issues("""const p = JSON.parse(JSON.stringify(DEFAULT_PLAN));
+            const ov = p.tasks.filter(t => t.who === 'mm' && t.oven).slice(0, 2);
+            ov.forEach((t, i) => { t.day = 'thu'; t.t = '12:00'; t.oven = Object.assign({}, t.oven, {temp: i ? 425 : 350, slots: 3, min: 30, max: 40}); t.after = []; });""")
+        self.assertTrue(any(i.startswith('crit: Oven over capacity') for i in found), found)
+        self.assertTrue(any(i.startswith('crit: Oven temperature clash') for i in found), found)
+
+    def test_norm_uses(self):
+        out = self.js("""const p = JSON.parse(JSON.stringify(DEFAULT_PLAN));
+            return normUses(p, {burnerGood: 1, burnerTiny: 2, bigPot: 1, ghost: 3, ip: 0, airfryer: 40});""")
+        self.assertEqual(out, {'burner': 3, 'bigPot': 1, 'airfryer': 9})
+
+    # --- plans saved in the old format still load
+    OLD_KITCHEN = """const p = JSON.parse(JSON.stringify(DEFAULT_PLAN));
+        const before = p.tasks.reduce((n, t) => n + ((t.uses || {}).burner || 0), 0);
+        p.kitchen = {ovenSpots: 4, tools: [{id: 'burnerGood', name: 'Big burner', count: 2}, {id: 'burnerTiny', name: 'Small burner', count: 2},
+          ...p.kitchen.pots, ...p.kitchen.tools, {id: 'dutch', name: 'Dutch oven', count: 1}, {id: 'mixer', name: 'Stand mixer', count: 1}]};
+        p.tasks.forEach((t, i) => { if (t.uses && t.uses.burner) { t.uses[i % 2 ? 'burnerGood' : 'burnerTiny'] = t.uses.burner; delete t.uses.burner; } });
+        const u = upgradeKitchen(p);"""
+
+    def test_old_kitchen_is_split_into_burners_pots_and_tools(self):
+        k = self.js(self.OLD_KITCHEN + "return {burners: u.kitchen.burners, ovenSpots: u.kitchen.ovenSpots, pots: u.kitchen.pots.map(x => x.name), tools: u.kitchen.tools.map(x => x.name)};")
+        self.assertEqual(k['burners'], 4)
+        self.assertEqual(k['ovenSpots'], 4)
+        self.assertEqual(k['pots'], ['Large stock pot', 'Small stock pot', 'Large skillet', 'Small skillet', 'Dutch oven'])
+        self.assertEqual(k['tools'], ['Instant Pot', 'Air fryer', 'Stand mixer'])
+
+    def test_old_burner_uses_become_burner_counts(self):
+        r = self.js(self.OLD_KITCHEN + """return {before, after: u.tasks.reduce((n, t) => n + ((t.uses || {}).burner || 0), 0),
+            legacy: u.tasks.filter(t => Object.keys(t.uses || {}).some(k => /^burner./.test(k))).length, issues: planIssues(u).length};""")
+        self.assertEqual(r['after'], r['before'])
+        self.assertEqual(r['legacy'], 0)
+        self.assertEqual(r['issues'], 0)
+
+    def test_new_kitchen_is_left_alone(self):
+        self.assertIsNone(self.js("return upgradeKitchen(JSON.parse(JSON.stringify(DEFAULT_PLAN)));"))
+
+    # --- AI output is checked before it touches the plan
+    def test_equipment_matches_ignore_bad_ids_and_clamp(self):
+        r = self.js("""const p = JSON.parse(JSON.stringify(DEFAULT_PLAN));
+            const fin = p.tasks.find(t => t.final), helper = p.tasks.find(t => t.who !== 'mm');
+            const n = applyEquipMatches(p, [{id: 'pan1', name: 'Roasting pan', count: 1}], {matches: [
+              {item: 'pan1', steps: [{id: 'w-braise', n: 50}, {id: 'nope'}, {id: fin.id}, {id: helper.id}, 't-reheat']},
+              {item: 'notListed', steps: [{id: 't-potatoes'}]}]});
+            return {n, braise: p.tasks.find(t => t.id === 'w-braise').uses.pan1, reheat: p.tasks.find(t => t.id === 't-reheat').uses.pan1,
+              stray: p.tasks.filter(t => (t.uses || {}).notListed).length};""")
+        self.assertEqual(r, {'n': 2, 'braise': 9, 'reheat': 1, 'stray': 0})
+
+    # --- dates follow the plan's dinner date
+    def test_day_labels_follow_the_dinner_date(self):
+        r = self.js("""const keep = S.plan.date; S.plan.date = '2026-12-25';
+            const out = [DAY_LABEL.wed, DAY_LABEL.thu, new Date(at('thu', '17:00')).toISOString().slice(0, 10), dayOf(at('wed', '09:00'))];
+            S.plan.date = keep; return out;""")
+        self.assertEqual(r, ['Thursday, Dec 24', 'Friday, Dec 25', '2026-12-25', 'wed'])
+
+    # --- text from people and the AI is escaped before it reaches the page
+    def test_esc(self):
+        self.assertEqual(self.js("return esc(`<img src=x onerror=\"alert(1)\">&'`);"), '&lt;img src=x onerror=&quot;alert(1)&quot;&gt;&amp;&#39;')
+
+
+if __name__ == '__main__':
+    unittest.main()

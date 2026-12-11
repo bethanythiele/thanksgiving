@@ -1,0 +1,99 @@
+/* ============ FIREBASE (paste your config here) ============ */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAbhS6MayRlnkPAaO8eKkfbsb2UvLqKSqg",
+  authDomain: "thanksgiving-planner-bd998.firebaseapp.com",
+  projectId: "thanksgiving-planner-bd998",
+  storageBucket: "thanksgiving-planner-bd998.firebasestorage.app",
+  messagingSenderId: "568992142411",
+  appId: "1:568992142411:web:ae66b224824fd3b8d769ce"
+};
+
+const FB_SDK = 'https://www.gstatic.com/firebasejs/12.12.1/';
+const APP_VERSION = 'v54 · Dec 10';
+(function(){ // record what App Check pass the AI requests carry (for troubleshooting)
+  const f0 = window.fetch;
+  if(!f0) return;
+  window.fetch = function(input, init){
+    try{
+      const url = typeof input === 'string' ? input : (input && input.url) || '';
+      if(/firebasevertexai|generativelanguage/.test(url)){
+        const h = new Headers((init && init.headers) || (input && input.headers) || {});
+        const t = h.get('X-Firebase-AppCheck');
+        let info = t ? 'sent (' + t.length + ' chars)' : 'missing';
+        if(t){ try{ const pl = JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))); info += ', app ' + String(pl.sub||'?').slice(-12) + ', expires in ' + Math.round(((pl.exp||0)*1000 - Date.now())/60000) + ' min'; }catch(e){ info += ', not a normal token'; } }
+        S.acHeader = info;
+      }
+    }catch(e){}
+    return f0.apply(this, arguments);
+  };
+})();
+const APPCHECK_DEBUG_TOKEN = '96B5F2A4-B412-498A-A1D2-FDA853DD9CA2'; // App Check debug token from Firebase (needed for the AI)
+const GEMINI_MODELS = ['gemini-flash-latest', 'gemini-3.5-flash', 'gemini-2.5-flash'];
+let gemini = null;
+function fsAdapter(F, fdb){
+  const wrap = x => ({id: x.id, exists: typeof x.exists === 'function' ? x.exists() : !!x.exists, data: () => x.data(), metadata: x.metadata});
+  return {
+    doc: path => ({
+      set: data => F.setDoc(F.doc(fdb, path), data),
+      delete: () => F.deleteDoc(F.doc(fdb, path)),
+      get: async () => wrap(await F.getDoc(F.doc(fdb, path))),
+      onSnapshot: (next, err) => F.onSnapshot(F.doc(fdb, path), x => next(wrap(x)), err)
+    }),
+    collection: path => ({
+      onSnapshot: (next, err) => F.onSnapshot(F.collection(fdb, path), q => next({docs: q.docs.map(wrap), size: q.size, empty: q.empty, metadata: q.metadata}), err)
+    })
+,
+    // Drop and re-open the live connection, which makes every listener catch up right away
+    kick: async () => { if(F.disableNetwork && F.enableNetwork){ await F.disableNetwork(fdb); await F.enableNetwork(fdb); } },
+    // Read one doc straight from the server, skipping the local cache
+    serverGet: async path => wrap(await (F.getDocFromServer || F.getDoc)(F.doc(fdb, path)))
+  };
+}
+async function setupGemini(app){
+  try{
+    if(APPCHECK_DEBUG_TOKEN && !window.__testGeminiM){
+      self.FIREBASE_APPCHECK_DEBUG_TOKEN = APPCHECK_DEBUG_TOKEN;
+      const AC = await import(FB_SDK + 'firebase-app-check.js');
+      const ac = AC.initializeAppCheck(app, {provider: new AC.CustomProvider({getToken: async () => { throw new Error('Debug token only'); }}), isTokenAutoRefreshEnabled: true});
+      S.appCheck = 'starting';
+      AC.getLimitedUseToken(ac).then(() => { S.appCheck = 'ok'; }, e => { S.appCheck = 'failed'; S.appCheckErr = String((e && e.message) || e).slice(0, 300); });
+    }
+    const M = window.__testGeminiM || await import(FB_SDK + 'firebase-ai.js');
+    gemini = {M, ai: M.getAI(app, {backend: new M.GoogleAIBackend()})};
+    S.noAI = false; render();
+  }catch(e){ gemini = null; }
+}
+const fileB64 = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(f); });
+function looseJSON(t){
+  t = String(t || ''); try{ return JSON.parse(t); }catch(e){}
+  const a = Math.min(...['{','['].map(c => t.indexOf(c)).filter(i => i >= 0)), b = Math.max(t.lastIndexOf('}'), t.lastIndexOf(']'));
+  if(isFinite(a) && b > a){ try{ return JSON.parse(t.slice(a, b + 1)); }catch(e){} }
+  throw {code:'invalid_json', message:'Could not parse JSON'};
+}
+function geminiSample(){
+  const fn = async () => { throw {code:'invalid_request'}; };
+  fn.json = async (prompt, opts = {}) => {
+    const parts = [{text: prompt}];
+    for(const f of (opts.images ? Array.from(opts.images) : [])) parts.push({inlineData: {mimeType: f.type || 'image/jpeg', data: await fileB64(f)}});
+    let last = null;
+    for(const name of GEMINI_MODELS){
+      if(opts.signal && opts.signal.aborted) throw {code:'cancelled'};
+      try{
+        const model = gemini.M.getGenerativeModel(gemini.ai, opts.urlContext ? {model: name, tools: [{urlContext: {}}]} : {model: name, generationConfig: {responseMimeType: 'application/json'}});
+        const call = model.generateContent(parts);
+        const res = opts.signal ? await Promise.race([call, new Promise((_, rej) => opts.signal.addEventListener('abort', () => rej({code:'cancelled'}), {once:true}))]) : await call;
+        return looseJSON(res.response.text());
+      }catch(e){
+        if(e && (e.code === 'cancelled' || e.code === 'invalid_json')) throw e;
+        last = e; const msg = String((e && e.message) || e);
+        S.aiErr = msg.slice(0, 400) + (S.appCheckErr ? ' | App Check: ' + S.appCheckErr : S.appCheck ? ' | App Check: ' + S.appCheck : ' | App Check: not set up in this version') + ' | Pass: ' + (S.acHeader || 'unknown') + ' | ' + APP_VERSION;
+        if((e && e.code === 'api-not-enabled') || /has not been used in project|SERVICE_DISABLED|API_NOT_ENABLED|it is disabled/i.test(msg)) throw {code:'ai_off', message: msg};
+        if(/app ?check/i.test(msg)) throw {code:'appcheck', message: msg};
+      }
+    }
+    const msg = String((last && last.message) || last);
+    throw {code: /429|quota|RESOURCE_EXHAUSTED|rate/i.test(msg) ? 'rate_limited' : 'upstream_error', message: msg};
+  };
+  return fn;
+}
+

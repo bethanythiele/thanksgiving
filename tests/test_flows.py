@@ -1,0 +1,141 @@
+"""The things people actually do, clicked through like a person would."""
+import unittest
+
+from harness import HOST, HELPER, OWNER, WEB, PHONE, AppTest, shutdown
+
+# Rewrites the seeded plan into the format saved before Dec 10 (burners, pots and tools in one list).
+OLD_FORMAT_PLAN = """(() => { const make = window.__mkSeed; window.__mkSeed = () => { const s = make(); const p = s['plan/current'].plan;
+  p.kitchen = {ovenSpots: 4, tools: [{id: 'burnerGood', name: 'Big burner', count: 2}, {id: 'burnerTiny', name: 'Small burner', count: 2}, ...p.kitchen.pots, ...p.kitchen.tools]};
+  p.tasks.forEach(t => { if (t.uses && t.uses.burner) { t.uses.burnerGood = t.uses.burner; delete t.uses.burner; } });
+  return s; }; })();"""
+
+
+class HelperFlows(AppTest):
+    def test_helper_claims_a_job_then_marks_it_done(self):
+        app = self.open(HELPER, PHONE)
+        job = app.js("document.querySelector('[data-act=claim]').dataset.id")
+        app.page.click(f'[data-act=claim][data-id="{job}"]')
+        app.page.wait_for_timeout(150)
+        self.assertEqual(app.js(f"prog('{job}').assignee"), 'h1-alex')
+        app.page.click(f'[data-act=toggle][data-id="{job}"]')
+        app.page.wait_for_timeout(150)
+        self.assertTrue(app.js(f"prog('{job}').done"))
+        self.assertIn('Nice work!', app.js("document.getElementById('toast').textContent"))
+        self.assertTrue(app.stored(f'tasks/{job}')['done'])
+
+
+class HostFlows(AppTest):
+    def test_back_links_name_and_return_to_where_you_came_from(self):
+        app = self.open(HOST, WEB)
+        label = lambda: app.js("(() => { const b = document.querySelector('.backlink'); return b && b.textContent.trim(); })()")
+        app.run("go('recipes')")
+        app.page.click('[data-act=editRecipe]')
+        self.assertEqual(label(), 'Back to Recipes')
+        app.run("go('dashboard'); go('recipesAdmin')")
+        self.assertEqual(label(), 'Back to Dashboard')
+        app.page.click('.ritem [data-act=editRecipe]')
+        self.assertEqual(label(), 'Back to Recipes & ingredients')
+        app.page.click('.backlink')
+        self.assertEqual(app.js('S.view'), 'recipesAdmin')
+        self.assertEqual(label(), 'Back to Dashboard')
+
+    def test_editing_a_step_and_saving_updates_the_shared_plan(self):
+        app = self.open(HOST, WEB)
+        app.run("openRecipeEditor('mash'); S.openTask = 't-potatoes'; render();")
+        app.page.fill('[data-b="t.t-potatoes.dur"]', '45')
+        app.page.click('.savebar [data-act=saveDraft]')
+        app.page.wait_for_timeout(200)
+        self.assertEqual(app.js("findTask(S.plan, 't-potatoes').dur"), 45)
+        saved = app.stored('plan/current')['plan']
+        self.assertEqual(next(t for t in saved['tasks'] if t['id'] == 't-potatoes')['dur'], 45)
+
+    def test_dialogs_close_with_the_x_and_with_escape(self):
+        app = self.open(HOST, WEB)
+        app.run("openModal('task', 't-slice')")
+        app.page.click('.dialog .x-close')
+        self.assertFalse(app.js("!!document.querySelector('.dialog')"))
+        app.run("openModal('task', 't-slice')")
+        app.page.keyboard.press('Escape')
+        app.page.wait_for_timeout(100)
+        self.assertFalse(app.js("!!document.querySelector('.dialog')"))
+
+    def test_rehearse_turns_off_from_the_menu(self):
+        app = self.open(HOST, PHONE)
+        self.assertTrue(app.js("!!document.querySelector('.rh-bar')"))
+        app.run("openModal('menu')")
+        app.page.click('.rh-row [data-act=realtime]')
+        app.page.wait_for_timeout(300)
+        self.assertIsNone(app.js('S.pretend'))
+        self.assertFalse(app.js("!!document.querySelector('.rh-bar')"))
+
+    def test_desktop_dropdown_opens_a_white_list_and_picks_a_value(self):
+        app = self.open(HOST, WEB)
+        app.run("openModal('taskTime', 't-potatoes')")
+        app.page.click('.dialog select')
+        style = app.js("(() => { const s = getComputedStyle(document.querySelector('.dd')); return [s.backgroundColor, s.borderTopWidth]; })()")
+        self.assertEqual(style, ['rgb(255, 255, 255)', '1px'])
+        app.page.click('.dd .dd-o >> nth=0')
+        self.assertFalse(app.js("!!document.querySelector('.dd')"))
+
+    def test_owner_sees_their_dish_and_can_edit_its_recipe(self):
+        app = self.open(OWNER, PHONE)
+        app.run("go('recipes'); S.recipeTab = 'cornbread'; render();")
+        app.page.click('[data-act=editRecipe]')
+        self.assertEqual(app.js('S.view'), 'editRecipe')
+        self.assertEqual(app.js("document.querySelector('.backlink').textContent.trim()"), 'Back to Recipes')
+
+
+class KitchenFlows(AppTest):
+    def test_add_a_pot_match_it_with_the_assistant_and_save(self):
+        app = self.open(HOST, WEB)
+        app.run("go('kitchen')")
+        app.page.click('[data-act=addEquip][data-v=pot]')
+        self.assertEqual(app.js('document.activeElement.dataset.b'), 'pot.4.name')
+        app.page.keyboard.type('Roasting pan')
+        app.page.keyboard.press('Tab')
+        self.assertIn('Match with the Assistant', app.js("document.querySelector('.savebar').innerText"))
+        pot = app.js('S.draft.plan.kitchen.pots.slice(-1)[0].id')
+        app.stub_ai({'matches': [{'item': pot, 'steps': [{'id': 'w-braise', 'n': 1}, {'id': 't-reheat', 'n': 1}]}]})
+        app.page.click('[data-act=matchEquip]')
+        app.page.wait_for_function('!S.draft.matching')
+        self.assertIn('Roasting pan', app.js('window.__lastPrompt'))
+        pills = app.js("[...document.querySelectorAll('.toolrow')].find(r => r.querySelector('input').value === 'Roasting pan').querySelector('.tr-steps').innerText")
+        self.assertIn('Braise the brisket', pills)
+        app.page.click('.savebar [data-act=saveDraft]')
+        app.page.wait_for_timeout(200)
+        saved = app.stored('plan/current')['plan']
+        self.assertIn('Roasting pan', [p['name'] for p in saved['kitchen']['pots']])
+        self.assertEqual(sorted(t['id'] for t in saved['tasks'] if (t.get('uses') or {}).get(pot)), ['t-reheat', 'w-braise'])
+
+    def test_removing_a_pot_removes_it_from_every_step(self):
+        app = self.open(HOST, WEB)
+        app.run("go('kitchen')")
+        app.run("document.querySelectorAll('[data-act=delEquip][data-v=pot]')[0].click()")
+        app.page.click('.savebar [data-act=saveDraft]')
+        app.page.wait_for_timeout(200)
+        saved = app.stored('plan/current')['plan']
+        self.assertNotIn('bigPot', [p['id'] for p in saved['kitchen']['pots']])
+        self.assertEqual([t['id'] for t in saved['tasks'] if 'bigPot' in (t.get('uses') or {})], [])
+
+    def test_blank_new_rows_are_dropped_on_save(self):
+        app = self.open(HOST, WEB)
+        app.run("go('kitchen')")
+        app.page.click('[data-act=addEquip][data-v=tool]')
+        app.page.click('.savebar [data-act=saveDraft]')
+        app.page.wait_for_timeout(200)
+        self.assertEqual([t['name'] for t in app.stored('plan/current')['plan']['kitchen']['tools']], ['Instant Pot', 'Air fryer'])
+
+    def test_a_plan_saved_in_the_old_format_is_converted_and_saved_once(self):
+        app = self.open(HOST, WEB, extra_init=OLD_FORMAT_PLAN)
+        app.page.wait_for_timeout(300)
+        k = app.stored('plan/current')['plan']['kitchen']
+        self.assertEqual((k['burners'], len(k['pots']), len(k['tools'])), (4, 4, 2))
+        self.assertEqual(app.js('planIssues(S.plan).length'), 0)
+
+
+def tearDownModule():
+    shutdown()
+
+
+if __name__ == '__main__':
+    unittest.main()
