@@ -9,7 +9,7 @@ const FIREBASE_CONFIG = {
 };
 
 const FB_SDK = 'https://www.gstatic.com/firebasejs/12.12.1/';
-const APP_VERSION = 'v59 · Dec 11';
+const APP_VERSION = 'v60 · Dec 11';
 (function(){ // record what App Check pass the AI requests carry (for troubleshooting)
   const f0 = window.fetch;
   if(!f0) return;
@@ -48,6 +48,7 @@ function fsAdapter(F, fdb){
       get: async () => { const q = await F.getDocs(F.collection(fdb, path)); return {docs: q.docs.map(wrap), size: q.size, empty: q.empty}; }
     }),
     // The docs in a collection where one field matches, e.g. where('events', 'hostIds', 'array-contains', uid)
+    serverTime: () => F.serverTimestamp(),
     where: async (path, field, op, value) => (await F.getDocs(F.query(F.collection(fdb, path), F.where(field, op, value)))).docs.map(wrap),
     // Drop and re-open the live connection, which makes every listener catch up right away
     kick: async () => { if(F.disableNetwork && F.enableNetwork){ await F.disableNetwork(fdb); await F.enableNetwork(fdb); } },
@@ -81,6 +82,7 @@ function geminiSample(){
     const parts = [{text: prompt}];
     for(const f of (opts.images ? Array.from(opts.images) : [])) parts.push({inlineData: {mimeType: f.type || 'image/jpeg', data: await fileB64(f)}});
     let last = null;
+    await aiTicket();
     for(const name of GEMINI_MODELS){
       if(opts.signal && opts.signal.aborted) throw {code:'cancelled'};
       try{

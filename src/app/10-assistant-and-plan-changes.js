@@ -265,7 +265,8 @@ async function chatSend(textArg){
     chatPush(m);
   }catch(e){
     const c = e && e.code;
-    if(c !== 'cancelled') chatPush({role:'ai', text: (c === 'appcheck' ? 'Firebase App Check rejected the Assistant\'s request.' : c === 'ai_off' ? 'The Assistant isn\'t switched on in Firebase yet. Try again in a few minutes.' : c === 'paused' ? 'The Assistant is paused because its budget is used up. Everything else works as usual, and you can still make changes by hand.' : c === 'rate_limited' ? 'The Assistant is busy right now. Try again in a minute.' : c === 'invalid_json' ? 'My answer came back garbled. Try asking again, maybe in a shorter way.' : 'Something went wrong. Try again.') + (S.aiErr ? '\n\nDetails: ' + S.aiErr : '')});
+    if(c === 'daily_limit') chatPush({role:'ai', text: dailyLimitText()});
+    else if(c !== 'cancelled') chatPush({role:'ai', text: (c === 'appcheck' ? 'Firebase App Check rejected the Assistant\'s request.' : c === 'ai_off' ? 'The Assistant isn\'t switched on in Firebase yet. Try again in a few minutes.' : c === 'paused' ? 'The Assistant is paused because its budget is used up. Everything else works as usual, and you can still make changes by hand.' : c === 'rate_limited' ? 'The Assistant is busy right now. Try again in a minute.' : c === 'invalid_json' ? 'My answer came back garbled. Try asking again, maybe in a shorter way.' : 'Something went wrong. Try again.') + (S.aiErr ? '\n\nDetails: ' + S.aiErr : '')});
   }finally{ C.busy = false; saveChat(); render(); scrollChat(); const i = document.getElementById('chat-input'); if(i) i.focus(); }
 }
 
@@ -345,6 +346,7 @@ In "set", include only the fields you change. Use "oven": null to stop a step us
 }
 function aiErrText(e){
   const c = e && e.code;
+  if(c === 'daily_limit') return dailyLimitText();
   return (c === 'appcheck' ? 'Firebase App Check rejected the Assistant\'s request.' : c === 'ai_off' ? 'The Assistant isn\'t switched on in Firebase yet. Try again in a few minutes.' : c === 'paused' ? 'The Assistant is paused because its budget is used up. Everything else works as usual, and you can still make changes by hand.' : c === 'rate_limited' ? 'The Assistant is busy right now. Try again in a minute.' : c === 'invalid_json' ? 'The answer came back garbled. Try again.' : 'Something went wrong. Try again.') + (c && c !== 'paused' && S.aiErr ? ' Details: ' + S.aiErr : '');
 }
 async function aiPropose(kind){

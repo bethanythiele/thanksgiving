@@ -1278,7 +1278,7 @@ const FIREBASE_CONFIG = {
 };
 
 const FB_SDK = 'https://www.gstatic.com/firebasejs/12.12.1/';
-const APP_VERSION = 'v59 · Dec 11';
+const APP_VERSION = 'v60 · Dec 11';
 (function(){ // record what App Check pass the AI requests carry (for troubleshooting)
   const f0 = window.fetch;
   if(!f0) return;
@@ -1317,6 +1317,7 @@ function fsAdapter(F, fdb){
       get: async () => { const q = await F.getDocs(F.collection(fdb, path)); return {docs: q.docs.map(wrap), size: q.size, empty: q.empty}; }
     }),
     // The docs in a collection where one field matches, e.g. where('events', 'hostIds', 'array-contains', uid)
+    serverTime: () => F.serverTimestamp(),
     where: async (path, field, op, value) => (await F.getDocs(F.query(F.collection(fdb, path), F.where(field, op, value)))).docs.map(wrap),
     // Drop and re-open the live connection, which makes every listener catch up right away
     kick: async () => { if(F.disableNetwork && F.enableNetwork){ await F.disableNetwork(fdb); await F.enableNetwork(fdb); } },
@@ -1350,6 +1351,7 @@ function geminiSample(){
     const parts = [{text: prompt}];
     for(const f of (opts.images ? Array.from(opts.images) : [])) parts.push({inlineData: {mimeType: f.type || 'image/jpeg', data: await fileB64(f)}});
     let last = null;
+    await aiTicket();
     for(const name of GEMINI_MODELS){
       if(opts.signal && opts.signal.aborted) throw {code:'cancelled'};
       try{
@@ -3004,6 +3006,7 @@ async function readRecipe(){
       : c === 'ai_off' ? 'The Assistant isn\'t switched on in Firebase yet, or Google is still turning it on. Try again in a few minutes, or use the Claude copy-and-paste option.'
       : c === 'appcheck' ? 'Firebase App Check rejected the Assistant\'s request.'
       : c === 'paused' ? 'The Assistant is paused because its budget is used up. You can still add the dish by hand.'
+      : c === 'daily_limit' ? dailyLimitText()
       : c === 'rate_limited' ? 'The Assistant is busy right now. Try again in a minute.'
       : c === 'image_rejected' ? 'That photo couldn\'t be used. Try a clearer JPEG or PNG.'
       : c === 'invalid_json' ? 'The answer came back incomplete. Try again, or paste less text.'
@@ -3372,7 +3375,8 @@ async function chatSend(textArg){
     chatPush(m);
   }catch(e){
     const c = e && e.code;
-    if(c !== 'cancelled') chatPush({role:'ai', text: (c === 'appcheck' ? 'Firebase App Check rejected the Assistant\'s request.' : c === 'ai_off' ? 'The Assistant isn\'t switched on in Firebase yet. Try again in a few minutes.' : c === 'paused' ? 'The Assistant is paused because its budget is used up. Everything else works as usual, and you can still make changes by hand.' : c === 'rate_limited' ? 'The Assistant is busy right now. Try again in a minute.' : c === 'invalid_json' ? 'My answer came back garbled. Try asking again, maybe in a shorter way.' : 'Something went wrong. Try again.') + (S.aiErr ? '\n\nDetails: ' + S.aiErr : '')});
+    if(c === 'daily_limit') chatPush({role:'ai', text: dailyLimitText()});
+    else if(c !== 'cancelled') chatPush({role:'ai', text: (c === 'appcheck' ? 'Firebase App Check rejected the Assistant\'s request.' : c === 'ai_off' ? 'The Assistant isn\'t switched on in Firebase yet. Try again in a few minutes.' : c === 'paused' ? 'The Assistant is paused because its budget is used up. Everything else works as usual, and you can still make changes by hand.' : c === 'rate_limited' ? 'The Assistant is busy right now. Try again in a minute.' : c === 'invalid_json' ? 'My answer came back garbled. Try asking again, maybe in a shorter way.' : 'Something went wrong. Try again.') + (S.aiErr ? '\n\nDetails: ' + S.aiErr : '')});
   }finally{ C.busy = false; saveChat(); render(); scrollChat(); const i = document.getElementById('chat-input'); if(i) i.focus(); }
 }
 
@@ -3452,6 +3456,7 @@ In "set", include only the fields you change. Use "oven": null to stop a step us
 }
 function aiErrText(e){
   const c = e && e.code;
+  if(c === 'daily_limit') return dailyLimitText();
   return (c === 'appcheck' ? 'Firebase App Check rejected the Assistant\'s request.' : c === 'ai_off' ? 'The Assistant isn\'t switched on in Firebase yet. Try again in a few minutes.' : c === 'paused' ? 'The Assistant is paused because its budget is used up. Everything else works as usual, and you can still make changes by hand.' : c === 'rate_limited' ? 'The Assistant is busy right now. Try again in a minute.' : c === 'invalid_json' ? 'The answer came back garbled. Try again.' : 'Something went wrong. Try again.') + (c && c !== 'paused' && S.aiErr ? ' Details: ' + S.aiErr : '');
 }
 async function aiPropose(kind){
@@ -4275,7 +4280,7 @@ function route(){
 /* Moving between events, or between an event and home, starts the page fresh: no listener or draft carries over */
 function goRoute(hash){ location.hash = hash; location.reload(); }
 function scopedDb(base, prefix){
-  return {doc: p => base.doc(prefix + p), collection: p => base.collection(prefix + p),
+  return {doc: p => base.doc(prefix + p), collection: p => base.collection(prefix + p), serverTime: base.serverTime,
     serverGet: base.serverGet ? p => base.serverGet(prefix + p) : null, kick: base.kick};
 }
 function showPage(page){ S.page = page; S.ready = true; closeModal(); render(); window.scrollTo(0, 0); }
@@ -4449,6 +4454,24 @@ function hostIdentity(){
   lsSet(meStore(), S.me);
   if(!S.people[S.me.key]) savePerson(S.me.key, {name: S.me.name, role: 'host', joinedAt: Date.now()});
 }
+
+/* ---- the Assistant's daily cap: each request is counted in ai/<uid> first (the rules cap it per day:
+   200 for hosts, 30 for guests). If counting fails for any other reason, like being offline, the request goes ahead. */
+const AI_DAILY = {host: 200, guest: 30};
+async function aiTicket(){
+  if(!S.eid || !db || !db.serverTime || !S.uid) return;
+  const path = 'ai/' + S.uid;
+  let cur = null; try{ const s = await db.doc(path).get(); cur = s.exists ? s.data() : null; }catch(e){}
+  const ms = cur && cur.at ? (cur.at.toMillis ? cur.at.toMillis() : Number(cur.at)) : 0;
+  const sameDay = !!cur && Math.floor(ms / 864e5) === Math.floor(Date.now() / 864e5);
+  const tries = cur ? (sameDay ? [cur.n + 1, 1] : [1, cur.n + 1]) : [1];   // the second guess covers a phone clock on the other side of midnight (UTC)
+  for(const n of tries){
+    try{ await db.doc(path).set({at: db.serverTime(), n}); return; }
+    catch(e){ if(!(e && e.code === 'permission-denied')) return; }
+  }
+  throw {code: 'daily_limit'};
+}
+const dailyLimitText = () => `You've used today's ${S.hostUser ? AI_DAILY.host : AI_DAILY.guest} Assistant requests. They start again tomorrow. You can still make changes by hand.`;
 
 /* ---- invite links */
 async function openInvite(eid, token){

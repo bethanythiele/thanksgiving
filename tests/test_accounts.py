@@ -164,6 +164,34 @@ class Accounts(AppTest):
         app.run("S.landingRole = 'host'; render();")
         self.assertEqual(app.js("document.querySelectorAll('input[name=role]:checked').length"), 0)
 
+    # ---- the Assistant's daily cap
+    def ask(self, app):
+        return app.page.evaluate("""async () => { try { await geminiSample().json('hi'); return 'ok'; } catch (e) { return {code: e.code, text: aiErrText(e)}; } }""")
+
+    def test_each_assistant_request_is_counted_for_the_person_asking(self):
+        app = self.open(HELPER, PHONE)
+        app.stub_ai({'ok': True})
+        self.assertEqual(self.ask(app), 'ok')
+        self.assertEqual(self.ask(app), 'ok')
+        self.assertEqual(app.stored('ai/h1')['n'], 2)
+        self.assertIsNone(app.stored('ai/local-fig'))
+
+    def test_a_new_day_starts_the_count_again(self):
+        yesterday = "(() => { const mk = window.__mkStore; window.__mkStore = () => { const s = mk(); s['events/ev1/ai/h1'] = {at: Date.now() - 864e5, n: 30}; return s; }; })();"
+        app = self.open(HELPER, PHONE, yesterday)
+        app.stub_ai({'ok': True})
+        self.assertEqual(self.ask(app), 'ok')
+        self.assertEqual(app.stored('ai/h1')['n'], 1)
+
+    def test_when_the_days_requests_are_used_up_the_assistant_says_so(self):
+        capped = "window.__fakeDeny = p => p.startsWith('events/ev1/ai/');"   # the rules refuse the count
+        app = self.open(HOST, WEB, capped)
+        app.stub_ai({'ok': True})
+        r = self.ask(app)
+        self.assertEqual(r['code'], 'daily_limit')
+        self.assertTrue(r['text'].startswith("You've used today's 200 Assistant requests"), r['text'])
+        self.assertIsNone(app.js("window.__lastPrompt || null"))    # nothing was sent
+
     # ---- moving Thanksgiving 2026 into an account
     def test_moving_the_old_thanksgiving_plan_into_an_event(self):
         legacy = "window.__extraStore = () => window.__mkSeed();"   # the seeded dinner, at the top level like before events

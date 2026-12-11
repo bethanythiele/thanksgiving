@@ -29,7 +29,7 @@ function route(){
 /* Moving between events, or between an event and home, starts the page fresh: no listener or draft carries over */
 function goRoute(hash){ location.hash = hash; location.reload(); }
 function scopedDb(base, prefix){
-  return {doc: p => base.doc(prefix + p), collection: p => base.collection(prefix + p),
+  return {doc: p => base.doc(prefix + p), collection: p => base.collection(prefix + p), serverTime: base.serverTime,
     serverGet: base.serverGet ? p => base.serverGet(prefix + p) : null, kick: base.kick};
 }
 function showPage(page){ S.page = page; S.ready = true; closeModal(); render(); window.scrollTo(0, 0); }
@@ -203,6 +203,24 @@ function hostIdentity(){
   lsSet(meStore(), S.me);
   if(!S.people[S.me.key]) savePerson(S.me.key, {name: S.me.name, role: 'host', joinedAt: Date.now()});
 }
+
+/* ---- the Assistant's daily cap: each request is counted in ai/<uid> first (the rules cap it per day:
+   200 for hosts, 30 for guests). If counting fails for any other reason, like being offline, the request goes ahead. */
+const AI_DAILY = {host: 200, guest: 30};
+async function aiTicket(){
+  if(!S.eid || !db || !db.serverTime || !S.uid) return;
+  const path = 'ai/' + S.uid;
+  let cur = null; try{ const s = await db.doc(path).get(); cur = s.exists ? s.data() : null; }catch(e){}
+  const ms = cur && cur.at ? (cur.at.toMillis ? cur.at.toMillis() : Number(cur.at)) : 0;
+  const sameDay = !!cur && Math.floor(ms / 864e5) === Math.floor(Date.now() / 864e5);
+  const tries = cur ? (sameDay ? [cur.n + 1, 1] : [1, cur.n + 1]) : [1];   // the second guess covers a phone clock on the other side of midnight (UTC)
+  for(const n of tries){
+    try{ await db.doc(path).set({at: db.serverTime(), n}); return; }
+    catch(e){ if(!(e && e.code === 'permission-denied')) return; }
+  }
+  throw {code: 'daily_limit'};
+}
+const dailyLimitText = () => `You've used today's ${S.hostUser ? AI_DAILY.host : AI_DAILY.guest} Assistant requests. They start again tomorrow. You can still make changes by hand.`;
 
 /* ---- invite links */
 async function openInvite(eid, token){

@@ -168,6 +168,7 @@ async function readRecipe(){
       : c === 'ai_off' ? 'The Assistant isn\'t switched on in Firebase yet, or Google is still turning it on. Try again in a few minutes, or use the Claude copy-and-paste option.'
       : c === 'appcheck' ? 'Firebase App Check rejected the Assistant\'s request.'
       : c === 'paused' ? 'The Assistant is paused because its budget is used up. You can still add the dish by hand.'
+      : c === 'daily_limit' ? dailyLimitText()
       : c === 'rate_limited' ? 'The Assistant is busy right now. Try again in a minute.'
       : c === 'image_rejected' ? 'That photo couldn\'t be used. Try a clearer JPEG or PNG.'
       : c === 'invalid_json' ? 'The answer came back incomplete. Try again, or paste less text.'
