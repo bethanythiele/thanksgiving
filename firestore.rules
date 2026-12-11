@@ -1,0 +1,110 @@
+rules_version = '2';
+
+// Sous Crew: who can read and change what.
+//
+// events/{eid}                the event: name, date, owner, hostIds, cohostEmails
+//   invites/{token}           an invite link; the token is the doc id, so knowing the link is what lets you join
+//   members/{uid}             someone who joined through an invite link (hosts are in hostIds instead)
+//   people/{pid}              a name on the plan; pid is "<uid>-<name>" so one phone can be used by a few people
+//   plan/current, tasks/*, submissions/*, meta/rev, chats/*
+//
+// Hosts sign in with Google. Guests sign in without an account (anonymous) and join through an invite link.
+// Only the event's owner adds or removes co-hosts, by email; the co-host accepts after signing in with that email.
+// Top-level plan, tasks, people, submissions, chats and meta are the Thanksgiving 2026 data from before events:
+// readable by hosts signed in with Google, so it can be moved into an event, and never written again.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function viaGoogle() { return signedIn() && request.auth.token.firebase.sign_in_provider == 'google.com'; }
+    function email() {
+      return viaGoogle() && request.auth.token.email_verified == true && request.auth.token.email is string
+        ? request.auth.token.email.lower() : '';
+    }
+    function eventDoc(eid) { return get(/databases/$(database)/documents/events/$(eid)); }
+    function isHost(eid) { return signedIn() && uid() in eventDoc(eid).data.hostIds; }
+    function isMember(eid) { return signedIn() && exists(/databases/$(database)/documents/events/$(eid)/members/$(uid())); }
+    function inEvent(eid) { return isHost(eid) || isMember(eid); }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function shortText(v, n) { return v is string && v.size() <= n; }
+
+    // ---- the event itself
+    function validEvent(d) {
+      return d.keys().hasAll(['name', 'owner', 'hostIds', 'cohostEmails'])
+        && shortText(d.name, 80) && d.name.size() > 0
+        && d.hostIds is list && d.hostIds.size() <= 20
+        && d.cohostEmails is list && d.cohostEmails.size() <= 20
+        && d.owner in d.hostIds;
+    }
+    match /events/{eid} {
+      allow get: if signedIn() && (uid() in resource.data.hostIds || email() in resource.data.cohostEmails || isMember(eid));
+      allow list: if signedIn() && (uid() in resource.data.hostIds || email() in resource.data.cohostEmails);
+      allow create: if viaGoogle() && validEvent(request.resource.data)
+        && request.resource.data.owner == uid() && request.resource.data.hostIds == [uid()]
+        && request.resource.data.cohostEmails == [];
+      allow update: if signedIn() && validEvent(request.resource.data)
+        && request.resource.data.owner == resource.data.owner
+        && (
+          // any host: everything except who hosts
+          (uid() in resource.data.hostIds && !changed().hasAny(['owner', 'hostIds', 'cohostEmails']))
+          // the owner: also invites and removes co-hosts
+          || uid() == resource.data.owner
+          // an invited co-host accepts: moves their own email to their own uid, nothing else
+          || (email() != '' && email() in resource.data.cohostEmails && !(uid() in resource.data.hostIds)
+              && changed().hasOnly(['hostIds', 'cohostEmails'])
+              && request.resource.data.hostIds == resource.data.hostIds.concat([uid()])
+              && request.resource.data.cohostEmails == resource.data.cohostEmails.removeAll([email()]))
+          // a co-host leaves
+          || (uid() in resource.data.hostIds && uid() != resource.data.owner
+              && changed().hasOnly(['hostIds'])
+              && request.resource.data.hostIds == resource.data.hostIds.removeAll([uid()]))
+        );
+      allow delete: if signedIn() && uid() == resource.data.owner;
+
+      // ---- invite links
+      match /invites/{token} {
+        allow get: if signedIn();                       // knowing the token is the permission
+        allow list, create, update, delete: if isHost(eid);
+      }
+
+      // ---- joining
+      match /members/{mid} {
+        allow read: if inEvent(eid);
+        allow create: if signedIn() && (
+          isHost(eid)
+          || (mid == uid() && request.resource.data.keys().hasOnly(['invite', 'at'])
+              && request.resource.data.invite is string
+              && exists(/databases/$(database)/documents/events/$(eid)/invites/$(request.resource.data.invite)))
+        );
+        allow update: if false;
+        allow delete: if isHost(eid) || (signedIn() && mid == uid());
+      }
+
+      // ---- names on the plan
+      match /people/{pid} {
+        allow read: if inEvent(eid);
+        allow create, update: if isHost(eid)
+          || (isMember(eid) && pid.matches(uid() + '-.+') && request.resource.data.role in ['h', 'owner']
+              && shortText(request.resource.data.name, 40));
+        allow delete: if isHost(eid) || (isMember(eid) && pid.matches(uid() + '-.+'));
+      }
+
+      // ---- the Assistant chat is the hosts'
+      match /chats/{cid} {
+        allow read, write: if isHost(eid) || (inEvent(eid) && cid == uid());
+      }
+
+      // ---- the plan, progress, dishes sent to the host, and the change stamp
+      match /{sub}/{doc} {
+        allow read: if sub in ['plan', 'tasks', 'submissions', 'meta'] && inEvent(eid);
+        allow write: if sub in ['plan', 'tasks', 'submissions', 'meta'] && inEvent(eid);
+      }
+    }
+
+    // ---- Thanksgiving 2026, from before events: read-only, for moving it into an event
+    match /{col}/{doc} {
+      allow read: if viaGoogle() && col in ['plan', 'tasks', 'people', 'submissions', 'chats', 'meta'];
+    }
+  }
+}

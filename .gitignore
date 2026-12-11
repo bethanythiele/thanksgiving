@@ -1,2 +1,4 @@
 __pycache__/
 *.pyc
+rules/node_modules/
+rules/*.log
