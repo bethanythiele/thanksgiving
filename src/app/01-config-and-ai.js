@@ -9,7 +9,7 @@ const FIREBASE_CONFIG = {
 };
 
 const FB_SDK = 'https://www.gstatic.com/firebasejs/12.12.1/';
-const APP_VERSION = 'v55 · Dec 10';
+const APP_VERSION = 'v56 · Dec 11';
 (function(){ // record what App Check pass the AI requests carry (for troubleshooting)
   const f0 = window.fetch;
   if(!f0) return;
@@ -27,7 +27,9 @@ const APP_VERSION = 'v55 · Dec 10';
     return f0.apply(this, arguments);
   };
 })();
-const APPCHECK_DEBUG_TOKEN = '96B5F2A4-B412-498A-A1D2-FDA853DD9CA2'; // App Check debug token from Firebase (needed for the AI)
+/* App Check proves AI requests come from this site. The key is a reCAPTCHA Enterprise (Fraud Defense) site key for
+   bethanythiele.github.io; site keys are public by design. It only works on that domain. */
+const APPCHECK_SITE_KEY = '6LeIcEUuAAAAABT1bew67nKJywdmJTKw7-gG7TMg';
 const GEMINI_MODELS = ['gemini-flash-latest', 'gemini-3.5-flash', 'gemini-2.5-flash'];
 let gemini = null;
 function fsAdapter(F, fdb){
@@ -51,12 +53,11 @@ function fsAdapter(F, fdb){
 }
 async function setupGemini(app){
   try{
-    if(APPCHECK_DEBUG_TOKEN && !window.__testGeminiM){
-      self.FIREBASE_APPCHECK_DEBUG_TOKEN = APPCHECK_DEBUG_TOKEN;
+    if(APPCHECK_SITE_KEY && !window.__testGeminiM){
       const AC = await import(FB_SDK + 'firebase-app-check.js');
-      const ac = AC.initializeAppCheck(app, {provider: new AC.CustomProvider({getToken: async () => { throw new Error('Debug token only'); }}), isTokenAutoRefreshEnabled: true});
+      const ac = AC.initializeAppCheck(app, {provider: new AC.ReCaptchaEnterpriseProvider(APPCHECK_SITE_KEY), isTokenAutoRefreshEnabled: true});
       S.appCheck = 'starting';
-      AC.getLimitedUseToken(ac).then(() => { S.appCheck = 'ok'; }, e => { S.appCheck = 'failed'; S.appCheckErr = String((e && e.message) || e).slice(0, 300); });
+      AC.getToken(ac).then(() => { S.appCheck = 'ok'; }, e => { S.appCheck = 'failed'; S.appCheckErr = String((e && e.message) || e).slice(0, 300); });
     }
     const M = window.__testGeminiM || await import(FB_SDK + 'firebase-ai.js');
     gemini = {M, ai: M.getAI(app, {backend: new M.GoogleAIBackend()})};
