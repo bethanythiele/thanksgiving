@@ -1254,7 +1254,7 @@ const FIREBASE_CONFIG = {
 };
 
 const FB_SDK = 'https://www.gstatic.com/firebasejs/12.12.1/';
-const APP_VERSION = 'v56 · Dec 11';
+const APP_VERSION = 'v57 · Dec 11';
 (function(){ // record what App Check pass the AI requests carry (for troubleshooting)
   const f0 = window.fetch;
   if(!f0) return;
@@ -1275,6 +1275,8 @@ const APP_VERSION = 'v56 · Dec 11';
 /* App Check proves AI requests come from this site. The key is a reCAPTCHA Enterprise (Fraud Defense) site key for
    bethanythiele.github.io; site keys are public by design. It only works on that domain. */
 const APPCHECK_SITE_KEY = '6LeIcEUuAAAAABT1bew67nKJywdmJTKw7-gG7TMg';
+/* The AI budget is used up: prepaid credits ran out (HTTP 402) or the monthly spend cap was hit. Trying another model won't help. */
+const AI_PAUSED = /\b402\b|payment required|credits? (are|is) depleted|prepay|spend ?cap|budget/i;
 const GEMINI_MODELS = ['gemini-flash-latest', 'gemini-3.5-flash', 'gemini-2.5-flash'];
 let gemini = null;
 function fsAdapter(F, fdb){
@@ -1335,6 +1337,7 @@ function geminiSample(){
         S.aiErr = msg.slice(0, 400) + (S.appCheckErr ? ' | App Check: ' + S.appCheckErr : S.appCheck ? ' | App Check: ' + S.appCheck : ' | App Check: not set up in this version') + ' | Pass: ' + (S.acHeader || 'unknown') + ' | ' + APP_VERSION;
         if((e && e.code === 'api-not-enabled') || /has not been used in project|SERVICE_DISABLED|API_NOT_ENABLED|it is disabled/i.test(msg)) throw {code:'ai_off', message: msg};
         if(/app ?check/i.test(msg)) throw {code:'appcheck', message: msg};
+        if(AI_PAUSED.test(msg)) throw {code:'paused', message: msg};
       }
     }
     const msg = String((last && last.message) || last);
@@ -2883,7 +2886,8 @@ async function readRecipe(){
     A.error = c === 'cancelled' ? '' : c === 'not_granted' || c === 'sampling_disabled' ? 'Automatic reading isn\'t allowed here. Use the Claude copy-and-paste option or enter it by hand.'
       : c === 'ai_off' ? 'The Assistant isn\'t switched on in Firebase yet, or Google is still turning it on. Try again in a few minutes, or use the Claude copy-and-paste option.'
       : c === 'appcheck' ? 'Firebase App Check rejected the Assistant\'s request.'
-      : c === 'rate_limited' ? 'The Assistant is busy or the free daily limit is used up. Try again in a little while.'
+      : c === 'paused' ? 'The Assistant is paused because its budget is used up. You can still add the dish by hand.'
+      : c === 'rate_limited' ? 'The Assistant is busy right now. Try again in a minute.'
       : c === 'image_rejected' ? 'That photo couldn\'t be used. Try a clearer JPEG or PNG.'
       : c === 'invalid_json' ? 'The answer came back incomplete. Try again, or paste less text.'
       : c === 'prompt_too_large' ? 'That recipe is too long. Paste just the ingredients and instructions.'
@@ -3251,7 +3255,7 @@ async function chatSend(textArg){
     chatPush(m);
   }catch(e){
     const c = e && e.code;
-    if(c !== 'cancelled') chatPush({role:'ai', text: (c === 'appcheck' ? 'Firebase App Check rejected the Assistant\'s request.' : c === 'ai_off' ? 'The Assistant isn\'t switched on in Firebase yet. Try again in a few minutes.' : c === 'rate_limited' ? 'The Assistant is busy or the free daily limit is used up. Try again in a little while.' : c === 'invalid_json' ? 'My answer came back garbled. Try asking again, maybe in a shorter way.' : 'Something went wrong. Try again.') + (S.aiErr ? '\n\nDetails: ' + S.aiErr : '')});
+    if(c !== 'cancelled') chatPush({role:'ai', text: (c === 'appcheck' ? 'Firebase App Check rejected the Assistant\'s request.' : c === 'ai_off' ? 'The Assistant isn\'t switched on in Firebase yet. Try again in a few minutes.' : c === 'paused' ? 'The Assistant is paused because its budget is used up. Everything else works as usual, and you can still make changes by hand.' : c === 'rate_limited' ? 'The Assistant is busy right now. Try again in a minute.' : c === 'invalid_json' ? 'My answer came back garbled. Try asking again, maybe in a shorter way.' : 'Something went wrong. Try again.') + (S.aiErr ? '\n\nDetails: ' + S.aiErr : '')});
   }finally{ C.busy = false; saveChat(); render(); scrollChat(); const i = document.getElementById('chat-input'); if(i) i.focus(); }
 }
 
@@ -3331,7 +3335,7 @@ In "set", include only the fields you change. Use "oven": null to stop a step us
 }
 function aiErrText(e){
   const c = e && e.code;
-  return (c === 'appcheck' ? 'Firebase App Check rejected the Assistant\'s request.' : c === 'ai_off' ? 'The Assistant isn\'t switched on in Firebase yet. Try again in a few minutes.' : c === 'rate_limited' ? 'The Assistant is busy or the free daily limit is used up. Try again in a little while.' : c === 'invalid_json' ? 'The answer came back garbled. Try again.' : 'Something went wrong. Try again.') + (c && S.aiErr ? ' Details: ' + S.aiErr : '');
+  return (c === 'appcheck' ? 'Firebase App Check rejected the Assistant\'s request.' : c === 'ai_off' ? 'The Assistant isn\'t switched on in Firebase yet. Try again in a few minutes.' : c === 'paused' ? 'The Assistant is paused because its budget is used up. Everything else works as usual, and you can still make changes by hand.' : c === 'rate_limited' ? 'The Assistant is busy right now. Try again in a minute.' : c === 'invalid_json' ? 'The answer came back garbled. Try again.' : 'Something went wrong. Try again.') + (c && c !== 'paused' && S.aiErr ? ' Details: ' + S.aiErr : '');
 }
 async function aiPropose(kind){
   const d = S.draft; if(!d || d.kind !== 'recipe') return;

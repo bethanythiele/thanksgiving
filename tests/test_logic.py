@@ -146,6 +146,30 @@ class PlanLogic(unittest.TestCase):
             const x = rebaseDraft(base, mine, theirs); return [!!T(x.plan, 't-new-mine'), !!T(x.plan, 't-new-theirs'), !!T(x.plan, 't-blanch'), x.clashes];""")
         self.assertEqual(r, [True, True, False, []])
 
+    # --- when the AI budget runs out, people get a plain message, not an error dump
+    def test_ai_budget_used_up_reads_as_paused(self):
+        r = self.app.page.evaluate("""async () => {
+            const keep = gemini.M.getGenerativeModel; let tries = 0;
+            gemini.M.getGenerativeModel = () => ({generateContent: async () => { tries++; throw new Error('[402 Payment Required] Your prepayment credits are depleted.'); }});
+            try { await geminiSample().json('hi'); return 'no error'; }
+            catch (e) { return {code: e.code, tries, text: aiErrText(e)}; }
+            finally { gemini.M.getGenerativeModel = keep; }
+        }""")
+        self.assertEqual(r['code'], 'paused')
+        self.assertEqual(r['tries'], 1)
+        self.assertTrue(r['text'].startswith('The Assistant is paused'), r['text'])
+        self.assertNotIn('Details', r['text'])
+
+    def test_ai_rate_limit_still_reads_as_busy(self):
+        r = self.app.page.evaluate("""async () => {
+            const keep = gemini.M.getGenerativeModel;
+            gemini.M.getGenerativeModel = () => ({generateContent: async () => { throw new Error('[429 Too Many Requests] RESOURCE_EXHAUSTED'); }});
+            try { await geminiSample().json('hi'); return 'no error'; }
+            catch (e) { return e.code; }
+            finally { gemini.M.getGenerativeModel = keep; }
+        }""")
+        self.assertEqual(r, 'rate_limited')
+
 
 if __name__ == '__main__':
     unittest.main()

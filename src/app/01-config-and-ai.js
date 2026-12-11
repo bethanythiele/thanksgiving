@@ -9,7 +9,7 @@ const FIREBASE_CONFIG = {
 };
 
 const FB_SDK = 'https://www.gstatic.com/firebasejs/12.12.1/';
-const APP_VERSION = 'v56 · Dec 11';
+const APP_VERSION = 'v57 · Dec 11';
 (function(){ // record what App Check pass the AI requests carry (for troubleshooting)
   const f0 = window.fetch;
   if(!f0) return;
@@ -30,6 +30,8 @@ const APP_VERSION = 'v56 · Dec 11';
 /* App Check proves AI requests come from this site. The key is a reCAPTCHA Enterprise (Fraud Defense) site key for
    bethanythiele.github.io; site keys are public by design. It only works on that domain. */
 const APPCHECK_SITE_KEY = '6LeIcEUuAAAAABT1bew67nKJywdmJTKw7-gG7TMg';
+/* The AI budget is used up: prepaid credits ran out (HTTP 402) or the monthly spend cap was hit. Trying another model won't help. */
+const AI_PAUSED = /\b402\b|payment required|credits? (are|is) depleted|prepay|spend ?cap|budget/i;
 const GEMINI_MODELS = ['gemini-flash-latest', 'gemini-3.5-flash', 'gemini-2.5-flash'];
 let gemini = null;
 function fsAdapter(F, fdb){
@@ -90,6 +92,7 @@ function geminiSample(){
         S.aiErr = msg.slice(0, 400) + (S.appCheckErr ? ' | App Check: ' + S.appCheckErr : S.appCheck ? ' | App Check: ' + S.appCheck : ' | App Check: not set up in this version') + ' | Pass: ' + (S.acHeader || 'unknown') + ' | ' + APP_VERSION;
         if((e && e.code === 'api-not-enabled') || /has not been used in project|SERVICE_DISABLED|API_NOT_ENABLED|it is disabled/i.test(msg)) throw {code:'ai_off', message: msg};
         if(/app ?check/i.test(msg)) throw {code:'appcheck', message: msg};
+        if(AI_PAUSED.test(msg)) throw {code:'paused', message: msg};
       }
     }
     const msg = String((last && last.message) || last);
