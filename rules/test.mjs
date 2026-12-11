@@ -2,7 +2,7 @@
 import { test, before, after, beforeEach } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, getDocs } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, getDocs, serverTimestamp, Timestamp } from 'firebase/firestore';
 
 let env;
 const google = (uid, email) => env.authenticatedContext(uid, {email, email_verified: true, firebase: {sign_in_provider: 'google.com'}}).firestore();
@@ -204,4 +204,34 @@ test('the old top-level data can be read by a Google host to move it, and never 
   await assertFails(setDoc(doc(bethany(), 'tasks/t1'), {done: true}));
   await assertFails(deleteDoc(doc(bethany(), 'people/local-fig-bethany')));
   await assertFails(setDoc(doc(bethany(), 'anything/x'), {a: 1}));
+});
+
+// ---- Assistant requests per person per day
+test('each Assistant request counts up by one, stamped by the server', async () => {
+  const db = sam();
+  await assertSucceeds(setDoc(doc(db, 'events/ev1/ai/sam'), {at: serverTimestamp(), n: 1}));
+  await assertSucceeds(setDoc(doc(db, 'events/ev1/ai/sam'), {at: serverTimestamp(), n: 2}));
+  await assertFails(setDoc(doc(db, 'events/ev1/ai/sam'), {at: serverTimestamp(), n: 2}));
+  await assertFails(setDoc(doc(db, 'events/ev1/ai/sam'), {at: serverTimestamp(), n: 1}));
+  await assertFails(setDoc(doc(db, 'events/ev1/ai/sam'), {at: serverTimestamp(), n: 9}));
+  await assertFails(setDoc(doc(db, 'events/ev1/ai/sam'), {at: Timestamp.fromMillis(Date.now() - 864e5), n: 3}));
+  await assertFails(setDoc(doc(db, 'events/ev1/ai/sam'), {at: serverTimestamp(), n: 3, extra: true}));
+  await assertFails(setDoc(doc(db, 'events/ev1/ai/bethany'), {at: serverTimestamp(), n: 1}));
+  await assertFails(setDoc(doc(stranger(), 'events/ev1/ai/mallory'), {at: serverTimestamp(), n: 1}));
+  await assertFails(getDoc(doc(stranger(), 'events/ev1/ai/sam')));
+  await assertSucceeds(getDoc(doc(bethany(), 'events/ev1/ai/sam')));
+});
+
+test('guests get 30 Assistant requests a day and hosts 200, starting again the next day', async () => {
+  await env.withSecurityRulesDisabled(async ctx => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'events/ev1/ai/sam'), {at: Timestamp.now(), n: 30});
+    await setDoc(doc(db, 'events/ev1/ai/bethany'), {at: Timestamp.now(), n: 30});
+    await setDoc(doc(db, 'events/ev1/members/sam2'), {invite: 'tok-good', at: 1});
+    await setDoc(doc(db, 'events/ev1/ai/sam2'), {at: Timestamp.fromMillis(Date.now() - 2 * 864e5), n: 30});
+  });
+  await assertFails(setDoc(doc(sam(), 'events/ev1/ai/sam'), {at: serverTimestamp(), n: 31}));
+  await assertSucceeds(setDoc(doc(bethany(), 'events/ev1/ai/bethany'), {at: serverTimestamp(), n: 31}));
+  await assertFails(setDoc(doc(guest('sam2'), 'events/ev1/ai/sam2'), {at: serverTimestamp(), n: 31}));
+  await assertSucceeds(setDoc(doc(guest('sam2'), 'events/ev1/ai/sam2'), {at: serverTimestamp(), n: 1}));
 });

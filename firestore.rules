@@ -10,6 +10,7 @@ rules_version = '2';
 //
 // Hosts sign in with Google. Guests sign in without an account (anonymous) and join through an invite link.
 // Only the event's owner adds or removes co-hosts, by email; the co-host accepts after signing in with that email.
+// Each person's Assistant requests are counted per day (ai/{uid}) and capped: 200 for hosts, 30 for guests.
 // Top-level plan, tasks, people, submissions, chats and meta are the Thanksgiving 2026 data from before events:
 // readable by hosts signed in with Google, so it can be moved into an event, and never written again.
 service cloud.firestore {
@@ -28,6 +29,16 @@ service cloud.firestore {
     function inEvent(eid) { return isHost(eid) || isMember(eid); }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
     function shortText(v, n) { return v is string && v.size() <= n; }
+    function utcDay(t) { return math.floor(t.toMillis() / 86400000); }
+    // One Assistant request: the count goes up by one (or starts again at 1 on a new UTC day), stamped with the
+    // server's clock, and stops at the day's cap. The app records each request here before sending it.
+    function aiUse(eid) {
+      let d = request.resource.data;
+      let fresh = resource == null || utcDay(resource.data.at) < utcDay(request.time);
+      return d.keys().hasOnly(['at', 'n']) && d.at == request.time
+        && d.n == (fresh ? 1 : resource.data.n + 1)
+        && d.n <= (isHost(eid) ? 200 : 30);
+    }
 
     // ---- the event itself
     function validEvent(d) {
@@ -88,6 +99,12 @@ service cloud.firestore {
           || (isMember(eid) && pid.matches(uid() + '-.+') && request.resource.data.role in ['h', 'owner']
               && shortText(request.resource.data.name, 40));
         allow delete: if isHost(eid) || (isMember(eid) && pid.matches(uid() + '-.+'));
+      }
+
+      // ---- Assistant requests per person per day
+      match /ai/{who} {
+        allow read: if signedIn() && (who == uid() || isHost(eid));
+        allow create, update: if inEvent(eid) && who == uid() && aiUse(eid);
       }
 
       // ---- the Assistant chat is the hosts'
