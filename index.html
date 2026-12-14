@@ -4672,8 +4672,9 @@ async function openInvite(eid, token){
     try{ await rootDb.doc(`events/${eid}/members/${AUTH.user.uid}`).set({invite: token, at: Date.now()}); }
     catch(e){ return showPage(e && e.code === 'permission-denied' ? 'badInvite' : 'offline'); }
   }
-  // Start the event fresh, as a reload would: nothing from before joining (when it couldn't be read) carries over
-  goRoute('#/e/' + eid);
+  history.replaceState(null, '', '#/e/' + eid);
+  S.page = null; S.ready = false;
+  return openEvent(eid);
 }
 /* The event's invite link: the one it already has, or a new one the first time a host asks */
 async function inviteLink(){

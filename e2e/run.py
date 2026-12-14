@@ -96,6 +96,7 @@ def guest_joins_with_the_link(page):
     ready_on(page, '#/e/ev1')
     page.wait_for_function("S.view === 'landing'", timeout=10000)
     assert page.evaluate("sessionStorage.getItem('sc-retried')") is None, 'the app had to reload itself to finish loading'
+    print('   joined in-page; S.conn =', page.evaluate('S.conn'), 'tasks', page.evaluate('Object.keys(S.tasks).length'))
     uid = page.evaluate('AUTH.user.uid')
     assert get(f'events/ev1/members/{uid}'), 'no membership was saved'
     page.fill('#land-name', 'Riley')
