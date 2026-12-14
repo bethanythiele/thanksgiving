@@ -113,6 +113,7 @@ def guest_joins_with_the_link(page):
 def guest_comes_back_later(page):
     page.goto(f'{APP}#/join/ev1/{INVITE}')
     ready_on(page, '#/e/ev1')
+    page.wait_for_function("S.view === 'landing'", timeout=10000)   # the fresh load after joining has finished
     page.goto(f'{APP}#/e/ev1')
     page.reload()
     ready_on(page, '#/e/ev1')
