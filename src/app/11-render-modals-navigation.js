@@ -105,7 +105,7 @@ function openModal(kind, id){
     m.innerHTML = `<div class="scrim drawer" data-act="scrim"><div class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="dlg-h" tabindex="-1">
       <div class="drawer-top"><span class="grabber" aria-hidden="true"></span><button class="drawer-close" data-act="close" aria-label="Close menu">${IC.x}</button></div>
       <div class="drawer-me"><div class="avatar" aria-hidden="true">${esc((S.me && S.me.name || '?').slice(0,1).toUpperCase())}</div><div><b id="dlg-h">${esc(S.me ? S.me.name : 'Menu')}</b><span>${mm ? 'Host' : role === 'owner' ? 'Dish owner' : 'Helper'}</span></div>
-        <button class="drawer-switch" data-act="switch"><span class="ds-ico" aria-hidden="true">${IC.swap}</span>Switch user</button></div>
+        <button class="drawer-switch" data-act="switch" aria-label="Switch user" title="Switch user"><span class="ds-ico" aria-hidden="true">${IC.swap}</span></button></div>
       ${rh}
       ${items ? `<div class="menu-sec">${evName ? `<p class="menu-lbl">${esc(evName)}</p>` : ''}<div class="menu">${items}</div></div>` : ''}
       ${lower ? `<div class="menu menu-foot">${lower}</div>` : ''}

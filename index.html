@@ -1003,7 +1003,7 @@ h2 .opt{font-size:var(--fs-caption);font-weight:500;color:var(--muted);margin-le
 .drawer-top{display:flex}
 .drawer-close svg{width:20px;height:20px}
 .drawer-me{grid-template-columns:56px 1fr auto;padding-bottom:22px;border-bottom:1px solid rgba(248,248,248,.7)}
-.drawer-switch{display:grid;justify-items:center;gap:4px;border:0;background:none;color:var(--white);font:inherit;font-size:var(--fs-caption);text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:0}
+.drawer-switch{display:grid;place-items:center;border:0;background:none;color:var(--white);cursor:pointer;padding:0;border-radius:14px}
 .ds-ico{width:46px;height:46px;border-radius:14px;border:2px solid var(--cream);display:grid;place-items:center}
 .ds-ico svg{width:24px;height:24px}
 .menu-sec{display:grid;gap:4px}
@@ -1024,7 +1024,6 @@ h2 .opt{font-size:var(--fs-caption);font-weight:500;color:var(--muted);margin-le
   .drawer-me{grid-template-columns:48px 1fr auto;padding:14px 52px 22px 0;margin-bottom:22px}
   .drawer-me .avatar{width:48px;height:48px}
   .drawer-me b{font-size:var(--fs-heading)}
-  .drawer-switch{grid-auto-flow:row;font-size:var(--fs-micro)}
   .ds-ico{width:40px;height:40px;border-radius:12px}
   .rh-row{margin-bottom:22px}
   .menu-sec{gap:12px;padding-bottom:22px}
@@ -1413,7 +1412,7 @@ const FIREBASE_CONFIG = {
 };
 
 const FB_SDK = 'https://www.gstatic.com/firebasejs/12.12.1/';
-const APP_VERSION = 'v71 · Dec 13';
+const APP_VERSION = 'v72 · Dec 14';
 (function(){ // record what App Check pass the AI requests carry (for troubleshooting)
   const f0 = window.fetch;
   if(!f0) return;
@@ -4176,7 +4175,7 @@ function openModal(kind, id){
     m.innerHTML = `<div class="scrim drawer" data-act="scrim"><div class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="dlg-h" tabindex="-1">
       <div class="drawer-top"><span class="grabber" aria-hidden="true"></span><button class="drawer-close" data-act="close" aria-label="Close menu">${IC.x}</button></div>
       <div class="drawer-me"><div class="avatar" aria-hidden="true">${esc((S.me && S.me.name || '?').slice(0,1).toUpperCase())}</div><div><b id="dlg-h">${esc(S.me ? S.me.name : 'Menu')}</b><span>${mm ? 'Host' : role === 'owner' ? 'Dish owner' : 'Helper'}</span></div>
-        <button class="drawer-switch" data-act="switch"><span class="ds-ico" aria-hidden="true">${IC.swap}</span>Switch user</button></div>
+        <button class="drawer-switch" data-act="switch" aria-label="Switch user" title="Switch user"><span class="ds-ico" aria-hidden="true">${IC.swap}</span></button></div>
       ${rh}
       ${items ? `<div class="menu-sec">${evName ? `<p class="menu-lbl">${esc(evName)}</p>` : ''}<div class="menu">${items}</div></div>` : ''}
       ${lower ? `<div class="menu menu-foot">${lower}</div>` : ''}
