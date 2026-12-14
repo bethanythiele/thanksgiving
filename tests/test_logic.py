@@ -164,25 +164,33 @@ class PlanLogic(unittest.TestCase):
 
     # ---- the Assistant's dish, fitted into the plan by the app (fitDish)
     FIT = """
-        window.__dish = (tasks) => {
-          const d = draftFromAI({name: 'Test dish', short: 'Test', tasks});
+        window.__dish = (tasks, serve) => {
+          // steps say whether they're hands-on; these tests leave that out unless they're about it
+          tasks = tasks.map(t => Object.assign({active: false}, t));
+          const d = draftFromAI(Object.assign({name: 'Test dish', short: 'Test', tasks}, serve ? {serve} : {}));
+          window.__last = d;
           const mine = d.plan.tasks.filter(t => t.r === d.recipeId), by = {};
           mine.forEach(t => by[t.id] = t.title);
           const issues = planIssues(d.plan).filter(i => i.ids.some(id => mine.some(t => t.id === id))).map(i => i.text);
           return {steps: mine.map(t => [t.title, t.day, t.t, (t.needs || []).map(id => by[id]).sort()]), issues};
         };"""
 
-    def dish(self, tasks):
-        return self.js(self.FIT + "return __dish(%s);" % json.dumps(tasks))
+    def dish(self, tasks, serve=None):
+        return self.js(self.FIT + "return __dish(%s, %s);" % (json.dumps(tasks), json.dumps(serve)))
 
-    def test_a_dish_timed_right_keeps_the_assistants_times_and_waits(self):
+    def ends(self):
+        # when each of the last test dish's steps ends, in minutes from midnight on its own day, with its day
+        return self.js("const p = __last.plan; return p.tasks.filter(t => t.r === __last.recipeId).map(t => [t.title, dayOf(endOf(p, t)), hm(endOf(p, t))]);")
+
+    def test_a_hot_dish_is_timed_to_finish_at_dinner_keeping_its_waits(self):
         r = self.dish([
             {'title': 'Cook rice', 'who': 'mm', 'day': 0, 't': '16:00', 'dur': 45, 'after': []},
             {'title': 'Simmer broth', 'who': 'mm', 'day': 0, 't': '16:15', 'dur': 20, 'after': []},
             {'title': 'Poach cod', 'who': 'mm', 'day': 0, 't': '16:35', 'dur': 10, 'after': ['Simmer broth']},
             {'title': 'Plate', 'who': 'mm', 'day': 0, 't': '16:45', 'dur': 5, 'after': ['Poach cod', 'Cook rice']}])
-        self.assertEqual(r['steps'], [['Cook rice', 0, '16:00', []], ['Simmer broth', 0, '16:15', []],
-                                      ['Poach cod', 0, '16:35', ['Simmer broth']], ['Plate', 0, '16:45', ['Cook rice', 'Poach cod']]])
+        # dinner is 17:00: plating ends then, and everything before it ends as each next step starts
+        self.assertEqual(r['steps'], [['Cook rice', 0, '16:10', []], ['Simmer broth', 0, '16:25', []],
+                                      ['Poach cod', 0, '16:45', ['Simmer broth']], ['Plate', 0, '16:55', ['Cook rice', 'Poach cod']]])
         self.assertEqual(r['issues'], [])
 
     def test_steps_timed_before_what_they_wait_for_are_fixed_by_the_app(self):
@@ -190,7 +198,7 @@ class PlanLogic(unittest.TestCase):
             {'title': 'Simmer broth', 'who': 'mm', 'day': 0, 't': '16:20', 'dur': 20, 'after': []},
             {'title': 'Poach cod', 'who': 'mm', 'day': 0, 't': '16:30', 'dur': 10, 'after': ['Simmer broth']},
             {'title': 'Plate', 'who': 'mm', 'day': 0, 't': '16:45', 'dur': 5, 'after': ['Poach cod']}])
-        self.assertEqual(r['steps'], [['Simmer broth', 0, '16:10', []], ['Poach cod', 0, '16:30', ['Simmer broth']], ['Plate', 0, '16:45', ['Poach cod']]])
+        self.assertEqual(r['steps'], [['Simmer broth', 0, '16:25', []], ['Poach cod', 0, '16:45', ['Simmer broth']], ['Plate', 0, '16:55', ['Poach cod']]])
         self.assertEqual(r['issues'], [])
 
     def test_a_dish_that_would_finish_after_dinner_is_moved_earlier(self):
@@ -221,11 +229,98 @@ class PlanLogic(unittest.TestCase):
         self.assertEqual(sorted(len(s[3]) for s in r['steps']), [0, 1])
         self.assertEqual(r['issues'], [])
 
-    def test_a_step_that_needs_more_burners_than_the_stove_has_stays_put_and_is_flagged(self):
+    def test_a_step_that_needs_more_burners_than_the_stove_has_is_flagged(self):
         n = self.js("return S.plan.kitchen.burners;")
         r = self.dish([{'title': 'Huge boil', 'who': 'mm', 'day': 0, 't': '10:00', 'dur': 20, 'after': [], 'uses': {'burner': n + 1}}])
-        self.assertEqual(r['steps'][0][2], '10:00')
         self.assertEqual(len(r['issues']), 1)
+        self.assertIn('burner', r['issues'][0].lower())
+
+    def test_a_dessert_served_after_dinner_is_ready_then_and_isnt_late(self):
+        r = self.dish([{'title': 'Bake cobbler', 'who': 'mm', 'day': 0, 't': '15:00', 'dur': 15, 'after': []}],
+                      {'when': 'after', 'why': 'Best warm'})
+        dz = self.js("const p = __last.plan; return [hm(dinnerAt(p) + serveTimes(p).after * 60000), plannedFinish(p) === dinnerAt(p)];")
+        self.assertEqual(self.ends()[0][2], dz[0])
+        self.assertTrue(dz[1])
+        self.assertEqual(r['issues'], [])
+
+    def test_drinks_served_before_dinner_are_ready_when_people_arrive(self):
+        self.dish([{'title': 'Mix punch', 'who': 'mm', 'day': 0, 't': '12:00', 'dur': 10, 'after': []}], {'when': 'before'})
+        want = self.js("const p = __last.plan; return hm(dinnerAt(p) - serveTimes(p).before * 60000);")
+        self.assertEqual(self.ends()[0][2], want)
+
+    def test_a_dish_made_the_day_before_is_done_that_evening(self):
+        self.dish([{'title': 'Make pie', 'who': 'mm', 'day': 0, 't': '12:00', 'dur': 30, 'after': []}], {'when': 'ahead', 'ahead': 'day'})
+        self.assertEqual(self.ends()[0][1:], [-1, '20:00'])
+
+    def test_a_dish_made_that_morning_is_done_by_noon(self):
+        self.dish([{'title': 'Make slaw', 'who': 'mm', 'day': 0, 't': '15:00', 'dur': 20, 'after': []}], {'when': 'ahead', 'ahead': 'morning'})
+        self.assertEqual(self.ends()[0][1:], [0, '12:00'])
+
+    def test_a_step_that_has_to_chill_leaves_that_time_before_the_next(self):
+        self.dish([
+            {'title': 'Make dough', 'who': 'mm', 'day': 0, 't': '12:00', 'dur': 15, 'after': [], 'rest': 60, 'wait': True},
+            {'title': 'Roll and bake', 'who': 'mm', 'day': 0, 't': '13:00', 'dur': 20, 'after': ['Make dough']}])
+        gap = self.js("const p = __last.plan, [a, b] = p.tasks.filter(t => t.r === __last.recipeId); return (sched(p, b) - endOf(p, a)) / 60000;")
+        self.assertEqual(gap, 60)
+
+    def test_make_ahead_prep_stays_on_the_day_the_assistant_chose(self):
+        r = self.dish([
+            {'title': 'Make stock', 'who': 'mm', 'day': -1, 't': '14:00', 'dur': 60, 'after': []},
+            {'title': 'Make gravy', 'who': 'mm', 'day': 0, 't': '16:00', 'dur': 15, 'after': ['Make stock']}])
+        self.assertEqual(r['steps'][0][1:3], [-1, '14:00'])
+        self.assertEqual(r['steps'][1][1], 0)
+
+    def test_nothing_is_timed_for_the_middle_of_the_night(self):
+        # a long chain that would start before 7 AM carries on from the evening before
+        r = self.dish([
+            {'title': 'Brine', 'who': 'mm', 'day': 0, 't': '06:00', 'dur': 20, 'after': [], 'rest': 600},
+            {'title': 'Roast', 'who': 'mm', 'day': 0, 't': '16:00', 'dur': 30, 'after': ['Brine']}])
+        brine = self.js("const p = __last.plan, t = p.tasks.find(t => t.r === __last.recipeId && t.title === 'Brine'); return [dayNum(t.day), t.t];")
+        self.assertTrue(brine[0] == -1 and '07:00' <= brine[1] <= '21:40', brine)
+
+    def test_one_cook_doesnt_get_two_hands_on_steps_at_once(self):
+        busy = self.js("""const t = {id: 'zz-hands', r: S.plan.recipeOrder[0], who: 'mm', day: 0, t: hm(dinnerAt(S.plan) - 20 * 60000), dur: 20, active: true, title: 'Carve'};
+            S.plan.tasks.push(t); return t.t;""")
+        r = self.dish([{'title': 'Fry shallots', 'who': 'mm', 'day': 0, 't': busy, 'dur': 10, 'after': [], 'active': True}])
+        self.assertLess(r['steps'][0][2], busy)
+        r = self.dish([{'title': 'Simmer sauce', 'who': 'mm', 'day': 0, 't': busy, 'dur': 10, 'after': [], 'active': False}])
+        self.assertGreaterEqual(r['steps'][0][2], busy)
+
+    def test_changing_when_a_dish_is_served_moves_its_steps(self):
+        self.dish([
+            {'title': 'Make filling', 'who': 'mm', 'day': 0, 't': '13:00', 'dur': 20, 'after': []},
+            {'title': 'Bake pie', 'who': 'mm', 'day': 0, 't': '14:00', 'dur': 30, 'after': ['Make filling']}])
+        r = self.js("""const p = __last.plan, k = __last.recipeId; setServe(p, k, {when: 'ahead', ahead: 'day'});
+            return [p.recipes[k].serve, p.tasks.filter(t => t.r === k).map(t => [dayNum(t.day), hm(endOf(p, t))])];""")
+        self.assertEqual(r[0], {'when': 'ahead', 'ahead': 'day'})
+        self.assertEqual(r[1][1], [-1, '20:00'])
+        self.assertEqual(r[1][0][0], -1)
+
+    def test_what_the_assistant_says_about_serving_is_kept(self):
+        self.dish([{'title': 'Whisk', 'who': 'mm', 'day': 0, 't': '12:00', 'dur': 5, 'after': []}], {'when': 'ahead', 'ahead': 'days2', 'why': 'Flavors deepen'})
+        self.assertEqual(self.js("return __last.plan.recipes[__last.recipeId].serve;"), {'when': 'ahead', 'ahead': 'days2', 'why': 'Flavors deepen'})
+        self.dish([{'title': 'Whisk', 'who': 'mm', 'day': 0, 't': '12:00', 'dur': 5, 'after': []}], {'when': 'whenever'})
+        self.assertIsNone(self.js("return __last.plan.recipes[__last.recipeId].serve || null;"))
+
+    # --- key steps: the few per dish that keep it on time
+    KEYS = """const p = S.plan, km = keyMap(p), per = {};
+        for(const t of p.tasks.filter(t => t.who === 'mm' && !t.final && !t.optional)) (per[t.r] = per[t.r] || []).push(km[t.id]);"""
+
+    def test_every_dish_shows_between_one_and_three_key_steps(self):
+        counts = self.js(self.KEYS + "return Object.values(per).map(a => a.filter(Boolean).length);")
+        self.assertTrue(counts and all(1 <= c <= 3 for c in counts), counts)
+        share = self.js(self.KEYS + "const all = Object.values(per).flat(); return all.filter(Boolean).length / all.length;")
+        self.assertLess(share, 0.5)
+
+    def test_the_hosts_own_choice_of_key_step_wins(self):
+        r = self.js("""const p = S.plan, t = p.tasks.find(t => t.who === 'mm' && !t.final && !t.optional && keyMap(p)[t.id]);
+            t.key = false; KEYC = null; const off = keyMap(p)[t.id]; t.key = true; KEYC = null; const on = keyMap(p)[t.id]; delete t.key; KEYC = null; return [off, on];""")
+        self.assertEqual(r, [False, True])
+
+    def test_the_assistant_no_longer_marks_key_steps(self):
+        self.dish([{'title': 'Sear', 'who': 'mm', 'day': 0, 't': '16:00', 'dur': 10, 'after': [], 'key': True}])
+        self.assertFalse(self.js("return __last.plan.tasks.some(t => t.r === __last.recipeId && 'key' in t);"))
+        self.assertNotIn('"key"', self.js("return recipePrompt('x', false);"))
 
     def test_esc(self):
         self.assertEqual(self.js("return esc(`<img src=x onerror=\"alert(1)\">&'`);"), '&lt;img src=x onerror=&quot;alert(1)&quot;&gt;&amp;&#39;')

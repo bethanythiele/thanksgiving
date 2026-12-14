@@ -264,12 +264,10 @@ class Accounts(AppTest):
         for t in mine:
             self.assertTrue(all(n in ids for n in t.get('needs', [])), t['id'])
             self.assertEqual(t.get('uses', {}).keys() - {'burner'}, set(), t['id'])   # no pots here, so none booked
-        late = {t['id']: t['t'] for t in mine if t['day'] == 0 and t['t'] >= '12:00'}
-        src_late = {t['id']: t['t'] for t in src if t['day'] == 0 and t['t'] >= '12:00'}
-        self.assertTrue(late)
-        for k, v in src_late.items():   # dinner is 30 minutes later here, so its afternoon is too
-            h, m = map(int, v.split(':')); m += 30
-            self.assertEqual(late[k], f'{h + m // 60:02d}:{m % 60:02d}')
+        # dinner here is 5:30 PM: the dish is fitted to finish then
+        ends = [h * 60 + m + t['dur'] for t in mine if t['day'] == 0 for h, m in [map(int, t['t'].split(':'))]]
+        self.assertTrue(17 * 60 + 20 <= max(ends) <= 17 * 60 + 30, max(ends))
+        self.assertEqual(app.js("planIssues(S.plan).filter(i => i.ids.some(id => findTask(S.plan, id) && findTask(S.plan, id).r === 'mash')).length"), 0)
 
     def test_make_this_again_starts_a_new_event_with_the_same_dishes_and_no_progress(self):
         app = self.open(HOST, WEB)

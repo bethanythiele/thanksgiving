@@ -28,7 +28,10 @@ function applyOps(plan, ops, why){
       if(!t.for && !t.due) t.due = [t.day, fromMin(toMin(t.t) + (t.dur||10))];
     }
     if(Array.isArray(f.needs)) t.needs = f.needs.map(find).filter(Boolean).map(x => x.id).filter(x => x !== t.id);
-    if(typeof f.key === 'boolean') t.key = f.key;
+    if(t.who === 'mm'){
+      if(f.rest != null && isFinite(Number(f.rest))) t.rest = clampInt(f.rest, 0, 4320, 0);
+      if(typeof f.active === 'boolean' && !t.oven) t.active = f.active;
+    }
   };
   const when = t => t.who === 'h' ? 'needed by ' + fmtDT(dueOf(plan, t)) : fmtDT(sched(plan, t));
   for(const op of (Array.isArray(ops) ? ops : []).slice(0, 80)){
@@ -151,7 +154,7 @@ function planForAI(plan){
   return JSON.stringify({
     dinner: 'thu ' + plan.dinner,
     kitchen: {ovenSpaces: plan.kitchen.ovenSpots, burners: plan.kitchen.burners, pots: pick(plan.kitchen.pots), tools: pick(plan.kitchen.tools)},
-    recipes: Object.fromEntries(plan.recipeOrder.filter(k => plan.recipes[k]).map(k => [k, plan.recipes[k].name])),
+    recipes: Object.fromEntries(plan.recipeOrder.filter(k => plan.recipes[k]).map(k => { const w = serveTarget(plan, k); return [k, {name: plan.recipes[k].name, readyBy: dayOf(w) + ' ' + hm(w)}]; })),
     tasks: plan.tasks.map(t => {
       const o = {id:t.id, r:t.r, who:t.who, title:t.title};
       if(t.who === 'mm'){ o.day = t.day; o.t = t.final ? plan.dinner : t.t; o.dur = len(t); }
@@ -159,6 +162,7 @@ function planForAI(plan){
       if(t.oven) o.oven = {temp:t.oven.temp, min:t.oven.min, max:t.oven.max, slots:t.oven.slots||1};
       const u = Object.entries(t.uses||{}).filter(([,q]) => q > 0); if(u.length) o.uses = Object.fromEntries(u);
       if(t.needs && t.needs.length) o.needs = t.needs;
+      if(t.rest) o.rest = t.rest; if(t.active != null) o.active = t.active;
       if(t.final) o.final = true; if(t.optional) o.optional = true; if(isKey(plan, t)) o.key = true;
       if(S.tasks[t.id] && S.tasks[t.id].done) o.done = true;
       o.steps = t.steps;
@@ -276,13 +280,14 @@ function planRules(plan){
 - Oven: one temperature at a time, at most ${plan.kitchen.ovenSpots} oven spaces (a sheet pan, casserole dish or pie each take one).
 - Order: a step can't start before the steps it "needs" are done. Helper jobs ("who":"h") are prep for the cook step they are "for" and must be done "before" minutes ahead of it. When you move a cook step earlier, move its helper jobs' "from" earlier too, and delete helper jobs that no longer make sense.
 - Food: if something is made ahead, add the steps it now needs (cool, cover and refrigerate; reheat, with the tool or oven it uses, before serving) and remove steps that no longer make sense.
-- ${daysForAI()} Everything must be ready by dinner (${plan.dinner} on day 0). Don't change steps marked done unless asked.
+- ${daysForAI()} Each dish must be ready by its "readyBy" time: most are served hot at dinner (${plan.dinner} on day 0), some are made ahead, served before dinner or after it. Don't change steps marked done unless asked.
 - Helpers never do oven work, stovetop cooking, tasting or seasoning.
-- Key steps ("key": true in the PLAN) are the ones that push back the oven schedule or dinner if they run late. Protect their times first; move secondary prep around them. ${KEY_RULE} Set "key" on any step you add.
+- Key steps ("key": true in the PLAN) are the ones that make a dish late or hold up the oven if they run late. Protect their times first; move secondary prep around them. The app works out which steps are key, so don't set "key".
+- "rest" is how many minutes a cook step's result must sit (chill, rise, rest, marinate) before the next step can start. "active" is true when the cook has to stay with the step, false when it mostly cooks on its own. One cook can't do two active steps at once.
 - Step text: ${STEP_RULE} Any step you add or rewrite must follow this.`;
 }
-const OPS_SCHEMA = `{"op":"update","id":"step id","why":"short reason","set":{"day":0,"t":"12:30","dur":40,"key":true,"title":"...","steps":["..."],"uses":{"toolId":1},"oven":{"temp":350,"min":30,"max":35,"slots":1,"check":"..."},"from":[-1,"09:00"],"for":{"id":"cook step id","before":10},"needs":["step id"]}},
-  {"op":"add","why":"short reason","task":{"r":"recipe id","who":"mm","day":0,"t":"13:00","dur":20,"key":false,"title":"...","steps":["..."],"uses":{},"oven":null,"needs":["step id"]}},
+const OPS_SCHEMA = `{"op":"update","id":"step id","why":"short reason","set":{"day":0,"t":"12:30","dur":40,"rest":0,"title":"...","steps":["..."],"uses":{"toolId":1},"oven":{"temp":350,"min":30,"max":35,"slots":1,"check":"..."},"from":[-1,"09:00"],"for":{"id":"cook step id","before":10},"needs":["step id"]}},
+  {"op":"add","why":"short reason","task":{"r":"recipe id","who":"mm","day":0,"t":"13:00","dur":20,"rest":0,"active":true,"title":"...","steps":["..."],"uses":{},"oven":null,"needs":["step id"]}},
   {"op":"delete","id":"step id","why":"short reason"}`;
 function recipeText(r){
   if(!r) return '(this dish is new)';

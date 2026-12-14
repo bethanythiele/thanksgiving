@@ -28,23 +28,45 @@ function fromOf(plan, t){
    Chopping, measuring and setting things out are secondary. A step's own "key": true/false (from the Assistant or the
    editor) overrides this. Shown to the host only. */
 let KEYC = null;
-const KEY_TIP = 'Key steps keep dinner on time. If this one runs late, the oven schedule or dinner gets pushed back.';
-const KEY_RULE = `A "key" step is one where running late would push back dinner or the oven schedule: anything that goes in the oven; a step an oven step can't start without (preheating or changing the oven temperature, slicing or assembling what goes in); long stovetop or Instant Pot cooking the meal depends on, like getting the potatoes boiling; and the last steps right before serving. Chopping, peeling, measuring, setting out and other prep are never key. Mark key steps with "key": true.`;
+const KEY_TIP = 'Key steps keep each dish on time. If this one runs late, the dish or the oven schedule gets pushed back.';
+/* Key steps: the few steps per dish that keep it on time. Checked against when each dish should be ready
+   (serveTarget), not just dinner. A step is a candidate when:
+   - it's oven or long (15+ min) stovetop or appliance cooking with little to spare: 15 min, or a quarter of its length
+   - it's the first step of the dish's last stretch, with 10 minutes or less to spare
+   - another dish needs the oven within 20 minutes after it comes out (dinner day)
+   - it starts a wait that can't be rushed (wait: true) and what follows has 30 minutes or less to spare
+   Each dish shows its tightest candidates, up to 3; a dish with none shows its single tightest step, so every dish
+   appears once. The host's own choice (t.key true or false) always wins. */
+const KEY_MAX = 3;
 function keyMap(plan){
   if(KEYC && KEYC.plan === plan) return KEYC.map;
-  const M = 60000, live = plan.tasks.filter(t => !t.final), deps = {}, dz = dinnerAt(plan), memo = {};
-  for(const y of live) for(const id of [...(y.needs || []), ...(y.after ? [y.after.id] : [])]) (deps[id] = deps[id] || []).push(y);
+  const M = 60000, live = plan.tasks.filter(t => !t.final && t.who === 'mm'), by = Object.fromEntries(live.map(t => [t.id, t])), deps = {}, memo = {};
+  for(const y of live) for(const id of [...(y.needs || []), ...(y.after ? [y.after.id] : [])]) if(by[id]) (deps[id] = deps[id] || []).push(y);
   const toolHeat = new Set([BURNER, ...(plan.kitchen.tools || []).filter(x => /instant|pressure|air ?fryer|griddle|slow cook|grill|fryer|rice cooker|toaster/i.test(x.name) || /^(ip|airfryer)$/i.test(x.id)).map(x => x.id)]);
-  const latestEnd = t => { if(memo[t.id] != null) return memo[t.id]; memo[t.id] = dz; let v = dz; for(const y of deps[t.id] || []) if(y.who === 'mm' && !y.optional) v = Math.min(v, latestEnd(y) - len(y)*M); return memo[t.id] = v; };
-  const map = {};
-  for(const t of live){
-    if(t.key === true || t.key === false){ map[t.id] = t.key; continue; }
-    if(t.optional){ map[t.id] = false; continue; }
-    const end = at(t.day, t.t) + len(t)*M, slack = latestEnd(t) - end;
-    const gatesOven = (deps[t.id] || []).some(y => y.oven);
-    const heat = Object.entries(t.uses || {}).some(([k,q]) => q > 0 && toolHeat.has(k));
-    map[t.id] = !!(t.oven || gatesOven || (t.who === 'mm' && dayNum(t.day) === 0 && slack <= 10*M) || (t.who === 'mm' && heat && len(t) >= 15 && slack <= 60*M));
+  const target = rk => plan.recipes[rk] ? serveTarget(plan, rk) : dinnerAt(plan);
+  const latestEnd = t => { if(memo[t.id] != null) return memo[t.id]; memo[t.id] = target(t.r); let v = target(t.r); for(const y of deps[t.id] || []) if(!y.optional) v = Math.min(v, latestEnd(y) - len(y)*M); return memo[t.id] = v; };
+  const slack = t => latestEnd(t) - (sched(plan, t) + len(t)*M);
+  const oven = live.filter(t => t.oven && !t.optional).map(t => ({t, s: sched(plan, t), e: endOf(plan, t)})).sort((a, b) => a.s - b.s);
+  const noSpare = t => !t.optional && slack(t) <= 10*M;
+  const candidate = t => {
+    if(t.optional) return false;
+    const L = len(t)*M, sl = slack(t);
+    const heat = t.oven || (Object.entries(t.uses || {}).some(([k, q]) => q > 0 && toolHeat.has(k)) && L >= 15*M);
+    if(heat && sl <= Math.max(15*M, L / 4)) return true;
+    if(noSpare(t) && !(t.needs || []).some(n => by[n] && noSpare(by[n]))) return true;
+    const i = oven.findIndex(o => o.t === t), next = i >= 0 ? oven[i + 1] : null;
+    if(next && next.t.r !== t.r && dayNum(t.day) === 0 && next.s - oven[i].e <= 20*M) return true;
+    return !!t.wait && (deps[t.id] || []).length > 0 && sl <= 30*M;
+  };
+  const map = {}, recipes = [...new Set(live.map(t => t.r))];
+  for(const rk of recipes){
+    const steps = live.filter(t => t.r === rk && !t.optional), auto = steps.filter(t => t.key !== true && t.key !== false);
+    const rank = (a, b) => slack(a) - slack(b) || len(b) - len(a);
+    let pick = auto.filter(candidate).sort(rank).slice(0, KEY_MAX);
+    if(!pick.length && !steps.some(t => t.key === true)) pick = auto.slice().sort(rank).slice(0, 1);
+    for(const t of steps) map[t.id] = t.key === true ? true : t.key === false ? false : pick.includes(t);
   }
+  for(const t of live) if(map[t.id] == null) map[t.id] = t.key === true;
   KEYC = {plan, map};
   return map;
 }
@@ -194,25 +216,61 @@ function planIssues(plan){
     if(n && n.e > x.s) add('warn', `"${x.t.title}" starts at ${fmtDT(x.s)}, before "${n.t.title}" is done at ${fmtTime(n.e)}.`, [x.t.id, n.t.id]);
   }
   const dz = dinnerAt(plan);
-  for(const x of iv) if(!x.t.optional && x.e > dz) add('warn', `"${x.t.title}" finishes at ${fmtDT(x.e)}, after dinner at ${fmtTime(dz)}.`, [x.t.id]);
+  for(const x of iv){
+    if(x.t.optional || !plan.recipes[x.t.r]) continue;
+    const sv = serveOf(plan, x.t.r).when, goal = sv === 'ahead' ? dz : serveTarget(plan, x.t.r);
+    if(x.e > goal) add('warn', sv === 'hot' || sv === 'ahead' ? `"${x.t.title}" finishes at ${fmtDT(x.e)}, after dinner at ${fmtTime(dz)}.`
+      : `"${x.t.title}" finishes at ${fmtDT(x.e)}, after ${recipeOf(plan, x.t.r).short} is meant to be served at ${fmtTime(goal)}.`, [x.t.id]);
+  }
   for(const t of plan.tasks.filter(t => t.who === 'h')){
     const d = dueOf(plan, t), f = t.from ? at(...t.from) : null;
     if(f && f + (t.dur||0)*60000 > d) add('warn', `Helper job "${t.title}" can't start until ${fmtDT(f)} but is needed by ${fmtDT(d)}.`, [t.id]);
   }
   return out;
 }
-/* ============ FITTING A NEW DISH IN ============
-   The Assistant decides a dish's steps, how long they take and what waits for what. The clock math happens here:
-   the dish's cook steps are placed one at a time, from the last one back, each as close to the Assistant's time as
-   it can be without a clash with the rest of the plan (burners, pots and tools, oven space and temperature),
-   finished before anything that waits for it starts, and done by dinner. Only the new dish moves; the rest of the
-   plan stays put. A step with no clash-free time left on its day keeps the latest time that still fits what waits
-   for it, so the review shows that clash (and offers the Assistant's help). Returns how many steps moved. */
-const FIT_EARLIEST = '06:00', FIT_GRID = 5 * 60000;
+/* ============ WHEN EACH DISH IS SERVED ============
+   Each dish says when it should be ready (plan.recipes[k].serve):
+     hot     at dinner
+     ahead   made ahead: a couple of hours before, that morning, the day before, or 2 days before
+     before  before dinner, for drinks and snacks while people arrive (plan.serveTimes.before minutes ahead)
+     after   after dinner, for dessert (plan.serveTimes.after minutes later)
+   The Assistant guesses it when it reads a dish; the host can change it. */
+const SERVE_WHEN = ['hot', 'ahead', 'before', 'after'];
+const SERVE_AHEAD = {hours: 'A couple of hours', morning: 'That morning', day: 'The day before', days2: '2 days before'};
+function serveOf(plan, rk){
+  const s = (plan.recipes[rk] && plan.recipes[rk].serve) || {};
+  return {when: SERVE_WHEN.includes(s.when) ? s.when : 'hot', ahead: SERVE_AHEAD[s.ahead] ? s.ahead : 'morning', why: str(s.why)};
+}
+function serveTimes(plan){
+  const st = plan.serveTimes || {}, n = (v, d, hi) => { const x = Math.round(Number(v)); return isFinite(x) && x >= 0 ? Math.min(x, hi) : d; };
+  return {before: n(st.before, 30, 240), after: n(st.after, 60, 300)};
+}
+function serveTarget(plan, rk){
+  const s = serveOf(plan, rk), dz = dinnerAt(plan), st = serveTimes(plan);
+  if(s.when === 'before') return dz - st.before * 60000;
+  if(s.when === 'after') return dz + st.after * 60000;
+  if(s.when === 'ahead') return Math.min(dz, s.ahead === 'hours' ? dz - 2 * 3600000 : s.ahead === 'morning' ? at(0, '12:00') : s.ahead === 'day' ? at(-1, '20:00') : at(-2, '20:00'));
+  return dz;
+}
+
+/* ============ FITTING NEW DISHES IN ============
+   The Assistant decides each dish's steps, how long they take, what waits for what, and how long a result must
+   rest, chill or rise before the next step (rest, in minutes). The clock math happens here, for all the new dishes
+   together: each one is placed from its last step back so it's ready when it should be served (serveTarget), each
+   step as late as it can go without a clash with the rest of the plan (burners, pots and tools, oven space and
+   temperature, and one cook doing two hands-on steps at once) and without starting before what it waits for has
+   finished and rested. Steps start between 7 AM and 10 PM. Make-ahead prep the Assistant put on an earlier day
+   stays on that day. Hot dishes are placed first, so they get the times closest to dinner. Only the new dishes move;
+   the rest of the plan stays put. A step with no clash-free time keeps the latest time that fits what waits for it,
+   so the review shows that clash. Returns how many steps ended up somewhere other than the Assistant's time. */
+const FIT_GRID = 5 * 60000, AWAKE = ['07:00', '22:00'];
+/* A step the cook has to stay with: what the Assistant said, or else one that uses no oven, burner or tool (plating, carving) */
+const handsOn = t => !t.oven && (t.active != null ? !!t.active : !Object.values(t.uses || {}).some(q => q > 0));
 function fitClash(plan, t, set){
   const s = sched(plan, t), e = s + len(t) * 60000;
   const over = set.filter(x => x.s < e && s < x.e);
   if(!over.length) return false;
+  if(handsOn(t) && over.some(x => handsOn(x.t) && ownerOf(x.t.r) === ownerOf(t.r))) return true;   // one cook can't do two hands-on steps at once
   const tm = toolMap(plan);
   for(const p of [s, ...over.map(x => x.s).filter(p => p > s && p < e)]){
     const act = over.filter(x => x.s <= p && p < x.e);
@@ -230,36 +288,82 @@ function fitClash(plan, t, set){
   }
   return false;
 }
-function fitDish(plan, rk){
-  const mine = plan.tasks.filter(t => t.r === rk && t.who === 'mm' && !t.final);
+/* The latest start at or before `ms` when someone is up to do it: a short step fits between 7 AM and 10 PM; a long
+   one (a roast, a slow simmer) only needs its first half hour in that window */
+function awakeStart(ms, dur){
+  const hands = Math.min(dur, 30) * 60000;
+  for(let i = 0; i < 4; i++){
+    const day = dayOf(ms), lo = at(day, AWAKE[0]), hi = at(day, AWAKE[1]) - hands;
+    if(ms > hi) ms = Math.floor(hi / FIT_GRID) * FIT_GRID;
+    else if(ms < lo){ if(day - 1 < -MAX_PREP_DAYS) return ms; ms = Math.floor((at(day - 1, AWAKE[1]) - hands) / FIT_GRID) * FIT_GRID; }
+    else return ms;
+  }
+  return ms;
+}
+function fitDishes(plan, rks){
+  const want = new Set(rks);
+  const mine = plan.tasks.filter(t => want.has(t.r) && t.who === 'mm' && !t.final);
   if(!mine.length) return 0;
   const ids = new Set(mine.map(t => t.id)), by = Object.fromEntries(mine.map(t => [t.id, t]));
+  const first = {}; for(const t of mine) first[t.id] = sched(plan, t);
   const kids = {};
   for(const t of mine) for(const n of t.needs || []) if(by[n]) (kids[n] = kids[n] || []).push(t);
-  const order = [], seen = new Set();   // every step after all the steps that wait for it
-  const visit = t => { if(seen.has(t.id)) return; seen.add(t.id); for(const k of kids[t.id] || []) visit(k); order.push(t); };
-  for(const t of mine) visit(t);
+  // how long a step's result must sit before what waits for it: what the Assistant said, or for a wait step, the gap it left
+  const gap = (p, k) => p.rest != null ? p.rest * 60000 : p.wait ? Math.max(0, Math.min(36 * 3600000, first[k.id] - (first[p.id] + len(p) * 60000))) : 0;
   const set = plan.tasks.filter(t => !ids.has(t.id) && t.who === 'mm' && !t.final).map(t => ({t, s: sched(plan, t), e: endOf(plan, t)}));
-  const dz = dinnerAt(plan), place = (t, ms) => { t.day = dayOf(ms); t.t = hm(ms); };
-  let moved = 0;
-  for(const t of order){
-    const want = sched(plan, t), dur = len(t) * 60000;
-    let latestEnd = Infinity;
-    for(const k of kids[t.id] || []) latestEnd = Math.min(latestEnd, sched(plan, k));
-    if(dayNum(t.day) === 0 && !t.optional) latestEnd = Math.min(latestEnd, dz);
-    let start = Math.min(want, Math.floor((latestEnd - dur) / FIT_GRID) * FIT_GRID);
-    place(t, start);
-    const floor = at(dayNum(t.day), FIT_EARLIEST);
-    for(let m = start; m >= floor; m -= FIT_GRID){ place(t, m); if(!fitClash(plan, t, set)){ start = m; break; } }
-    place(t, start);
-    if(sched(plan, t) !== want) moved++;
-    set.push({t, s: sched(plan, t), e: endOf(plan, t)});
+  const place = (t, ms) => { t.day = dayOf(ms); t.t = hm(ms); };
+  const rank = {hot: 0, before: 1, after: 2, ahead: 3};
+  const dishes = [...want].filter(rk => mine.some(t => t.r === rk))
+    .sort((a, b) => rank[serveOf(plan, a).when] - rank[serveOf(plan, b).when] || mine.filter(t => t.r === b).length - mine.filter(t => t.r === a).length);
+  for(const rk of dishes){
+    const steps = mine.filter(t => t.r === rk), target = serveTarget(plan, rk), order = [], seen = new Set();
+    const visit = t => { if(seen.has(t.id)) return; seen.add(t.id); for(const k of kids[t.id] || []) visit(k); order.push(t); };
+    for(const t of steps) visit(t);   // every step comes after the steps that wait for it
+    for(const t of order){
+      const dur = len(t) * 60000;
+      let latestEnd = t.optional ? Math.max(target, first[t.id] + dur) : target;
+      // a step the Assistant put on an earlier day than the dish is ready is make-ahead prep: it stays that early
+      if(dayNum(t.day) < dayOf(target)) latestEnd = Math.min(latestEnd, first[t.id] + dur);
+      for(const k of kids[t.id] || []) latestEnd = Math.min(latestEnd, sched(plan, k) - gap(t, k));
+      const latest = awakeStart(Math.floor((latestEnd - dur) / FIT_GRID) * FIT_GRID, len(t)), floor = latest - 24 * 3600000;
+      let start = latest;
+      for(let m = latest; m >= floor; m -= FIT_GRID){
+        const a = awakeStart(m, len(t));
+        if(a < m){ m = a + FIT_GRID; continue; }   // overnight: carry on from the evening before
+        place(t, m);
+        if(!fitClash(plan, t, set)){ start = m; break; }
+      }
+      place(t, start);
+      set.push({t, s: sched(plan, t), e: endOf(plan, t)});
+    }
   }
-  return moved;
+  return mine.filter(t => sched(plan, t) !== first[t.id]).length;
 }
+const fitDish = (plan, rk) => fitDishes(plan, [rk]);
+/* When the food will be ready, as a time against dinner: dinner itself, or later by however late the latest dish is
+   against its own serving time (dessert after dinner isn't late; a made-ahead dish only matters once it runs into dinner) */
 function plannedFinish(plan){
-  let m = dinnerAt(plan);
-  for(const t of plan.tasks) if(t.who === 'mm' && dayNum(t.day) === 0 && !t.optional && !t.final) m = Math.max(m, endOf(plan, t));
-  return m;
+  const dz = dinnerAt(plan); let late = 0;
+  for(const t of plan.tasks){
+    if(t.who !== 'mm' || t.optional || t.final || !plan.recipes[t.r]) continue;
+    const goal = serveOf(plan, t.r).when === 'ahead' ? dz : serveTarget(plan, t.r);
+    late = Math.max(late, endOf(plan, t) - goal);
+  }
+  return dz + late;
+}
+/* Change when a dish is served: its steps move with it (make-ahead prep included), then fit around the rest again */
+function setServe(plan, rk, serve){
+  const r = plan.recipes[rk]; if(!r) return;
+  const before = serveTarget(plan, rk);
+  const was = serveOf(plan, rk), next = Object.assign({}, was, serve);
+  // the Assistant's reason goes once the host picks something else
+  r.serve = Object.assign({when: next.when}, next.when === 'ahead' ? {ahead: next.ahead} : {}, serve.why ? {why: serve.why} : next.when === was.when && next.ahead === was.ahead && was.why ? {why: was.why} : {});
+  const shift = serveTarget(plan, rk) - before;
+  if(shift) for(const t of plan.tasks) if(t.r === rk && !t.final){
+    if(t.who === 'mm'){ const ms = sched(plan, t) + shift; t.day = dayOf(ms); t.t = hm(ms); }
+    else if(t.from){ const f = at(...t.from) + shift; t.from = [dayOf(f), hm(f)]; }
+    if(t.due){ const d = at(...t.due) + shift; t.due = [dayOf(d), hm(d)]; }
+  }
+  fitDishes(plan, [rk]);
 }
 

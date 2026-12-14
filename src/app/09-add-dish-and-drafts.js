@@ -95,19 +95,26 @@ EXISTING COOK STEPS (day start-end, oven, tools | dish: step):
 ${scheduleSummary(plan) || '(none yet)'}
 
 RULES
-- Split the recipe into timed cook steps (who "mm") done by the dish's cook, and simple prep jobs (who "h") for helpers: chopping, peeling, measuring, grating, zesting, setting out ingredients, lining pans, washing up. Helpers never do oven work, stovetop cooking, tasting or seasoning decisions.
-- Make ahead whatever the recipe allows (doughs, fillings, sauces, chilling, braises, pies), usually on day -1. Use earlier days only when the recipe needs the time, like a 2-day brine or a long rest. Do day-of steps on day 0 so the dish is ready, hot or fresh at dinner.
-- The dish must be ready by dinner; its last steps end at or just before ${plan.dinner} on day 0.
-- For each cook step, "after" lists the exact titles of this dish's cook steps that must be finished before it can start (you can't sear what isn't brined yet). Leave it empty when nothing has to finish first. Steps that can happen at the same time, like rice cooking while a broth simmers, don't wait for each other. Give every step a time that starts after the steps it waits for end.
+- Split the recipe into cook steps (who "mm") for the host and helper jobs (who "h") that anyone helping can pick up. Helper jobs: washing, peeling, chopping, grating, zesting, measuring, salting or seasoning something as the recipe says before it's cooked, mixing a dressing, marinade, rub or spice mix, putting something in the fridge to chill or marinate, lining pans, setting out ingredients, washing up. The host keeps anything on the stove or in the oven, anything that needs judgment (tasting and adjusting, telling when it's done), and carving.
+- "serve" says when the dish should be ready:
+  "hot": eaten hot or fresh at dinner (roasts, mashed potatoes, gravy, rolls warm from the oven, anything fried).
+  "ahead": just as good made earlier and served cold, at room temperature or reheated (pies, cranberry sauce, salads that keep, dips). Also give "ahead": "hours" (a couple of hours before), "morning" (that morning), "day" (the day before) or "days2" (2 days before): the earliest it can be made without losing quality.
+  "before": drinks, snacks and starters for when people arrive.
+  "after": desserts that must be served fresh or warm after dinner (a warm cobbler, a soufflé). A dessert that keeps, like a pie, is "ahead".
+  "why" is one short line the host will read, like "Best hot from the oven" or "Sets better made the day before".
+- Make ahead the parts the recipe allows (doughs, fillings, sauces, braises), usually on day -1, even for a dish served hot. Use earlier days only when the recipe needs the time, like a 2-day brine.
+- For each cook step, "after" lists the exact titles of this dish's cook steps that must be finished before it can start (you can't sear what isn't brined yet). Leave it empty when nothing has to finish first. Steps that can happen at the same time, like rice cooking while a broth simmers, don't wait for each other.
+- "rest" is how many minutes a cook step's result must sit before the next step can start: chilling, rising, resting, marinating, brining or cooling. 0 when the next step can follow right away. Don't make steps that are only waiting; put the wait in "rest" on the step before it, and set "wait": true on that step. For a helper job whose result must sit (salted fish chilling, meat marinating), "before" includes that time.
+- "active" is true when the cook has to stay with the step the whole time (frying, stirring, mashing, carving, assembling), false when it mostly cooks on its own (in the oven, simmering, boiling).
+- The app works out the exact times so the dishes don't clash. Still give each step your best day and time, starting after the steps it waits for have finished and rested.
 - Every oven step needs temp (F), min and max minutes, oven spaces (a sheet pan, casserole dish or pie each take one) and how to tell it's done. Do not overlap existing oven steps that use a different temperature, and never need more than ${plan.kitchen.ovenSpots} spaces at once.
 - Do not book burners, pots, pans or tools beyond their count at the same time as existing steps. Use only the ids given.
 - Helper jobs: "for" is the exact title of the cook step they prepare for, "before" is how many minutes before that step it must be done, "from" is the earliest day and time they can start.
 - ${STEP_RULE}
-- ${KEY_RULE}
 - Times are 24h "HH:MM" in multiples of 5. Minutes are whole numbers.
 
 Reply with only JSON in this shape:
-{"name":"Full dish name","short":"1-2 word name","meta":["yield","oven temp and time","make-ahead note"],"notes":["anything the cook must not miss"],"ingredients":[{"g":"group name","items":["1 cup flour"]}],"steps":[{"h":"short title","x":"instructions"}],"tasks":[{"title":"","who":"mm","key":true,"day":0,"t":"14:00","dur":20,"after":["title of a cook step it waits for"],"steps":["line"],"uses":{"burner":1},"oven":{"temp":350,"min":40,"max":45,"slots":1,"check":"golden and set"},"for":null,"before":0,"from":[0,"08:00"]}]}
+{"name":"Full dish name","short":"1-2 word name","serve":{"when":"hot","ahead":null,"why":"one short line"},"meta":["yield","oven temp and time","make-ahead note"],"notes":["anything the cook must not miss"],"ingredients":[{"g":"group name","items":["1 cup flour"]}],"steps":[{"h":"short title","x":"instructions"}],"tasks":[{"title":"","who":"mm","day":0,"t":"14:00","dur":20,"after":["title of a cook step it waits for"],"rest":0,"wait":false,"active":true,"steps":["line"],"uses":{"burner":1},"oven":{"temp":350,"min":40,"max":45,"slots":1,"check":"golden and set"},"for":null,"before":0,"from":[0,"08:00"]}]}
 Use "oven": null for steps that don't use the oven. If this isn't a recipe, reply {"error":"what's wrong, in one short sentence"}.
 ${hasImages ? '' : `\nRECIPE:\n"""\n${text.slice(0, 60000)}\n"""`}`;
 }
@@ -121,7 +128,6 @@ function aiTasks(list, k, plan){
   const out = items.map(({x, id}) => {
     const day = dayNum(x.day), t = validHM(x.t) || '12:00';
     const base = {id, r:k, day, t, title: str(x.title) || 'Step', steps: arr(x.steps)};
-    if(x.key === true && x.who !== 'h') base.key = true;
     if(x.who === 'h'){
       const d = clampInt(x.dur, 1, 240, 10), f = x.for && byTitle[str(x.for).toLowerCase()];
       const from = Array.isArray(x.from) && validHM(x.from[1]) ? [dayNum(x.from[0]), validHM(x.from[1])] : [day, '08:00'];
@@ -130,7 +136,11 @@ function aiTasks(list, k, plan){
     const uses = normUses(plan, x.uses);
     let oven = null;
     if(x.oven && Number(x.oven.temp)){ oven = {temp: clampInt(x.oven.temp, 150, 550, 350), slots: clampInt(x.oven.slots, 1, 8, 1), min: clampInt(x.oven.min, 1, 720, 30), check: str(x.oven.check)}; oven.max = Math.max(oven.min, clampInt(x.oven.max, 1, 720, oven.min)); }
-    return Object.assign(base, {who:'mm', dur: oven ? oven.min : clampInt(x.dur, 0, 600, 15), uses, needs: []}, oven ? {oven} : {});
+    const extra = {};
+    if(x.rest != null && isFinite(Number(x.rest))) extra.rest = clampInt(x.rest, 0, 4320, 0);
+    if(x.wait === true) extra.wait = true;
+    if(typeof x.active === 'boolean' && !oven) extra.active = x.active;
+    return Object.assign(base, {who:'mm', dur: oven ? oven.min : clampInt(x.dur, 0, 600, 15), uses, needs: []}, oven ? {oven} : {}, extra);
   });
   // The Assistant says what each step waits for. Older answers (or a pasted Claude answer) may not; then read it from the times.
   const cookItems = items.filter(({x}) => x.who !== 'h');
@@ -173,6 +183,8 @@ function draftFromAI(j){
   p.recipes[k] = {name, short: str(j.short).slice(0, 20) || name.split(/\s+/).slice(-1)[0], meta: arr(j.meta), notes: arr(j.notes),
     ingredients: (Array.isArray(j.ingredients) ? j.ingredients : []).map(g => ({g: str(g && g.g) || 'Ingredients', items: arr(g && g.items)})),
     steps: (Array.isArray(j.steps) ? j.steps : []).map(s => ({h: str(s && s.h), x: str(s && s.x)}))};
+  const sv = j.serve && typeof j.serve === 'object' ? j.serve : {};
+  if(SERVE_WHEN.includes(sv.when)) p.recipes[k].serve = Object.assign({when: sv.when}, sv.when === 'ahead' && SERVE_AHEAD[sv.ahead] ? {ahead: sv.ahead} : {}, str(sv.why) ? {why: str(sv.why).slice(0, 120)} : {});
   p.recipeOrder.push(k);
   p.tasks.push(...aiTasks(j.tasks, k, p));
   fitDish(p, k);
