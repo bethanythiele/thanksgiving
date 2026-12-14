@@ -9,7 +9,7 @@ const FIREBASE_CONFIG = {
 };
 
 const FB_SDK = 'https://www.gstatic.com/firebasejs/12.12.1/';
-const APP_VERSION = 'v68 · Dec 13';
+const APP_VERSION = 'v69 · Dec 13';
 (function(){ // record what App Check pass the AI requests carry (for troubleshooting)
   const f0 = window.fetch;
   if(!f0) return;
@@ -56,14 +56,18 @@ function fsAdapter(F, fdb){
     serverGet: async path => wrap(await (F.getDocFromServer || F.getDoc)(F.doc(fdb, path)))
   };
 }
+/* App Check proves requests come from this site. Firebase needs it set up before the database or sign-in are
+   used, so boot() calls this right after initializeApp. */
+function setupAppCheck(app, AC){
+  if(!AC || !APPCHECK_SITE_KEY) return;
+  try{
+    const ac = AC.initializeAppCheck(app, {provider: new AC.ReCaptchaEnterpriseProvider(APPCHECK_SITE_KEY), isTokenAutoRefreshEnabled: true});
+    S.appCheck = 'starting';
+    AC.getToken(ac).then(() => { S.appCheck = 'ok'; }, e => { S.appCheck = 'failed'; S.appCheckErr = String((e && e.message) || e).slice(0, 300); });
+  }catch(e){ S.appCheck = 'failed'; S.appCheckErr = String((e && e.message) || e).slice(0, 300); }
+}
 async function setupGemini(app){
   try{
-    if(APPCHECK_SITE_KEY && !window.__testGeminiM){
-      const AC = await import(FB_SDK + 'firebase-app-check.js');
-      const ac = AC.initializeAppCheck(app, {provider: new AC.ReCaptchaEnterpriseProvider(APPCHECK_SITE_KEY), isTokenAutoRefreshEnabled: true});
-      S.appCheck = 'starting';
-      AC.getToken(ac).then(() => { S.appCheck = 'ok'; }, e => { S.appCheck = 'failed'; S.appCheckErr = String((e && e.message) || e).slice(0, 300); });
-    }
     const M = window.__testGeminiM || await import(FB_SDK + 'firebase-ai.js');
     gemini = {M, ai: M.getAI(app, {backend: new M.GoogleAIBackend()})};
     S.noAI = false; render();

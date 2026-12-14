@@ -1292,7 +1292,7 @@ const FIREBASE_CONFIG = {
 };
 
 const FB_SDK = 'https://www.gstatic.com/firebasejs/12.12.1/';
-const APP_VERSION = 'v68 · Dec 13';
+const APP_VERSION = 'v69 · Dec 13';
 (function(){ // record what App Check pass the AI requests carry (for troubleshooting)
   const f0 = window.fetch;
   if(!f0) return;
@@ -1339,14 +1339,18 @@ function fsAdapter(F, fdb){
     serverGet: async path => wrap(await (F.getDocFromServer || F.getDoc)(F.doc(fdb, path)))
   };
 }
+/* App Check proves requests come from this site. Firebase needs it set up before the database or sign-in are
+   used, so boot() calls this right after initializeApp. */
+function setupAppCheck(app, AC){
+  if(!AC || !APPCHECK_SITE_KEY) return;
+  try{
+    const ac = AC.initializeAppCheck(app, {provider: new AC.ReCaptchaEnterpriseProvider(APPCHECK_SITE_KEY), isTokenAutoRefreshEnabled: true});
+    S.appCheck = 'starting';
+    AC.getToken(ac).then(() => { S.appCheck = 'ok'; }, e => { S.appCheck = 'failed'; S.appCheckErr = String((e && e.message) || e).slice(0, 300); });
+  }catch(e){ S.appCheck = 'failed'; S.appCheckErr = String((e && e.message) || e).slice(0, 300); }
+}
 async function setupGemini(app){
   try{
-    if(APPCHECK_SITE_KEY && !window.__testGeminiM){
-      const AC = await import(FB_SDK + 'firebase-app-check.js');
-      const ac = AC.initializeAppCheck(app, {provider: new AC.ReCaptchaEnterpriseProvider(APPCHECK_SITE_KEY), isTokenAutoRefreshEnabled: true});
-      S.appCheck = 'starting';
-      AC.getToken(ac).then(() => { S.appCheck = 'ok'; }, e => { S.appCheck = 'failed'; S.appCheckErr = String((e && e.message) || e).slice(0, 300); });
-    }
     const M = window.__testGeminiM || await import(FB_SDK + 'firebase-ai.js');
     gemini = {M, ai: M.getAI(app, {backend: new M.GoogleAIBackend()})};
     S.noAI = false; render();
@@ -3744,7 +3748,7 @@ function aiApprove(){
 function pageHtml(landing, role, nav){
   if(S.page) return renderOutside();
   let body;
-  if(!S.ready) body = '<div class="wrap"><section class="card"><h2>Loading…</h2><p class="sub" style="margin:0">Getting the latest plan and progress.</p></section></div>';
+  if(!S.ready) body = S.stuck ? stuckHtml() : '<div class="wrap"><section class="card"><h2>Loading…</h2><p class="sub" style="margin:0">Getting the latest plan and progress.</p></section></div>';
   else if(landing) body = renderLanding();
   else if(S.view === 'addDish') body = renderAddDish();
   else if(S.view === 'editRecipe' && S.draft) body = renderEditRecipe();
@@ -4244,18 +4248,34 @@ function applyUpgrade(formatChanged){
   if((u || formatChanged || tz) && S.conn !== 'readonly') persist('plan/current', {plan: S.plan, at: Date.now(), by: S.key || 'upgrade'});
 }
 function validPlan(p){ return p && p.v === 2 && Array.isArray(p.tasks) && p.recipes && p.kitchen && Array.isArray(p.recipeOrder); }
+/* Nobody should be left on a loading screen. If the app isn't ready in 15 seconds it reloads once by itself,
+   and if it still isn't, it says so and offers a Reload button. */
+function watchLoading(){
+  const ok = () => S.ready && S.page !== 'joining';
+  setTimeout(() => {
+    let tried = false; try{ tried = !!sessionStorage.getItem('sc-retried'); }catch(e){}
+    if(ok()){ try{ sessionStorage.removeItem('sc-retried'); }catch(e){} return; }
+    if(!tried){ try{ sessionStorage.setItem('sc-retried', '1'); }catch(e){} location.reload(); return; }
+    S.stuck = true; render();
+    const later = setInterval(() => { if(ok()){ clearInterval(later); S.stuck = false; try{ sessionStorage.removeItem('sc-retried'); }catch(e){} render(); } }, 1000);
+  }, window.__stuckMs || 15000);
+}
 async function boot(){
+  watchLoading();
   render();
   setInterval(() => { if(S.page || document.getElementById('modal').innerHTML || drag) return; const a = document.activeElement; if(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) { document.querySelectorAll('.nowtxt').forEach(n => n.textContent = nowText()); document.querySelectorAll('.rh-time').forEach(n => n.textContent = fmtDT(now())); return; } render(); }, 15000);
   S.noAI = true;
   if(!FIREBASE_CONFIG) return finishLocal();
   try{
-    const [A, F, Au] = window.__testFirebase || await Promise.all([import(FB_SDK + 'firebase-app.js'), import(FB_SDK + 'firebase-firestore.js'), import(FB_SDK + 'firebase-auth.js')]);
-    const app = A.initializeApp(FIREBASE_CONFIG);
+    const emu = EMULATOR, ac = !window.__testFirebase && !emu && APPCHECK_SITE_KEY;
+    const [A, F, Au, AC] = window.__testFirebase || await Promise.all([import(FB_SDK + 'firebase-app.js'), import(FB_SDK + 'firebase-firestore.js'), import(FB_SDK + 'firebase-auth.js'), ac ? import(FB_SDK + 'firebase-app-check.js').catch(() => null) : null]);   // without App Check only the Assistant stops working
+    const app = A.initializeApp(emu ? Object.assign({}, FIREBASE_CONFIG, {projectId: 'demo-sous'}) : FIREBASE_CONFIG);
+    setupAppCheck(app, AC);   // before the database and sign-in, as Firebase requires
     let fdb; try{ fdb = F.initializeFirestore ? F.initializeFirestore(app, {experimentalAutoDetectLongPolling: true}) : F.getFirestore(app); }catch(e){ fdb = F.getFirestore(app); }
+    if(emu) F.connectFirestoreEmulator(fdb, '127.0.0.1', 8080);
     rootDb = fsAdapter(F, fdb);
-    setupGemini(app);
-    await startAuth(app, Au);
+    if(!emu) setupGemini(app);
+    await startAuth(app, Au, emu);
   }catch(e){ return showPage('offline'); }
   const r = route();
   if(r.kind === 'privacy') return showPage('privacy');
@@ -4422,8 +4442,11 @@ function scopedDb(base, prefix){
 function showPage(page){ S.page = page; S.ready = true; closeModal(); render(); window.scrollTo(0, 0); }
 
 /* ---- signing in */
-async function startAuth(app, Au){
+/* End-to-end tests run the real app against Firebase's local emulators: only on this computer, and only when asked */
+const EMULATOR = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has('emulator');
+async function startAuth(app, Au, emu){
   AUTH.api = Au; AUTH.auth = Au.getAuth(app);
+  if(emu) Au.connectAuthEmulator(AUTH.auth, 'http://127.0.0.1:9099', {disableWarnings: true});
   AUTH.user = await new Promise(res => {
     let done = false, un = null;
     const finish = u => { if(done) return; done = true; res(u || null); setTimeout(() => { if(un) un(); }); };
@@ -4522,12 +4545,17 @@ function renderPrivacy(){
     ${sec('Deleting it', `<p>A host can delete an event (menu → Delete this event). That removes its plan, progress and names for everyone. A guest can leave an event (menu → Leave this event), which removes their name from it.</p>`)}
   </div></main>`;
 }
+function stuckHtml(){
+  return `<div class="wrap"><section class="card" role="alert"><h2>This is taking longer than usual</h2>
+    <p>Check that you're online, then reload. Nothing you've done is lost.</p>
+    <div class="btns"><button class="btn primary" data-act="crashReload">Reload</button></div></section></div>`;
+}
 function renderOutside(){
   if(S.page === 'home') return renderHome();
   if(S.page === 'privacy') return renderPrivacy();
   const page = (h, p, btns) => bandHtml('Sous Crew') + `<main class="sheet-main"><div class="wrap"><section class="card" role="alert"><h2>${h}</h2><p>${p}</p><div class="btns">${btns}</div></section></div></main>`;
   const homeBtn = `<button class="btn" data-act="goHome">Your events</button>`;
-  if(S.page === 'joining') return page('Joining…', 'Opening the invite.', '');
+  if(S.page === 'joining') return S.stuck ? bandHtml('Sous Crew') + `<main class="sheet-main">${stuckHtml()}</main>` : page('Joining…', 'Opening the invite.', '');
   if(S.page === 'badInvite') return page('This invite link doesn\'t work', 'The host may have turned it off. Ask them for the new link.', homeBtn);
   if(S.page === 'offline') return page('Can\'t reach Sous Crew', 'Check your internet connection, then reload.', `<button class="btn primary" data-act="crashReload">Reload</button>`);
   if(S.page === 'noAccess') return page('You\'re not in this event', 'Ask the host to send you the invite link. Opening it lets you in.'
@@ -4644,9 +4672,8 @@ async function openInvite(eid, token){
     try{ await rootDb.doc(`events/${eid}/members/${AUTH.user.uid}`).set({invite: token, at: Date.now()}); }
     catch(e){ return showPage(e && e.code === 'permission-denied' ? 'badInvite' : 'offline'); }
   }
-  history.replaceState(null, '', '#/e/' + eid);
-  S.page = null; S.ready = false;
-  return openEvent(eid);
+  // Start the event fresh, as a reload would: nothing from before joining (when it couldn't be read) carries over
+  goRoute('#/e/' + eid);
 }
 /* The event's invite link: the one it already has, or a new one the first time a host asks */
 async function inviteLink(){

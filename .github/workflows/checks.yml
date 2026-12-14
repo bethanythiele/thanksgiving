@@ -41,10 +41,44 @@ jobs:
           npm install --no-audit --no-fund
           npm test
 
+  e2e:
+    # The real app and Firebase SDK against Firebase's local emulators, with the real rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install Playwright
+        run: |
+          pip install playwright==1.63.0
+          python -m playwright install --with-deps chromium
+      - name: Run the app against the emulators
+        working-directory: rules
+        run: |
+          npm install --no-audit --no-fund
+          cp ../firestore.rules firestore.rules
+          npx firebase emulators:exec --only auth,firestore --project demo-sous "python3 ../e2e/run.py"
+      - name: Keep screenshots of failures
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-failures
+          path: e2e/fail-*.png
+          if-no-files-found: ignore
+
   deploy-rules:
     # Publishes firestore.rules once the app and the rules pass their tests on main.
     # Skips when the live rules already match the file.
-    needs: [test, rules]
+    needs: [test, rules, e2e]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5

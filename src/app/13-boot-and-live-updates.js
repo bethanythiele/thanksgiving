@@ -23,18 +23,34 @@ function applyUpgrade(formatChanged){
   if((u || formatChanged || tz) && S.conn !== 'readonly') persist('plan/current', {plan: S.plan, at: Date.now(), by: S.key || 'upgrade'});
 }
 function validPlan(p){ return p && p.v === 2 && Array.isArray(p.tasks) && p.recipes && p.kitchen && Array.isArray(p.recipeOrder); }
+/* Nobody should be left on a loading screen. If the app isn't ready in 15 seconds it reloads once by itself,
+   and if it still isn't, it says so and offers a Reload button. */
+function watchLoading(){
+  const ok = () => S.ready && S.page !== 'joining';
+  setTimeout(() => {
+    let tried = false; try{ tried = !!sessionStorage.getItem('sc-retried'); }catch(e){}
+    if(ok()){ try{ sessionStorage.removeItem('sc-retried'); }catch(e){} return; }
+    if(!tried){ try{ sessionStorage.setItem('sc-retried', '1'); }catch(e){} location.reload(); return; }
+    S.stuck = true; render();
+    const later = setInterval(() => { if(ok()){ clearInterval(later); S.stuck = false; try{ sessionStorage.removeItem('sc-retried'); }catch(e){} render(); } }, 1000);
+  }, window.__stuckMs || 15000);
+}
 async function boot(){
+  watchLoading();
   render();
   setInterval(() => { if(S.page || document.getElementById('modal').innerHTML || drag) return; const a = document.activeElement; if(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) { document.querySelectorAll('.nowtxt').forEach(n => n.textContent = nowText()); document.querySelectorAll('.rh-time').forEach(n => n.textContent = fmtDT(now())); return; } render(); }, 15000);
   S.noAI = true;
   if(!FIREBASE_CONFIG) return finishLocal();
   try{
-    const [A, F, Au] = window.__testFirebase || await Promise.all([import(FB_SDK + 'firebase-app.js'), import(FB_SDK + 'firebase-firestore.js'), import(FB_SDK + 'firebase-auth.js')]);
-    const app = A.initializeApp(FIREBASE_CONFIG);
+    const emu = EMULATOR, ac = !window.__testFirebase && !emu && APPCHECK_SITE_KEY;
+    const [A, F, Au, AC] = window.__testFirebase || await Promise.all([import(FB_SDK + 'firebase-app.js'), import(FB_SDK + 'firebase-firestore.js'), import(FB_SDK + 'firebase-auth.js'), ac ? import(FB_SDK + 'firebase-app-check.js').catch(() => null) : null]);   // without App Check only the Assistant stops working
+    const app = A.initializeApp(emu ? Object.assign({}, FIREBASE_CONFIG, {projectId: 'demo-sous'}) : FIREBASE_CONFIG);
+    setupAppCheck(app, AC);   // before the database and sign-in, as Firebase requires
     let fdb; try{ fdb = F.initializeFirestore ? F.initializeFirestore(app, {experimentalAutoDetectLongPolling: true}) : F.getFirestore(app); }catch(e){ fdb = F.getFirestore(app); }
+    if(emu) F.connectFirestoreEmulator(fdb, '127.0.0.1', 8080);
     rootDb = fsAdapter(F, fdb);
-    setupGemini(app);
-    await startAuth(app, Au);
+    if(!emu) setupGemini(app);
+    await startAuth(app, Au, emu);
   }catch(e){ return showPage('offline'); }
   const r = route();
   if(r.kind === 'privacy') return showPage('privacy');

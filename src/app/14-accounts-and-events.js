@@ -36,8 +36,11 @@ function scopedDb(base, prefix){
 function showPage(page){ S.page = page; S.ready = true; closeModal(); render(); window.scrollTo(0, 0); }
 
 /* ---- signing in */
-async function startAuth(app, Au){
+/* End-to-end tests run the real app against Firebase's local emulators: only on this computer, and only when asked */
+const EMULATOR = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has('emulator');
+async function startAuth(app, Au, emu){
   AUTH.api = Au; AUTH.auth = Au.getAuth(app);
+  if(emu) Au.connectAuthEmulator(AUTH.auth, 'http://127.0.0.1:9099', {disableWarnings: true});
   AUTH.user = await new Promise(res => {
     let done = false, un = null;
     const finish = u => { if(done) return; done = true; res(u || null); setTimeout(() => { if(un) un(); }); };
@@ -136,12 +139,17 @@ function renderPrivacy(){
     ${sec('Deleting it', `<p>A host can delete an event (menu → Delete this event). That removes its plan, progress and names for everyone. A guest can leave an event (menu → Leave this event), which removes their name from it.</p>`)}
   </div></main>`;
 }
+function stuckHtml(){
+  return `<div class="wrap"><section class="card" role="alert"><h2>This is taking longer than usual</h2>
+    <p>Check that you're online, then reload. Nothing you've done is lost.</p>
+    <div class="btns"><button class="btn primary" data-act="crashReload">Reload</button></div></section></div>`;
+}
 function renderOutside(){
   if(S.page === 'home') return renderHome();
   if(S.page === 'privacy') return renderPrivacy();
   const page = (h, p, btns) => bandHtml('Sous Crew') + `<main class="sheet-main"><div class="wrap"><section class="card" role="alert"><h2>${h}</h2><p>${p}</p><div class="btns">${btns}</div></section></div></main>`;
   const homeBtn = `<button class="btn" data-act="goHome">Your events</button>`;
-  if(S.page === 'joining') return page('Joining…', 'Opening the invite.', '');
+  if(S.page === 'joining') return S.stuck ? bandHtml('Sous Crew') + `<main class="sheet-main">${stuckHtml()}</main>` : page('Joining…', 'Opening the invite.', '');
   if(S.page === 'badInvite') return page('This invite link doesn\'t work', 'The host may have turned it off. Ask them for the new link.', homeBtn);
   if(S.page === 'offline') return page('Can\'t reach Sous Crew', 'Check your internet connection, then reload.', `<button class="btn primary" data-act="crashReload">Reload</button>`);
   if(S.page === 'noAccess') return page('You\'re not in this event', 'Ask the host to send you the invite link. Opening it lets you in.'
@@ -258,9 +266,8 @@ async function openInvite(eid, token){
     try{ await rootDb.doc(`events/${eid}/members/${AUTH.user.uid}`).set({invite: token, at: Date.now()}); }
     catch(e){ return showPage(e && e.code === 'permission-denied' ? 'badInvite' : 'offline'); }
   }
-  history.replaceState(null, '', '#/e/' + eid);
-  S.page = null; S.ready = false;
-  return openEvent(eid);
+  // Start the event fresh, as a reload would: nothing from before joining (when it couldn't be read) carries over
+  goRoute('#/e/' + eid);
 }
 /* The event's invite link: the one it already has, or a new one the first time a host asks */
 async function inviteLink(){

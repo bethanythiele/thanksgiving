@@ -2,7 +2,7 @@
 function pageHtml(landing, role, nav){
   if(S.page) return renderOutside();
   let body;
-  if(!S.ready) body = '<div class="wrap"><section class="card"><h2>Loading…</h2><p class="sub" style="margin:0">Getting the latest plan and progress.</p></section></div>';
+  if(!S.ready) body = S.stuck ? stuckHtml() : '<div class="wrap"><section class="card"><h2>Loading…</h2><p class="sub" style="margin:0">Getting the latest plan and progress.</p></section></div>';
   else if(landing) body = renderLanding();
   else if(S.view === 'addDish') body = renderAddDish();
   else if(S.view === 'editRecipe' && S.draft) body = renderEditRecipe();

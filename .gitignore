@@ -3,3 +3,4 @@ __pycache__/
 rules/node_modules/
 rules/*.log
 rules/firestore.rules
+e2e/fail-*.png

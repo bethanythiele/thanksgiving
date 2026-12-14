@@ -30,7 +30,7 @@
     serverTimestamp: () => ({__serverTime: true}),
     setDoc: async (r, d) => { if(blocked(r.path)) throw deny(); d = clone(d); for(const k of Object.keys(d)) if(d[k] && d[k].__serverTime) d[k] = Date.now(); S0().set(r.path, d); save(); fire(); },
     deleteDoc: async r => { if(blocked(r.path)) throw deny(); S0().delete(r.path); save(); fire(); },
-    getDoc: async r => { if(blocked(r.path)) throw deny(); return snapDoc(r.path); },
+    getDoc: async r => { if(window.__fakeHang && window.__fakeHang(r.path)) await new Promise(() => {}); if(blocked(r.path)) throw deny(); return snapDoc(r.path); },
     getDocFromServer: async r => { if(blocked(r.path)) throw deny(); return snapDoc(r.path); },
     getDocs: async q => { if(blocked(q.path)) throw deny(); return snapCol(q.path, q.filters); },
     onSnapshot: (r, cb, err) => {

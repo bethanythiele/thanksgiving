@@ -7,7 +7,13 @@ tests that depend on who may see what add RULES_LITE, a small imitation of them.
 import json
 import unittest
 
-from harness import HOST, HELPER, NOONE, WEB, PHONE, RULES_LITE, INVITE, AppTest, shutdown
+from harness import HOST, HELPER, NOONE, WEB, PHONE, RULES_LITE, INVITE, AppTest, AppPage, shutdown
+
+
+class AppPageNoWait(AppPage):
+    """Opens the app without waiting for it to be ready (for tests of a load that never finishes)."""
+    def ready(self):
+        pass
 
 SIGNED_OUT = "window.__testUser = null;"
 def google(uid, name, email):
@@ -105,6 +111,8 @@ class Accounts(AppTest):
     # ---- invite links
     def test_a_guest_opens_the_invite_link_picks_a_name_and_is_in(self):
         app = self.open(NOONE, PHONE, NEW_GUEST + RULES_LITE, hash=f'#/join/ev1/{INVITE}')
+        app.page.wait_for_function("location.hash === '#/e/ev1' && typeof S !== 'undefined' && S.ready && S.view === 'landing'")
+        app.ready()
         uid = app.js("AUTH.user.uid")
         self.assertTrue(uid.startswith('anon-'))
         self.assertEqual(app.js("[location.hash, S.view]"), ['#/e/ev1', 'landing'])
@@ -120,8 +128,18 @@ class Accounts(AppTest):
     def test_an_invited_co_host_who_opens_the_guest_link_joins_as_a_guest(self):
         invited = "(() => { const mk = window.__mkStore; window.__mkStore = () => { const s = mk(); s['events/ev1'].cohostEmails = ['alex@example.com']; return s; }; })();"
         app = self.open(NOONE, PHONE, as_google('alex-g', 'Alex Kim', 'alex@example.com') + invited + RULES_LITE, hash=f'#/join/ev1/{INVITE}')
+        app.page.wait_for_function("location.hash === '#/e/ev1' && typeof S !== 'undefined' && S.ready && S.view === 'landing'")
+        app.ready()
         self.assertEqual(app.js("[location.hash, S.view, S.conn]"), ['#/e/ev1', 'landing', 'live'])
         self.assertIsNotNone(app.js("window.__fakeGet('events/ev1/members/alex-g')"))
+
+    def test_a_load_that_hangs_retries_once_then_offers_reload(self):
+        hang = "window.__stuckMs = 800; window.__fakeHang = p => p === 'events/ev1';"
+        app = AppPageNoWait(NOONE, PHONE, NEW_GUEST + RULES_LITE + hang, hash='#/e/ev1')
+        self._pages.append(app)
+        app.page.wait_for_function("sessionStorage.getItem('sc-retried') === '1' && typeof S !== 'undefined' && S.stuck === true", timeout=8000)
+        self.assertIn('taking longer than usual', app.js(APP_TEXT))
+        self.assertEqual(app.js("performance.getEntriesByType('navigation')[0].type"), 'reload')
 
     def test_a_link_that_was_turned_off_says_so(self):
         app = self.open(NOONE, PHONE, NEW_GUEST + RULES_LITE, hash='#/join/ev1/tok-old-link')
