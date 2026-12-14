@@ -135,7 +135,6 @@ function openModal(kind, id){
   } else if(kind === 'cohosts'){ inner = cohostModalHtml();
   } else if(kind === 'deleteEvent'){ inner = confirmModalHtml(`Delete ${(S.event && S.event.name) || 'this event'}?`, 'This deletes the plan, the recipes, everyone\'s progress and names, and the invite link, for everyone. It can\'t be undone.', 'deleteEvent', 'Delete event');
   } else if(kind === 'leaveEvent'){ inner = confirmModalHtml(`Leave ${(S.event && S.event.name) || 'this event'}?`, 'Your name comes off the plan. Steps you finished stay finished. To come back, you\'ll need the invite link again.', 'leaveEvent', 'Leave event');
-  } else if(kind === 'deleteAccount'){ const H = S.home || {}, own = (H.hosted || []).filter(e => e.owner === (AUTH.user && AUTH.user.uid)); inner = confirmModalHtml('Delete your account?', (own.length ? `This deletes ${own.length === 1 ? 'your event' : 'your ' + own.length + ' events'} (${own.map(e => esc(e.name)).join(', ')}) for everyone. ` : '') + 'You\'re removed from events you co-host or joined, and your sign-in is deleted. It can\'t be undone.', 'deleteAccount', 'Delete account');
   } else if(kind === 'chatNew'){
     inner = `<h2 id="dlg-h">Start a new chat?</h2><p style="margin:0">This clears the conversation. Your plan stays as it is${S.draft && S.draft.kind === 'chat' && dirty() ? ', and changes you haven\'t applied are dropped' : ''}.</p>
       <div class="btns"><button class="btn primary" data-act="doChatNew">Start new chat</button><button class="btn ghost" data-act="close">Keep this one</button></div>`;

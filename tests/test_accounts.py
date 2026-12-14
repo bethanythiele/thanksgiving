@@ -35,6 +35,7 @@ class Accounts(AppTest):
         self.assertIn('Hi, Bethany', text)
         self.assertIn('Thanksgiving', text)
         self.assertIn('Signed in as bethany@example.com', text)
+        self.assertNotIn('Delete account', text)
 
     def test_a_new_host_starts_an_event_and_lands_in_it(self):
         app = self.open(NOONE, WEB, as_google('zoe', 'Zoe Park', 'zoe@example.com'), hash='#/')
@@ -271,12 +272,15 @@ class Accounts(AppTest):
         self.assertEqual(app.js("[...document.querySelectorAll('.setup-list li')].map(li => li.classList.contains('done'))"), [True, False, False])
         self.assertEqual(app.js("window.__fakeGet('events/' + S.eid).copiedFrom"), 'ev1')
 
-    def test_starting_from_an_event_at_home_fills_in_its_name_and_dinner_time(self):
-        app = self.open(NOONE, WEB, as_google('local-fig', 'Bethany Thiele', 'bethany@example.com'), hash='#/')
+    def test_new_event_explains_the_date_and_has_no_start_from_choice(self):
+        app = self.open(NOONE, PHONE, as_google('local-fig', 'Bethany Thiele', 'bethany@example.com'), hash='#/')
         app.page.click('[data-act=newEvent]')
-        app.page.select_option('#ne-from', 'ev1')
-        app.page.wait_for_function("document.getElementById('ne-time').value === '17:00'")
-        self.assertEqual(app.js("document.getElementById('ne-name').value"), 'Thanksgiving (again)')
+        text = app.js("document.querySelector('.dialog').innerText")
+        self.assertNotIn('Start from', text)
+        self.assertEqual(app.js("document.querySelectorAll('#ne-from').length"), 0)
+        self.assertIn('not the day you start cooking', text)
+        self.assertIn('change the date and time any time', text)
+        self.assertEqual(app.js("document.getElementById('ne-date').getAttribute('aria-describedby')"), 'ne-when')
 
     # ---- deleting and leaving
     def test_the_owner_deletes_the_event_for_everyone(self):
@@ -303,28 +307,14 @@ class Accounts(AppTest):
         self.assertTrue(has('events/ev1/plan/current'))
         self.assertNotIn('Thanksgiving', app.js(APP_TEXT))
 
-    def test_deleting_an_account_deletes_owned_events_and_leaves_co_hosted_ones(self):
-        mine = """(() => { const mk = window.__mkStore; window.__mkStore = () => { const s = mk();
-          s['events/ev1'].hostIds.push('zoe');
-          s['events/ev2'] = {name:'Brunch', owner:'zoe', hostIds:['zoe'], cohostEmails:[], date:'2027-01-01'};
-          s['events/ev2/plan/current'] = s['events/ev1/plan/current'];
-          return s; }; })();"""
-        app = self.open(NOONE, WEB, as_google('zoe', 'Zoe Park', 'zoe@example.com') + mine, hash='#/')
-        app.page.click('[data-act=askDeleteAccount]')
-        self.assertIn('Brunch', app.js("document.querySelector('.dialog').innerText"))
-        app.reloading(lambda: app.page.click('[data-act=deleteAccount]'))
-        self.assertIsNone(app.js("window.__fakeGet('events/ev2')"))
-        self.assertIsNone(app.js("window.__fakeGet('events/ev2/plan/current')"))
-        self.assertEqual(app.js("window.__fakeGet('events/ev1').hostIds"), ['local-fig'])
-        self.assertIsNone(app.js("window.__fakeUid()"))
-        self.assertIn('Sign in with Google to host', app.js(APP_TEXT))
-
     def test_the_privacy_page_says_what_is_kept_and_who_sees_it(self):
         app = self.open(NOONE, PHONE, SIGNED_OUT, hash='#/')
         app.reloading(lambda: app.page.click('[data-act=privacy]'))
         text = app.js(APP_TEXT)
         for words in ['What Sous Crew keeps', 'Who can see it', 'The Assistant', 'Deleting it']:
             self.assertIn(words, text)
+        self.assertNotIn('@', text)                 # no contact email on it
+        self.assertNotIn('Delete account', app.js("document.body.innerText"))
         self.assertEqual(app.js("document.documentElement.scrollWidth - document.documentElement.clientWidth"), 0)
         app.reloading(lambda: app.page.click('[data-act=goHome]'))
         self.assertIn('Sign in with Google to host', app.js(APP_TEXT))

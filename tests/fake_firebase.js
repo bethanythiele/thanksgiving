@@ -54,7 +54,6 @@
     getAuth: () => ({}),
     onAuthStateChanged: (a, cb) => { setTimeout(() => cb(live()), 0); return () => {}; },
     signInAnonymously: async () => { setUser({uid: 'anon-' + Math.random().toString(36).slice(2, 8), isAnonymous: true}); return {user: live()}; },
-    reauthenticateWithPopup: async () => ({user: live()}),
     GoogleAuthProvider,
     signInWithPopup: async () => { if(!window.__testGoogle) throw closed(); setUser(window.__testGoogle); return {user}; },
     linkWithPopup: async () => { if(!window.__testGoogle) throw closed(); setUser(Object.assign({}, window.__testGoogle, {uid: user.uid})); return {user}; },
