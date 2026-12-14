@@ -24,7 +24,8 @@ PROJECT = os.environ['PROJECT']
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 KEY = os.environ.get('KEY', '')
 SERVICES = ['cloudfunctions.googleapis.com', 'cloudbuild.googleapis.com', 'artifactregistry.googleapis.com', 'run.googleapis.com',
-            'eventarc.googleapis.com', 'pubsub.googleapis.com', 'secretmanager.googleapis.com', 'storage.googleapis.com']
+            'eventarc.googleapis.com', 'pubsub.googleapis.com', 'secretmanager.googleapis.com', 'storage.googleapis.com',
+            'compute.googleapis.com']   # functions run as the Compute Engine default service account
 TOKEN = subprocess.run(['gcloud', 'auth', 'print-access-token'], check=True, capture_output=True, text=True).stdout.strip()
 FEATURES = f'https://firestore.googleapis.com/v1/projects/{PROJECT}/databases/(default)/documents/config/features'
 
