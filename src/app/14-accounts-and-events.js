@@ -106,7 +106,7 @@ function eventDateText(date){
   return new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString('en-US', {timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric'});
 }
 function eventRow(e, sub, acts){
-  const row = `<button class="evrow" data-act="openEvent" data-id="${esc(e.id)}"><span class="evrow-t"><b>${esc(e.name || 'Untitled event')}</b><span>${esc([eventDateText(e.date), sub].filter(Boolean).join(' · '))}</span></span>${I_CHEV_R}</button>`;
+  const row = `<button class="evrow" data-act="openEvent" data-id="${esc(e.id)}"><span class="evrow-t"><b>${esc(e.name || 'Untitled event')}</b><span>${esc([eventDateText(e.date), sub].filter(Boolean).join(' · '))}</span></span></button>`;
   return acts && acts.length ? `<div class="evrow-wrap">${row}${moreMenu(acts, e.id)}</div>` : row;
 }
 /* Hosts can clone an event they host; only its owner can delete it */
