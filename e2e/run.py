@@ -127,6 +127,48 @@ def old_link_says_so(page):
     page.wait_for_function("typeof S !== 'undefined' && S.page === 'badInvite'", timeout=20000)
 
 
+DISH = {'name': 'Garlic green beans', 'short': 'Beans', 'serve': {'when': 'hot', 'why': 'Best straight from the pan'},
+        'meta': [], 'notes': [], 'ingredients': [{'g': 'Beans', 'items': ['2 lb green beans']}], 'steps': [{'h': 'Cook', 'x': 'Blanch, then saute.'}],
+        'tasks': [{'title': 'Trim beans', 'who': 'h', 'day': 0, 't': '15:00', 'dur': 15, 'for': 'Blanch beans', 'before': 10, 'steps': ['Trim 2 lb beans.']},
+                  {'title': 'Blanch beans', 'who': 'mm', 'day': 0, 't': '16:00', 'dur': 8, 'after': [], 'uses': {'burner': 1}, 'steps': ['Boil 4 minutes.']},
+                  {'title': 'Saute with garlic', 'who': 'mm', 'day': 0, 't': '16:30', 'dur': 10, 'after': ['Blanch beans'], 'uses': {'burner': 1}, 'active': True, 'steps': ['Saute.']}]}
+
+
+def guest_reads_a_dish_and_sends_it_to_the_host(page):
+    """Every write of adding a dish (the job, its input, claiming it, the result, the review) against the real rules.
+    The Assistant is off in emulator mode, so the page reads with a stand-in that answers with DISH."""
+    page.goto(f'{APP}#/join/ev1/{INVITE}')
+    ready_on(page, '#/e/ev1')
+    page.wait_for_function("S.view === 'landing'", timeout=10000)
+    page.fill('#land-name', 'Casey')
+    page.click('input[name=role][value=owner]')
+    page.click('input[name=newdish]')
+    page.click('[data-act=landContinue]')
+    page.wait_for_function("S.view === 'addDish'", timeout=10000)
+    page.evaluate("(dish) => { gemini = gemini || {M: {}}; window.getSample = async () => ({json: async () => dish}); render(); }", DISH)
+    page.wait_for_selector('.dq input[type=url]', timeout=5000)
+    page.fill('.dq input[type=url]', 'https://cooking.test/garlic-green-beans')
+    page.click('[data-act=bulkRead]')
+    page.wait_for_function("Object.values(S.jobs || {}).some(j => j.status === 'ready')", timeout=20000)
+    uid = page.evaluate('AUTH.user.uid')
+    jid = page.evaluate("Object.keys(S.jobs)[0]")
+    job = get(f'events/ev1/jobs/{jid}')['fields']
+    assert job['by']['stringValue'] == uid and job['runner']['stringValue'] == 'page', job
+    assert get(f'events/ev1/jobs/{jid}/results/0'), 'no result was saved'
+    page.evaluate("go('mine')")
+    page.click('.jobcard [data-act=jobReview]')
+    page.wait_for_function("S.view === 'bulkReview'", timeout=10000)
+    page.click('[data-act=rvNext]')
+    page.click('[data-act=rvAdd]')
+    page.wait_for_function("!Object.keys(S.jobs || {}).length", timeout=10000)
+    page.wait_for_timeout(1000)
+    assert get(f'events/ev1/jobs/{jid}') is None, 'the job was not cleaned up'
+    assert get(f'events/ev1/jobs/{jid}/inputs/0') is None, 'the job input was not cleaned up'
+    subs = json.load(urllib.request.urlopen(urllib.request.Request(f'{FS}/events/ev1/submissions', headers={'Authorization': 'Bearer owner'})))
+    names = [d['fields']['recipe']['mapValue']['fields']['name']['stringValue'] for d in subs.get('documents', [])]
+    assert 'Garlic green beans' in names, names
+
+
 def main():
     seed()
     serve()
@@ -137,6 +179,7 @@ def main():
         check('guest_comes_back_later', guest_comes_back_later, browser)
         check('stranger_is_kept_out', stranger_is_kept_out, browser)
         check('old_link_says_so', old_link_says_so, browser)
+        check('guest_reads_a_dish_and_sends_it_to_the_host', guest_reads_a_dish_and_sends_it_to_the_host, browser)
         browser.close()
     for name, ok, why in results:
         print(('ok    ' if ok else 'FAIL  ') + name + ('' if ok else '\n      ' + why))
