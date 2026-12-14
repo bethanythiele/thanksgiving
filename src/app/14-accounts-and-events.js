@@ -428,6 +428,7 @@ function copyRecipe(plan, src, rk){
   const delta = toMin(p.dinner) - toMin(src.dinner || p.dinner);
   if(delta) shiftAfternoon(tasks, delta);
   p.recipes[key] = r; p.recipeOrder.push(key); p.tasks.push(...tasks);
+  fitDish(p, key);
   return {plan: p, recipeId: key, missing: [...missing]};
 }
 function addFromLib(i){

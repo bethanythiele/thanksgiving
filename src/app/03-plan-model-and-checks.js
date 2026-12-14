@@ -201,6 +201,62 @@ function planIssues(plan){
   }
   return out;
 }
+/* ============ FITTING A NEW DISH IN ============
+   The Assistant decides a dish's steps, how long they take and what waits for what. The clock math happens here:
+   the dish's cook steps are placed one at a time, from the last one back, each as close to the Assistant's time as
+   it can be without a clash with the rest of the plan (burners, pots and tools, oven space and temperature),
+   finished before anything that waits for it starts, and done by dinner. Only the new dish moves; the rest of the
+   plan stays put. A step with no clash-free time left on its day keeps the latest time that still fits what waits
+   for it, so the review shows that clash (and offers the Assistant's help). Returns how many steps moved. */
+const FIT_EARLIEST = '06:00', FIT_GRID = 5 * 60000;
+function fitClash(plan, t, set){
+  const s = sched(plan, t), e = s + len(t) * 60000;
+  const over = set.filter(x => x.s < e && s < x.e);
+  if(!over.length) return false;
+  const tm = toolMap(plan);
+  for(const p of [s, ...over.map(x => x.s).filter(p => p > s && p < e)]){
+    const act = over.filter(x => x.s <= p && p < x.e);
+    for(const [k, q] of Object.entries(t.uses || {})){
+      const tool = tm[k]; if(!tool || !q) continue;
+      const used = act.reduce((n, x) => n + ((x.t.uses || {})[k] || 0), q);
+      if(used > tool.count && used > q) return true;   // more than the kitchen has, and not just this step on its own
+    }
+    if(t.oven){
+      const ov = act.filter(x => x.t.oven), mine = t.oven.slots || 1;
+      if(ov.some(x => x.t.oven.temp !== t.oven.temp)) return true;
+      const slots = ov.reduce((n, x) => n + (x.t.oven.slots || 1), mine);
+      if(slots > plan.kitchen.ovenSpots && slots > mine) return true;
+    }
+  }
+  return false;
+}
+function fitDish(plan, rk){
+  const mine = plan.tasks.filter(t => t.r === rk && t.who === 'mm' && !t.final);
+  if(!mine.length) return 0;
+  const ids = new Set(mine.map(t => t.id)), by = Object.fromEntries(mine.map(t => [t.id, t]));
+  const kids = {};
+  for(const t of mine) for(const n of t.needs || []) if(by[n]) (kids[n] = kids[n] || []).push(t);
+  const order = [], seen = new Set();   // every step after all the steps that wait for it
+  const visit = t => { if(seen.has(t.id)) return; seen.add(t.id); for(const k of kids[t.id] || []) visit(k); order.push(t); };
+  for(const t of mine) visit(t);
+  const set = plan.tasks.filter(t => !ids.has(t.id) && t.who === 'mm' && !t.final).map(t => ({t, s: sched(plan, t), e: endOf(plan, t)}));
+  const dz = dinnerAt(plan), place = (t, ms) => { t.day = dayOf(ms); t.t = hm(ms); };
+  let moved = 0;
+  for(const t of order){
+    const want = sched(plan, t), dur = len(t) * 60000;
+    let latestEnd = Infinity;
+    for(const k of kids[t.id] || []) latestEnd = Math.min(latestEnd, sched(plan, k));
+    if(dayNum(t.day) === 0 && !t.optional) latestEnd = Math.min(latestEnd, dz);
+    let start = Math.min(want, Math.floor((latestEnd - dur) / FIT_GRID) * FIT_GRID);
+    place(t, start);
+    const floor = at(dayNum(t.day), FIT_EARLIEST);
+    for(let m = start; m >= floor; m -= FIT_GRID){ place(t, m); if(!fitClash(plan, t, set)){ start = m; break; } }
+    place(t, start);
+    if(sched(plan, t) !== want) moved++;
+    set.push({t, s: sched(plan, t), e: endOf(plan, t)});
+  }
+  return moved;
+}
 function plannedFinish(plan){
   let m = dinnerAt(plan);
   for(const t of plan.tasks) if(t.who === 'mm' && dayNum(t.day) === 0 && !t.optional && !t.final) m = Math.max(m, endOf(plan, t));

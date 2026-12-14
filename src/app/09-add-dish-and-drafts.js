@@ -98,6 +98,7 @@ RULES
 - Split the recipe into timed cook steps (who "mm") done by the dish's cook, and simple prep jobs (who "h") for helpers: chopping, peeling, measuring, grating, zesting, setting out ingredients, lining pans, washing up. Helpers never do oven work, stovetop cooking, tasting or seasoning decisions.
 - Make ahead whatever the recipe allows (doughs, fillings, sauces, chilling, braises, pies), usually on day -1. Use earlier days only when the recipe needs the time, like a 2-day brine or a long rest. Do day-of steps on day 0 so the dish is ready, hot or fresh at dinner.
 - The dish must be ready by dinner; its last steps end at or just before ${plan.dinner} on day 0.
+- For each cook step, "after" lists the exact titles of this dish's cook steps that must be finished before it can start (you can't sear what isn't brined yet). Leave it empty when nothing has to finish first. Steps that can happen at the same time, like rice cooking while a broth simmers, don't wait for each other. Give every step a time that starts after the steps it waits for end.
 - Every oven step needs temp (F), min and max minutes, oven spaces (a sheet pan, casserole dish or pie each take one) and how to tell it's done. Do not overlap existing oven steps that use a different temperature, and never need more than ${plan.kitchen.ovenSpots} spaces at once.
 - Do not book burners, pots, pans or tools beyond their count at the same time as existing steps. Use only the ids given.
 - Helper jobs: "for" is the exact title of the cook step they prepare for, "before" is how many minutes before that step it must be done, "from" is the earliest day and time they can start.
@@ -106,7 +107,7 @@ RULES
 - Times are 24h "HH:MM" in multiples of 5. Minutes are whole numbers.
 
 Reply with only JSON in this shape:
-{"name":"Full dish name","short":"1-2 word name","meta":["yield","oven temp and time","make-ahead note"],"notes":["anything the cook must not miss"],"ingredients":[{"g":"group name","items":["1 cup flour"]}],"steps":[{"h":"short title","x":"instructions"}],"tasks":[{"title":"","who":"mm","key":true,"day":0,"t":"14:00","dur":20,"steps":["line"],"uses":{"burner":1},"oven":{"temp":350,"min":40,"max":45,"slots":1,"check":"golden and set"},"for":null,"before":0,"from":[0,"08:00"]}]}
+{"name":"Full dish name","short":"1-2 word name","meta":["yield","oven temp and time","make-ahead note"],"notes":["anything the cook must not miss"],"ingredients":[{"g":"group name","items":["1 cup flour"]}],"steps":[{"h":"short title","x":"instructions"}],"tasks":[{"title":"","who":"mm","key":true,"day":0,"t":"14:00","dur":20,"after":["title of a cook step it waits for"],"steps":["line"],"uses":{"burner":1},"oven":{"temp":350,"min":40,"max":45,"slots":1,"check":"golden and set"},"for":null,"before":0,"from":[0,"08:00"]}]}
 Use "oven": null for steps that don't use the oven. If this isn't a recipe, reply {"error":"what's wrong, in one short sentence"}.
 ${hasImages ? '' : `\nRECIPE:\n"""\n${text.slice(0, 60000)}\n"""`}`;
 }
@@ -131,8 +132,27 @@ function aiTasks(list, k, plan){
     if(x.oven && Number(x.oven.temp)){ oven = {temp: clampInt(x.oven.temp, 150, 550, 350), slots: clampInt(x.oven.slots, 1, 8, 1), min: clampInt(x.oven.min, 1, 720, 30), check: str(x.oven.check)}; oven.max = Math.max(oven.min, clampInt(x.oven.max, 1, 720, oven.min)); }
     return Object.assign(base, {who:'mm', dur: oven ? oven.min : clampInt(x.dur, 0, 600, 15), uses, needs: []}, oven ? {oven} : {});
   });
-  linkCookSteps(out);
+  // The Assistant says what each step waits for. Older answers (or a pasted Claude answer) may not; then read it from the times.
+  const cookItems = items.filter(({x}) => x.who !== 'h');
+  if(cookItems.some(({x}) => Array.isArray(x.after))){
+    const cookIds = new Set(out.filter(t => t.who === 'mm').map(t => t.id));
+    for(const {x, id} of cookItems){
+      const t = out.find(o => o.id === id);
+      t.needs = [...new Set((Array.isArray(x.after) ? x.after : []).map(a => byTitle[str(a).toLowerCase()]).filter(n => n && n !== id && cookIds.has(n)))];
+    }
+    breakCycles(out.filter(t => t.who === 'mm'));
+  } else linkCookSteps(out);
   return out;
+}
+/* "Waits for" links that loop back on themselves can't all be true: drop the link that closes each loop */
+function breakCycles(tasks){
+  const by = Object.fromEntries(tasks.map(t => [t.id, t])), state = {};
+  const visit = t => {
+    state[t.id] = 1;
+    t.needs = t.needs.filter(n => { if(!by[n]) return false; if(state[n] === 1) return false; if(!state[n]) visit(by[n]); return true; });
+    state[t.id] = 2;
+  };
+  for(const t of tasks) if(!state[t.id]) visit(t);
 }
 /* Which cook steps wait for which, read from the Assistant's own times: a step waits for an earlier step only if
    that step is finished by the time it starts. Steps the Assistant timed to overlap run side by side (rice cooking
@@ -155,6 +175,7 @@ function draftFromAI(j){
     steps: (Array.isArray(j.steps) ? j.steps : []).map(s => ({h: str(s && s.h), x: str(s && s.x)}))};
   p.recipeOrder.push(k);
   p.tasks.push(...aiTasks(j.tasks, k, p));
+  fitDish(p, k);
   return {plan: p, recipeId: k};
 }
 async function readRecipe(){

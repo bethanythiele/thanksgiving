@@ -3,6 +3,7 @@
 These call the app's own functions inside a loaded page, so they test exactly
 what ships. One page is shared by the whole class to keep the run fast.
 """
+import json
 import unittest
 
 from harness import HOST, AppPage, shutdown
@@ -160,6 +161,71 @@ class PlanLogic(unittest.TestCase):
                              ['Poach cod', ['Saute aromatics and simmer broth']],
                              ['Plate and serve', ['Cook jasmine rice', 'Poach cod']],
                              ['Make the chili oil', []]])
+
+    # ---- the Assistant's dish, fitted into the plan by the app (fitDish)
+    FIT = """
+        window.__dish = (tasks) => {
+          const d = draftFromAI({name: 'Test dish', short: 'Test', tasks});
+          const mine = d.plan.tasks.filter(t => t.r === d.recipeId), by = {};
+          mine.forEach(t => by[t.id] = t.title);
+          const issues = planIssues(d.plan).filter(i => i.ids.some(id => mine.some(t => t.id === id))).map(i => i.text);
+          return {steps: mine.map(t => [t.title, t.day, t.t, (t.needs || []).map(id => by[id]).sort()]), issues};
+        };"""
+
+    def dish(self, tasks):
+        return self.js(self.FIT + "return __dish(%s);" % json.dumps(tasks))
+
+    def test_a_dish_timed_right_keeps_the_assistants_times_and_waits(self):
+        r = self.dish([
+            {'title': 'Cook rice', 'who': 'mm', 'day': 0, 't': '16:00', 'dur': 45, 'after': []},
+            {'title': 'Simmer broth', 'who': 'mm', 'day': 0, 't': '16:15', 'dur': 20, 'after': []},
+            {'title': 'Poach cod', 'who': 'mm', 'day': 0, 't': '16:35', 'dur': 10, 'after': ['Simmer broth']},
+            {'title': 'Plate', 'who': 'mm', 'day': 0, 't': '16:45', 'dur': 5, 'after': ['Poach cod', 'Cook rice']}])
+        self.assertEqual(r['steps'], [['Cook rice', 0, '16:00', []], ['Simmer broth', 0, '16:15', []],
+                                      ['Poach cod', 0, '16:35', ['Simmer broth']], ['Plate', 0, '16:45', ['Cook rice', 'Poach cod']]])
+        self.assertEqual(r['issues'], [])
+
+    def test_steps_timed_before_what_they_wait_for_are_fixed_by_the_app(self):
+        r = self.dish([
+            {'title': 'Simmer broth', 'who': 'mm', 'day': 0, 't': '16:20', 'dur': 20, 'after': []},
+            {'title': 'Poach cod', 'who': 'mm', 'day': 0, 't': '16:30', 'dur': 10, 'after': ['Simmer broth']},
+            {'title': 'Plate', 'who': 'mm', 'day': 0, 't': '16:45', 'dur': 5, 'after': ['Poach cod']}])
+        self.assertEqual(r['steps'], [['Simmer broth', 0, '16:10', []], ['Poach cod', 0, '16:30', ['Simmer broth']], ['Plate', 0, '16:45', ['Poach cod']]])
+        self.assertEqual(r['issues'], [])
+
+    def test_a_dish_that_would_finish_after_dinner_is_moved_earlier(self):
+        dinner = self.js("return S.plan.dinner;")
+        r = self.dish([{'title': 'Sear scallops', 'who': 'mm', 'day': 0, 't': dinner, 'dur': 15, 'after': []}])
+        h, m = map(int, dinner.split(':')); m = h * 60 + m - 15
+        self.assertEqual(r['steps'][0][2], f'{m // 60:02d}:{m % 60:02d}')
+        self.assertEqual(r['issues'], [])
+
+    def test_an_oven_step_at_another_temperature_moves_to_when_the_oven_is_free(self):
+        x = self.js("const o = S.plan.tasks.filter(t => t.oven && t.day === 0 && !t.optional).sort((a, b) => sched(S.plan, b) - sched(S.plan, a))[0]; return [o.t, o.oven.temp];")
+        r = self.dish([{'title': 'Bake rolls', 'who': 'mm', 'day': 0, 't': x[0], 'dur': 20, 'after': [],
+                        'oven': {'temp': x[1] + 25, 'min': 20, 'max': 25, 'slots': 1, 'check': 'golden'}}])
+        self.assertEqual(r['issues'], [])
+        self.assertLess(r['steps'][0][2], x[0])
+
+    def test_burners_already_in_use_push_a_stovetop_step_to_a_free_time(self):
+        n = self.js("return S.plan.kitchen.burners;")
+        busy = self.js("const b = S.plan.tasks.filter(t => t.day === 0 && (t.uses || {}).burner && !t.final).sort((a, b) => sched(S.plan, a) - sched(S.plan, b)).pop(); return [b.t, b.dur];")
+        r = self.dish([{'title': 'Big boil', 'who': 'mm', 'day': 0, 't': busy[0], 'dur': 20, 'after': [], 'uses': {'burner': n}}])
+        self.assertEqual(r['issues'], [])
+        self.assertNotEqual(r['steps'][0][2], busy[0])
+
+    def test_waits_that_loop_are_broken_instead_of_hanging(self):
+        r = self.dish([
+            {'title': 'A', 'who': 'mm', 'day': 0, 't': '15:00', 'dur': 10, 'after': ['B']},
+            {'title': 'B', 'who': 'mm', 'day': 0, 't': '15:10', 'dur': 10, 'after': ['A']}])
+        self.assertEqual(sorted(len(s[3]) for s in r['steps']), [0, 1])
+        self.assertEqual(r['issues'], [])
+
+    def test_a_step_that_needs_more_burners_than_the_stove_has_stays_put_and_is_flagged(self):
+        n = self.js("return S.plan.kitchen.burners;")
+        r = self.dish([{'title': 'Huge boil', 'who': 'mm', 'day': 0, 't': '10:00', 'dur': 20, 'after': [], 'uses': {'burner': n + 1}}])
+        self.assertEqual(r['steps'][0][2], '10:00')
+        self.assertEqual(len(r['issues']), 1)
 
     def test_esc(self):
         self.assertEqual(self.js("return esc(`<img src=x onerror=\"alert(1)\">&'`);"), '&lt;img src=x onerror=&quot;alert(1)&quot;&gt;&amp;&#39;')
