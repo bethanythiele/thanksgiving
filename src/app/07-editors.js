@@ -131,6 +131,7 @@ function renderEditRecipe(){
   const curOwner = 'ownerKey' in d ? d.ownerKey : ownerOf(k);
   const body = `
     ${mode === 'review' ? `<section class="card note-card"><b>${esc(personName(S.subs[d.subId] ? S.subs[d.subId].by : ''))} added this dish${d.own ? ' and will make it' : ''}.</b><p class="sub" style="margin:0">Check the oven times and the panel to see how it fits the day. Change anything you like, then accept it.</p></section>` : ''}
+    ${serveEditHtml(plan, k)}
     ${ovenHtml}
     <section class="card"><h2>Dish</h2><div class="fgrid">
       <label class="field wide">Name<input data-b="r.name" value="${esc(r.name)}"></label>
@@ -156,6 +157,26 @@ function renderEditRecipe(){
   const sub = mode === 'new' ? 'Step 2 of 2. Check what was written, especially the oven, then save.' : mode === 'review' ? '' : 'Changes stay in this editor until you save.';
   return editorPage(title, sub, body);
 }
+
+/* When the dish is served: changing it moves the dish's steps so it's ready then */
+function serveEditHtml(plan, k){
+  const s = serveOf(plan, k), dz = dinnerAt(plan), st = serveTimes(plan), cur = s.when === 'ahead' ? 'ahead:' + s.ahead : s.when;
+  const aheadBy = a => fmtWhen(serveTarget(Object.assign({}, plan, {recipes: Object.assign({}, plan.recipes, {[k]: Object.assign({}, plan.recipes[k], {serve: {when: 'ahead', ahead: a}})})}), k));
+  const opts = [['hot', `Hot, at dinner · ${fmtTime(dz)}`], ...Object.entries(SERVE_AHEAD).map(([a, l]) => ['ahead:' + a, `Made ahead: ${l.toLowerCase()} · by ${aheadBy(a)}`]),
+    ['before', `Before dinner · ${fmtTime(dz - st.before * 60000)}`], ['after', `After dinner · ${fmtTime(dz + st.after * 60000)}`]];
+  return `<section class="card" aria-labelledby="svd-h"><h2 id="svd-h">When it's served</h2>
+    <label class="field" for="serve-sel">Ready<select id="serve-sel">${opts.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+    ${s.why ? `<p class="sub" style="margin:0">${esc(s.why)}</p>` : ''}
+    <p class="sub" style="margin:0">Changing this moves the dish's steps so it's ready then.</p>
+  </section>`;
+}
+document.addEventListener('change', e => {
+  const el = e.target;
+  if(el.id !== 'serve-sel' || !S.draft || !S.draft.recipeId || !S.draft.plan.recipes[S.draft.recipeId]) return;
+  const [when, ahead] = el.value.split(':');
+  setServe(S.draft.plan, S.draft.recipeId, ahead ? {when, ahead} : {when});
+  render();
+});
 
 /* ============ EDITOR: kitchen ============ */
 /* The Assistant reads every cook step and picks the ones that tie up each new pot, pan or tool. */
@@ -253,8 +274,25 @@ function renderDinner(){
       <label class="field check-field wide"><input type="checkbox" id="dinner-shift" data-dinner="1" ${d.shift!==false?'checked':''}> When the time changes, move dinner day's afternoon steps with it (recommended)</label>
     </div>
     <p class="sub" style="margin:0">A new date moves the whole plan: make-ahead prep the day before, cooking on the day. Morning steps stay put when only the time changes. Helper deadlines follow the steps they're for.</p></section>
+    ${servingCard(d.plan)}
     ${rehearseCard()}`;
   return editorPage('Dinner time', 'Set when dinner hits the table, or rehearse the day at a pretend time.', body);
+}
+/* When dishes served before and after dinner are ready, and whether anyone helps cook */
+function servingCard(plan){
+  const st = serveTimes(plan), dz = dinnerAt(plan), help = plan.helpers !== false;
+  return `<section class="card" aria-labelledby="sv-h"><h2 id="sv-h">Serving and helpers</h2>
+    <p class="sub" style="margin:0">Dishes served before dinner (drinks, snacks) and after it (dessert) are ready at these times.</p>
+    <div class="fgrid">
+      <label class="field">Before dinner<span class="unit-in"><input type="number" id="dinner-before" data-dinner="1" min="0" max="240" step="5" value="${st.before}"><i>min</i></span><span class="sub" style="font-weight:400">Ready ${esc(fmtTime(dz - st.before * 60000))}</span></label>
+      <label class="field">After dinner<span class="unit-in"><input type="number" id="dinner-after" data-dinner="1" min="0" max="300" step="5" value="${st.after}"><i>min</i></span><span class="sub" style="font-weight:400">Ready ${esc(fmtTime(dz + st.after * 60000))}</span></label>
+    </div>
+    <fieldset class="ne-help"><legend>Will anyone help you cook?</legend>
+      <label class="check-field"><input type="radio" name="dinner-helpers" data-dinner="1" value="yes" ${help ? 'checked' : ''}> Yes, I'll have helpers</label>
+      <label class="check-field"><input type="radio" name="dinner-helpers" data-dinner="1" value="no" ${help ? '' : 'checked'}> No, I'm cooking on my own</label>
+    </fieldset>
+    <p class="sub" style="margin:0">With no helpers, new dishes skip the "Host or helper" check.</p>
+  </section>`;
 }
 /* Rehearse: a pretend clock on this device only. Progress you check off still saves for real. */
 function pretendRange(){ const [y,m,d] = dayYMD(0), u = new Date(Date.UTC(y, m - 1, d + 1)); return [ymdStr(dayYMD(planDays()[0] - 1)) + 'T00:00', ymdStr([u.getUTCFullYear(), u.getUTCMonth() + 1, u.getUTCDate()]) + 'T00:00']; }
@@ -281,6 +319,17 @@ function applyDinner(){
   plan.dinner = v;
   if(dv && dv !== (d.base.date || DEFAULT_DATE)) plan.date = dv; else if(d.base.date) plan.date = d.base.date;
   if(shift && delta) shiftAfternoon(plan.tasks, delta);
+  // serving times: dishes served before or after dinner move with them
+  const bf = document.getElementById('dinner-before'), af = document.getElementById('dinner-after');
+  if(bf && af && bf.value !== '' && af.value !== ''){
+    const st0 = serveTimes(d.base), nb = clampInt(bf.value, 0, 240, st0.before), na = clampInt(af.value, 0, 300, st0.after);
+    if(nb !== st0.before || na !== st0.after){
+      plan.serveTimes = {before: nb, after: na};
+      for(const k of plan.recipeOrder){ const w = plan.recipes[k] && serveOf(plan, k).when; if(w === 'before') shiftDish(plan, k, (st0.before - nb) * 60000); else if(w === 'after') shiftDish(plan, k, (na - st0.after) * 60000); }
+    }
+  }
+  const hy = document.querySelector('input[name="dinner-helpers"]:checked');
+  if(hy && (hy.value !== 'no') !== (d.base.helpers !== false)){ if(hy.value === 'no') plan.helpers = false; else delete plan.helpers; }
   d.plan = plan;
 }
 /* Dinner moved by `delta` minutes: dinner day's afternoon steps (and helper windows) move with it; mornings stay */

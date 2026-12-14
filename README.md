@@ -31,6 +31,15 @@ Live at https://bethanythiele.github.io/thanksgiving/
   Google. The co-host accepts the invitation on their home page.
 - Each person's Assistant requests are counted per day in `events/<id>/ai/<uid>`
   (200 for hosts, 30 for guests); the rules enforce the cap.
+- Adding dishes makes a job, `events/<id>/jobs/<jid>`, with each dish's prompt
+  and photos (`inputs/*`, `images/*`). The Assistant reads every dish at once and
+  writes `results/*`. The server function in `functions/` does the reading when
+  it's deployed (`config/features.serverReading`), so people can close the app;
+  otherwise, or if the server doesn't pick a job up, the app reads it while it's
+  open and carries on where it left off. Then the person reviews the dishes: who
+  does each step, and when each dish is served (hot at dinner, made ahead, before
+  or after dinner). `fitDishes` times them all together around the rest of the
+  plan.
 - Hosts can delete an event and guests can leave one. The privacy page
   (`#/privacy`) says what's kept and who sees it: keep it in step with the
   rules, and keep it free of contact details.
@@ -57,6 +66,11 @@ Firebase (`tests/fake_firebase.js`) and a seeded dinner in progress:
 - `test_flows.py`: things people do, clicked through.
 - `test_accounts.py`: signing in, events, invite links, co-hosts, and moving
   the old Thanksgiving plan into an event.
+- `test_bulk.py`: adding several dishes, reading them in the background, the
+  dashboard card and the review.
+
+`functions/test.mjs` tests the server's reading with a fake database and a fake
+Gemini (`run_tests.py` runs it too; it needs only Node).
 
 The fake database doesn't enforce access rules. Those are tested separately in
 `rules/`, against the real Firestore emulator:
@@ -65,10 +79,13 @@ The fake database doesn't enforce access rules. Those are tested separately in
 
 ## What runs on GitHub
 
-- **Checks** (every push): app tests, then rules tests. On `main`, once both
-  pass, `firestore.rules` is published to Firebase if it changed
+- **Checks** (every push): app tests, rules tests, the app against the
+  emulators, and the server function loading with its packages. On `main`, once
+  they pass, `firestore.rules` is published to Firebase if it changed
   (`.github/deploy_rules.py`, signed in as the deploy service account from the
-  `FIREBASE_SERVICE_ACCOUNT` secret).
+  `FIREBASE_SERVICE_ACCOUNT` secret), then the server function is deployed if it
+  changed (`.github/deploy_functions.py`, with the Gemini key from the
+  `GEMINI_API_KEY` secret, which it keeps in Secret Manager).
 - **Firebase access check** (by hand): proves the deploy account works, prints
   the live rules and lists its permissions. Changes nothing.
 

@@ -40,7 +40,7 @@ jobs:
           TOKEN=$(gcloud auth print-access-token)
           curl -sS -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
             "https://cloudresourcemanager.googleapis.com/v1/projects/$PROJECT:testIamPermissions" \
-            -d '{"permissions":["firebaserules.rulesets.create","firebaserules.releases.create","firebaserules.releases.update","firebaserules.rulesets.test","datastore.entities.get","datastore.entities.list","datastore.entities.create","datastore.entities.update","datastore.entities.delete","datastore.indexes.create","firebaseauth.users.get","firebaseauth.configs.get","resourcemanager.projects.getIamPolicy","serviceusage.quotas.get","serviceusage.quotas.update","serviceusage.services.get","serviceusage.services.enable","cloudfunctions.functions.create","cloudfunctions.functions.update","cloudfunctions.functions.get","iam.serviceAccounts.actAs","cloudbuild.builds.create","artifactregistry.repositories.create","artifactregistry.repositories.get","run.services.create","run.services.update","eventarc.triggers.create","pubsub.topics.create","firebaseappcheck.services.get","iam.serviceAccounts.list","resourcemanager.projects.get"]}' \
+            -d '{"permissions":["firebaserules.rulesets.create","firebaserules.releases.create","firebaserules.releases.update","firebaserules.rulesets.test","datastore.entities.get","datastore.entities.list","datastore.entities.create","datastore.entities.update","datastore.entities.delete","datastore.indexes.create","firebaseauth.users.get","firebaseauth.configs.get","resourcemanager.projects.getIamPolicy","serviceusage.quotas.get","serviceusage.quotas.update","serviceusage.services.get","serviceusage.services.enable","cloudfunctions.functions.create","cloudfunctions.functions.update","cloudfunctions.functions.get","iam.serviceAccounts.actAs","cloudbuild.builds.create","artifactregistry.repositories.create","artifactregistry.repositories.get","run.services.create","run.services.update","eventarc.triggers.create","pubsub.topics.create","firebaseappcheck.services.get","iam.serviceAccounts.list","resourcemanager.projects.get","firebase.projects.get","secretmanager.secrets.create","secretmanager.secrets.get","secretmanager.versions.add","secretmanager.versions.access","secretmanager.secrets.setIamPolicy","run.services.setIamPolicy","cloudfunctions.functions.setIamPolicy","resourcemanager.projects.setIamPolicy","datastore.databases.getMetadata","datastore.databases.get"]}' \
             | python3 -c "import json,sys; d=json.load(sys.stdin); have=set(d.get('permissions',[])); print('error:', d['error']) if 'error' in d else None; print('has:', sorted(have))"
       - name: The Assistant's per-person request limit (changes nothing)
         run: |
@@ -65,3 +65,8 @@ jobs:
       - name: Service accounts in the project (changes nothing)
         run: |
           gcloud iam service-accounts list --project "$PROJECT" --format="value(email)" || true
+      - name: Where the database is (changes nothing)
+        run: |
+          TOKEN=$(gcloud auth print-access-token)
+          curl -sS -H "Authorization: Bearer $TOKEN" "https://firestore.googleapis.com/v1/projects/$PROJECT/databases/(default)" \
+            | python3 -c "import json,sys; d=json.load(sys.stdin); print('error:', d['error'].get('message','')[:300]) if 'error' in d else print('location:', d.get('locationId'), '| type:', d.get('type'))"

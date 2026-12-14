@@ -93,6 +93,7 @@ function connectLive(){
     loaded(); render();
   }, e => { gotPeople = true; loaded(); listenFailed('people', e); }));
   listen('rev', () => db.doc('meta/rev').onSnapshot(snap => { S.revSeen = snap.exists ? ((snap.data()||{}).at || 0) : 0; if(!snap.metadata || !snap.metadata.fromCache) heard(); }, e => listenFailed('rev', e)));
+  watchJobs();
   startWatchdog();
 }
 

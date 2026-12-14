@@ -1,0 +1,14 @@
+{
+  "name": "sous-crew-functions",
+  "private": true,
+  "description": "Reads dishes with the Assistant on Google's servers (see reader.js)",
+  "main": "index.js",
+  "engines": { "node": "22" },
+  "scripts": {
+    "test": "node --test test.mjs"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0",
+    "firebase-functions": "^6.0.0"
+  }
+}

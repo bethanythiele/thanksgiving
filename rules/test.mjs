@@ -258,3 +258,62 @@ test('a guest leaving removes their own names and count, then their membership',
   await assertFails(deleteDoc(doc(db, 'events/ev1/people/bethany-bethany')));
   await assertSucceeds(deleteDoc(doc(db, 'events/ev1/members/sam')));
 });
+
+// ---- dishes being read
+const newJob = (by, n = 2) => ({by, at: serverTimestamp(), n, own: false, status: 'uploading', labels: Array.from({length: n}, (_, i) => 'Dish ' + i)});
+test('a guest uploads dishes to read, queues them, and their own app reads them', async () => {
+  const db = sam(), j = 'events/ev1/jobs/j1';
+  await assertFails(setDoc(doc(db, j), Object.assign(newJob('sam'), {status: 'queued'})));       // has to start by uploading
+  await assertFails(setDoc(doc(db, j), newJob('bethany')));                                        // only as themselves
+  await assertFails(setDoc(doc(db, j), newJob('sam', 13)));                                        // at most 12
+  await assertSucceeds(setDoc(doc(db, j), newJob('sam')));
+  await assertSucceeds(setDoc(doc(db, j + '/inputs/0'), {kind: 'link', url: 'https://x.test/a', text: '', link: 'https://x.test/a', images: 0, prompt: 'p'}));
+  await assertSucceeds(setDoc(doc(db, j + '/images/1-0'), {mime: 'image/jpeg', data: 'abc', name: 'a.jpg'}));
+  await assertFails(setDoc(doc(db, j + '/results/0'), {json: '{}'}));                              // nobody's reading it yet
+  await assertSucceeds(updateDoc(doc(db, j), {status: 'queued', queuedAt: serverTimestamp()}));
+  await assertFails(setDoc(doc(db, j + '/inputs/1'), {kind: 'text', text: 'late', prompt: 'p'}));  // no more uploads once queued
+  await assertSucceeds(updateDoc(doc(db, j), {status: 'reading', runner: 'page', dev: 'phone', claimedAt: serverTimestamp()}));
+  await assertSucceeds(setDoc(doc(db, j + '/results/0'), {json: '{"name":"Soup"}'}));
+  await assertSucceeds(updateDoc(doc(db, j), {d0: {s: 'done', name: 'Soup'}, claimedAt: serverTimestamp()}));
+  await assertSucceeds(updateDoc(doc(db, j), {d1: {s: 'failed', err: 'no_recipe'}}));
+  await assertFails(updateDoc(doc(db, j), {n: 5}));
+  await assertFails(updateDoc(doc(db, j), {by: 'bethany'}));
+  await assertSucceeds(updateDoc(doc(db, j), {status: 'ready', doneAt: serverTimestamp()}));
+  await assertSucceeds(updateDoc(doc(db, j), {reviewed: true}));
+  await assertSucceeds(getDoc(doc(db, j + '/results/0')));
+  await assertSucceeds(getDocs(query(collection(db, 'events/ev1/jobs'), where('by', '==', 'sam'))));
+});
+
+test('jobs are private to who asked, but hosts can see and clean them up', async () => {
+  await env.withSecurityRulesDisabled(async ctx => {
+    await setDoc(doc(ctx.firestore(), 'events/ev1/jobs/j2'), Object.assign(newJob('sam'), {at: Timestamp.now(), status: 'reading', runner: 'server', claimedAt: Timestamp.now()}));
+    await setDoc(doc(ctx.firestore(), 'events/ev1/jobs/j2/inputs/0'), {prompt: 'p'});
+  });
+  await assertFails(getDoc(doc(stranger(), 'events/ev1/jobs/j2')));
+  await assertFails(getDoc(doc(zoe(), 'events/ev1/jobs/j2/inputs/0')));
+  await assertFails(updateDoc(doc(bethany(), 'events/ev1/jobs/j2'), {status: 'ready'}));            // not theirs to change
+  await assertSucceeds(getDocs(collection(bethany(), 'events/ev1/jobs')));
+  await assertSucceeds(getDoc(doc(bethany(), 'events/ev1/jobs/j2/inputs/0')));
+  await assertSucceeds(deleteDoc(doc(bethany(), 'events/ev1/jobs/j2/inputs/0')));
+  await assertSucceeds(deleteDoc(doc(bethany(), 'events/ev1/jobs/j2')));
+});
+
+test('the server is given 15 minutes before the app takes a job back', async () => {
+  const at = ms => Timestamp.fromMillis(Date.now() - ms);
+  await env.withSecurityRulesDisabled(async ctx => {
+    await setDoc(doc(ctx.firestore(), 'events/ev1/jobs/fresh'), Object.assign(newJob('sam'), {at: at(0), status: 'reading', runner: 'server', claimedAt: at(60000)}));
+    await setDoc(doc(ctx.firestore(), 'events/ev1/jobs/stuck'), Object.assign(newJob('sam'), {at: at(0), status: 'reading', runner: 'server', claimedAt: at(20 * 60000)}));
+  });
+  const claim = {runner: 'page', dev: 'phone', claimedAt: serverTimestamp()};
+  await assertFails(updateDoc(doc(sam(), 'events/ev1/jobs/fresh'), claim));
+  await assertFails(setDoc(doc(sam(), 'events/ev1/jobs/fresh/results/0'), {json: '{}'}));
+  await assertSucceeds(updateDoc(doc(sam(), 'events/ev1/jobs/stuck'), claim));
+  await assertSucceeds(setDoc(doc(sam(), 'events/ev1/jobs/stuck/results/0'), {json: '{}'}));
+});
+
+test('everyone signed in can read the feature switches; nobody can change them', async () => {
+  await env.withSecurityRulesDisabled(async ctx => { await setDoc(doc(ctx.firestore(), 'config/features'), {serverReading: true}); });
+  await assertSucceeds(getDoc(doc(sam(), 'config/features')));
+  await assertFails(getDoc(doc(nobody(), 'config/features')));
+  await assertFails(setDoc(doc(bethany(), 'config/features'), {serverReading: false}));
+});

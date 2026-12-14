@@ -337,6 +337,11 @@ function fitDishes(plan, rks){
       set.push({t, s: sched(plan, t), e: endOf(plan, t)});
     }
   }
+  // their helper jobs that now couldn't start in time can start earlier, up to an hour before they're needed
+  for(const t of plan.tasks) if(want.has(t.r) && t.who === 'h' && t.from){
+    const latest = dueOf(plan, t) - (t.dur || 5) * 60000;
+    if(at(...t.from) > latest){ const day = dayOf(latest), s = Math.max(at(day, '07:00'), latest - 3600000); t.from = [day, hm(Math.floor(s / 300000) * 300000)]; t.day = t.from[0]; t.t = t.from[1]; }
+  }
   return mine.filter(t => sched(plan, t) !== first[t.id]).length;
 }
 const fitDish = (plan, rk) => fitDishes(plan, [rk]);
@@ -358,12 +363,15 @@ function setServe(plan, rk, serve){
   const was = serveOf(plan, rk), next = Object.assign({}, was, serve);
   // the Assistant's reason goes once the host picks something else
   r.serve = Object.assign({when: next.when}, next.when === 'ahead' ? {ahead: next.ahead} : {}, serve.why ? {why: serve.why} : next.when === was.when && next.ahead === was.ahead && was.why ? {why: was.why} : {});
-  const shift = serveTarget(plan, rk) - before;
-  if(shift) for(const t of plan.tasks) if(t.r === rk && !t.final){
-    if(t.who === 'mm'){ const ms = sched(plan, t) + shift; t.day = dayOf(ms); t.t = hm(ms); }
-    else if(t.from){ const f = at(...t.from) + shift; t.from = [dayOf(f), hm(f)]; }
-    if(t.due){ const d = at(...t.due) + shift; t.due = [dayOf(d), hm(d)]; }
-  }
+  shiftDish(plan, rk, serveTarget(plan, rk) - before);
   fitDishes(plan, [rk]);
+}
+/* Move every step of a dish (and its helper jobs' windows) by `ms` */
+function shiftDish(plan, rk, ms){
+  if(ms) for(const t of plan.tasks) if(t.r === rk && !t.final){
+    if(t.who === 'mm'){ const s = sched(plan, t) + ms; t.day = dayOf(s); t.t = hm(s); }
+    else if(t.from){ const f = at(...t.from) + ms; t.from = [dayOf(f), hm(f)]; t.day = t.from[0]; t.t = t.from[1]; }
+    if(t.due){ const d = at(...t.due) + ms; t.due = [dayOf(d), hm(d)]; }
+  }
 }
 

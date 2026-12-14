@@ -4,7 +4,10 @@ function pageHtml(landing, role, nav){
   let body;
   if(!S.ready) body = S.stuck ? stuckHtml() : '<div class="wrap"><section class="card"><h2>Loading…</h2><p class="sub" style="margin:0">Getting the latest plan and progress.</p></section></div>';
   else if(landing) body = renderLanding();
-  else if(S.view === 'addDish') body = renderAddDish();
+  else if(S.view === 'addDish') body = bulkOK() ? renderAddDishes() : renderAddDish();
+  else if(S.view === 'importDish') body = renderImportDish();
+  else if(S.view === 'reading') body = renderReading();
+  else if(S.view === 'bulkReview' && S.draft && S.draft.kind === 'bulk') body = renderBulkReview();
   else if(S.view === 'editRecipe' && S.draft) body = renderEditRecipe();
   else if(S.view === 'aiReview' && S.draft && S.draft.ai) body = renderAIReview();
   else if(role === 'host') body = ({dashboard:renderDashboard, recipes:renderRecipes, helpers:renderHelpersAdmin, recipesAdmin:renderRecipesAdmin,
@@ -55,7 +58,7 @@ function cardScope(){
 function enhanceCards(){
   const scope = cardScope(); if(!scope) return;
   for(const card of document.querySelectorAll('#app .sheet-main section.card')){
-    if(card.classList.contains('hero')) continue;
+    if(card.classList.contains('hero') || card.classList.contains('jobcard')) continue;
     let h = card.querySelector(':scope > .card-h'); let h2 = h ? h.querySelector(':scope > h2') : card.querySelector(':scope > h2');
     if(!h2) continue;
     if(!h){ h = document.createElement('div'); h.className = 'card-h'; card.insertBefore(h, h2); h.appendChild(h2); }
@@ -180,7 +183,7 @@ function go(v, force){
   else if(v === 'schedule'){ startDraft('schedule'); }
   else if(v === 'chat'){ if(S.draft && S.draft.kind !== 'chat') S.draft = null; }
   else if(!editorViews.includes(v)) S.draft = null;
-  if(v === 'addDish') S.add = null;
+  if(v === 'addDish' || v === 'importDish'){ S.add = null; S.bulk = null; }
   if(v === 'chat') S.chatScroll = true;
   S.view = v; window.scrollTo(0,0); render();
 }

@@ -246,11 +246,11 @@ class Accounts(AppTest):
     def test_a_host_adds_a_dish_from_another_event_timed_for_this_dinner(self):
         app = self.open(HOST, WEB, self.SECOND_EVENT + "localStorage.setItem('sc-me:ev3', JSON.stringify({key:'local-fig-bethany', name:'Bethany', role:'host'}));", hash='#/e/ev3')
         app.run("go('addDish');")
-        app.page.click('[data-act=addMode][data-v=library]')
-        app.page.wait_for_selector('[data-act=addFromLib]')
-        rows = app.js("[...document.querySelectorAll('.evrow b')].map(b => b.textContent)")
-        mash = [i for i, r in enumerate(rows) if 'mashed' in r.lower()][0]
-        app.page.click(f'[data-act=addFromLib][data-v="{mash}"]')
+        # "Add one you've made before" lists the dishes from the host's other events
+        app.page.wait_for_selector('#lib-pick option[value="0"]', state='attached')
+        rows = app.js("[...document.querySelectorAll('#lib-pick option[value]:not([value=\"\"])')].map(o => [o.value, o.textContent])")
+        mash = [v for v, r in rows if 'mashed' in r.lower()][0]
+        app.page.select_option('#lib-pick', mash)
         self.assertEqual(app.js("[S.view, S.draft.mode]"), ['editRecipe', 'new'])
         self.assertIn("doesn't list", app.js("document.getElementById('toast').textContent"))
         app.page.click('.savebar [data-act=saveDraft]')

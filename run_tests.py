@@ -29,10 +29,23 @@ def script_parses():
     return r.returncode == 0
 
 
+def server_tests_pass():
+    """The server function's reading logic (functions/test.mjs), which needs only node."""
+    import shutil
+    if not shutil.which('node'):
+        return True
+    r = subprocess.run(['node', '--test', 'test.mjs'], cwd=ROOT / 'functions', text=True, capture_output=True)
+    if r.returncode:
+        print('functions/test.mjs failed:\n' + r.stdout[-4000:] + r.stderr[-2000:])
+    return r.returncode == 0
+
+
 def main():
     if subprocess.call([sys.executable, str(ROOT / 'build.py'), '--check']):
         return 1
     if not script_parses():
+        return 1
+    if '-k' not in sys.argv[1:] and not server_tests_pass():
         return 1
     sys.path.insert(0, str(ROOT / 'tests'))
     loader = unittest.TestLoader()

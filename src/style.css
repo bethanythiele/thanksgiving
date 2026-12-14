@@ -930,3 +930,63 @@ h2 .opt{font-size:var(--fs-caption);font-weight:500;color:var(--muted);margin-le
 .setup-list li.done b{color:var(--muted)}
 .btn.primary.danger{background:#B3261E;border-color:#B3261E}
 .privacy .card p{margin:0}
+
+/* ---- Add dishes: several at once */
+.dishq{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.dq{border:1px solid var(--line);border-radius:16px;padding:14px;display:grid;gap:10px;background:var(--white)}
+.dq-h{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.dq .seg{justify-self:start}
+.dq-err:empty{display:none}
+.dq-err{margin:0}
+.dq-alt{margin:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ne-help{border:0;padding:0;margin:0;display:grid;gap:8px;min-width:0}
+.ne-help legend{font-weight:500;padding:0;margin-bottom:6px}
+/* ---- reading progress and the dashboard card */
+.jobcard h2{display:flex;align-items:center;gap:10px}
+.jobcard .spinner{width:18px;height:18px}
+.jobdishes{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.jobdishes li{display:flex;gap:10px;align-items:flex-start;min-width:0}
+.jobdishes li > span:last-child{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
+.jobdishes .sub{font-size:var(--fs-caption)}
+.jd-ico{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto;font-weight:700;font-size:.8rem}
+.jd-ico svg{width:12px;height:12px}
+.jd-ico.good{background:var(--good-soft);color:var(--good)}
+.jd-ico.bad{background:var(--crit-soft);color:var(--crit)}
+/* ---- reviewing new dishes */
+.review .rv-dish{gap:10px}
+.rv-dish .card-h{align-items:flex-start}
+.rv-dish h2,.rv-dish h3{font-size:var(--fs-heading);font-weight:600;overflow-wrap:anywhere}
+.rv-steps,.rv-times{list-style:none;margin:0;padding:0;display:grid}
+.rv-step{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.rv-step:first-child{border-top:0;padding-top:2px}
+.rv-open{flex:1 1 auto;min-width:0;text-align:left;background:none;border:0;padding:4px 0;cursor:pointer;color:var(--ink);font:inherit;display:grid;gap:2px}
+.rv-open b{font-weight:600;overflow-wrap:anywhere}
+.rv-open .sub{font-size:var(--fs-caption)}
+.rv-who{flex:0 0 auto}
+.rv-group{font-size:var(--fs-caption);font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:10px 4px -4px}
+.chip.rv-serve{border:0;cursor:pointer;flex:0 0 auto;min-height:32px;padding:5px 12px;background:var(--orange2);color:var(--orange-ink)}
+.rv-why{margin:-4px 0 0;font-size:var(--fs-caption)}
+.rv-times li{display:flex;align-items:center;gap:12px;padding:6px 0;min-width:0}
+.rv-time{border:1px solid var(--line);background:var(--ask-bg);color:var(--ink);border-radius:10px;padding:6px 10px;min-height:40px;min-width:92px;font:inherit;font-weight:600;font-size:var(--fs-body-sm);cursor:pointer;flex:0 0 auto}
+.rv-t{min-width:0;overflow-wrap:anywhere}
+.chip.moved{background:var(--good-soft);color:var(--good)}
+.rv-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.rv-sheet-who{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.rv-lines{margin:0;padding-left:20px;display:grid;gap:6px}
+.rv-opts{border:0;padding:0;margin:0;display:grid;gap:8px;min-width:0}
+.rv-opt{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:14px;padding:12px;cursor:pointer}
+.rv-opt.on{border-color:var(--orange);background:var(--orange2)}
+.rv-opt input,.rv-sub input{width:20px;height:20px;margin:2px 0 0;flex:0 0 auto;accent-color:var(--orange)}
+.rv-opt > span{display:grid;gap:2px}
+.rv-opt > span > span{color:var(--muted);font-size:var(--fs-caption)}
+.rv-ahead{display:grid;gap:6px;margin:-2px 0 2px 32px}
+.rv-sub{display:flex;gap:10px;align-items:flex-start;padding:6px 4px;cursor:pointer}
+.rv-pv-h{margin:0;font-weight:600}
+.rv-pv{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.rv-pv li{display:flex;justify-content:space-between;gap:10px;font-size:var(--fs-body-sm)}
+.rv-pv li span:first-child{min-width:0;overflow-wrap:anywhere}
+.rv-ok{margin:0}
+#rvt-preview{display:grid;gap:8px}
+.toast-act{background:none;border:0;color:var(--yellow);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;margin-left:8px;padding:4px}
+.dq-more svg{width:18px;height:18px}
+.rv-who.small button{padding:5px 11px}

@@ -20,7 +20,8 @@
     const docs = [...S0().keys()].filter(k => k.startsWith(c + '/') && depth(k) === depth(c) + 1 && (filters || []).every(f => match(S0().get(k), f))).map(snapDoc);
     return {docs, size: docs.length, empty: !docs.length, metadata: meta};
   };
-  const fire = () => subs.forEach(s => setTimeout(() => { if(window.__fakeDeny && window.__fakeDeny(s.path)){ if(s.err) s.err(deny()); return; } s.cb(s.kind === 'doc' ? snapDoc(s.path) : snapCol(s.path)); }, 0));
+  const fire = () => subs.forEach(s => setTimeout(() => { if(window.__fakeDeny && window.__fakeDeny(s.path)){ if(s.err) s.err(deny()); return; } s.cb(s.kind === 'doc' ? snapDoc(s.path) : snapCol(s.path, s.filters)); }, 0));
+  const stamp = d => { for(const k of Object.keys(d)) if(d[k] && d[k].__serverTime) d[k] = Date.now(); return d; };
   const deny = () => { const e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; return e; };
   const blocked = p => !!(window.__fakeDeny && window.__fakeDeny(p));
   const F = {
@@ -29,14 +30,15 @@
     query: (c, ...filters) => ({kind:'col', path:c.path, filters}), where: (field, op, value) => ({field, op, value}),
     serverTimestamp: () => ({__serverTime: true}),
     setDoc: async (r, d) => { if(blocked(r.path)) throw deny(); d = clone(d); for(const k of Object.keys(d)) if(d[k] && d[k].__serverTime) d[k] = Date.now(); S0().set(r.path, d); save(); fire(); },
+    updateDoc: async (r, d) => { if(blocked(r.path)) throw deny(); if(!S0().has(r.path)){ const e = new Error('No document to update'); e.code = 'not-found'; throw e; } S0().set(r.path, Object.assign(clone(S0().get(r.path)), stamp(clone(d)))); save(); fire(); },
     deleteDoc: async r => { if(blocked(r.path)) throw deny(); S0().delete(r.path); save(); fire(); },
     getDoc: async r => { if(window.__fakeHang && window.__fakeHang(r.path)) await new Promise(() => {}); if(blocked(r.path)) throw deny(); return snapDoc(r.path); },
     getDocFromServer: async r => { if(blocked(r.path)) throw deny(); return snapDoc(r.path); },
     getDocs: async q => { if(blocked(q.path)) throw deny(); return snapCol(q.path, q.filters); },
     onSnapshot: (r, cb, err) => {
       if(blocked(r.path)){ setTimeout(() => err && err(deny()), 0); return () => {}; }
-      const s = {kind:r.kind, path:r.path, cb, err}; subs.push(s);
-      setTimeout(() => cb(r.kind === 'doc' ? snapDoc(r.path) : snapCol(r.path)), 0);
+      const s = {kind:r.kind, path:r.path, filters:r.filters, cb, err}; subs.push(s);
+      setTimeout(() => cb(r.kind === 'doc' ? snapDoc(r.path) : snapCol(r.path, r.filters)), 0);
       return () => { const i = subs.indexOf(s); if(i >= 0) subs.splice(i, 1); };
     },
     disableNetwork: async () => {}, enableNetwork: async () => {}

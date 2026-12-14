@@ -179,7 +179,13 @@ function linkCookSteps(tasks){
   }
 }
 function draftFromAI(j){
-  const k = rid('r-'), p = clone(S.plan), name = str(j.name) || 'New dish';
+  const p = clone(S.plan), k = addDishFromAI(p, j);
+  fitDish(p, k);
+  return {plan: p, recipeId: k};
+}
+/* One dish the Assistant read, added to plan p as it came back (not yet fitted around the rest). Returns its key. */
+function addDishFromAI(p, j){
+  const k = rid('r-'), name = str(j.name) || 'New dish';
   p.recipes[k] = {name, short: str(j.short).slice(0, 20) || name.split(/\s+/).slice(-1)[0], meta: arr(j.meta), notes: arr(j.notes),
     ingredients: (Array.isArray(j.ingredients) ? j.ingredients : []).map(g => ({g: str(g && g.g) || 'Ingredients', items: arr(g && g.items)})),
     steps: (Array.isArray(j.steps) ? j.steps : []).map(s => ({h: str(s && s.h), x: str(s && s.x)}))};
@@ -187,8 +193,7 @@ function draftFromAI(j){
   if(SERVE_WHEN.includes(sv.when)) p.recipes[k].serve = Object.assign({when: sv.when}, sv.when === 'ahead' && SERVE_AHEAD[sv.ahead] ? {ahead: sv.ahead} : {}, str(sv.why) ? {why: str(sv.why).slice(0, 120)} : {});
   p.recipeOrder.push(k);
   p.tasks.push(...aiTasks(j.tasks, k, p));
-  fitDish(p, k);
-  return {plan: p, recipeId: k};
+  return k;
 }
 async function readRecipe(){
   const A = S.add; A.error = '';

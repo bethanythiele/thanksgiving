@@ -7,6 +7,8 @@ rules_version = '2';
 //   members/{uid}             someone who joined through an invite link (hosts are in hostIds instead)
 //   people/{pid}              a name on the plan; pid is "<uid>-<name>" so one phone can be used by a few people
 //   plan/current, tasks/*, submissions/*, meta/rev, chats/*
+//   jobs/{jid}                dishes someone asked the Assistant to read, with inputs/*, images/* and results/*
+// config/features             switches the deploy sets (e.g. serverReading); everyone signed in can read it
 //
 // Hosts sign in with Google. Guests sign in without an account (anonymous) and join through an invite link.
 // Only the event's owner adds or removes co-hosts, by email; the co-host accepts after signing in with that email.
@@ -38,6 +40,31 @@ service cloud.firestore {
       return d.keys().hasOnly(['at', 'n']) && d.at == request.time
         && d.n == (fresh ? 1 : resource.data.n + 1)
         && d.n <= (isHost(eid) ? 200 : 30);
+    }
+
+    function job(eid, jid) { return get(/databases/$(database)/documents/events/$(eid)/jobs/$(jid)).data; }
+    function validJob(d) {
+      return d.keys().hasOnly(['by', 'at', 'n', 'own', 'status', 'labels'])
+        && d.by == uid() && d.status == 'uploading' && d.at == request.time
+        && d.n is int && d.n >= 1 && d.n <= 12 && d.own is bool
+        && d.labels is list && d.labels.size() == d.n;
+    }
+    // How a job moves along, for the person who asked (the server function doesn't go through these rules):
+    function jobStep(was, now) {
+      let ch = now.diff(was).affectedKeys();
+      let marks = ['d0', 'd1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7', 'd8', 'd9', 'd10', 'd11'];
+      // uploaded: queue it for reading
+      return (was.status == 'uploading' && now.status == 'queued' && ch.hasOnly(['status', 'queuedAt']) && now.queuedAt == request.time)
+        // nobody's reading it yet: this app takes it
+        || (was.status == 'queued' && now.status == 'reading' && now.runner == 'page' && ch.hasOnly(['status', 'runner', 'dev', 'claimedAt']) && now.claimedAt == request.time)
+        // the server stopped partway: this app takes over
+        || (was.status == 'reading' && was.get('runner', '') == 'server' && request.time > was.claimedAt + duration.value(15, 'm')
+            && now.runner == 'page' && ch.hasOnly(['runner', 'dev', 'claimedAt']) && now.claimedAt == request.time)
+        // this app is reading it: progress, results per dish, and done
+        || (was.get('runner', '') == 'page' && now.get('runner', '') == 'page' && ch.hasOnly(marks.concat(['status', 'dev', 'claimedAt', 'doneAt']))
+            && now.status in ['reading', 'ready', 'failed'])
+        // reviewed, with some dishes left to fix
+        || (was.status in ['ready', 'failed'] && ch.hasOnly(['reviewed']) && now.reviewed == true);
     }
 
     // ---- the event itself
@@ -108,6 +135,28 @@ service cloud.firestore {
         allow delete: if isHost(eid) || (signedIn() && who == uid());
       }
 
+      // ---- dishes being read by the Assistant. The person who asked uploads them (status 'uploading'), then
+      // queues them. The server function, or the person's own app, claims the job and records each dish's result.
+      // Hosts can see and delete everyone's jobs (to clean up); only the person who asked changes theirs.
+      match /jobs/{jid} {
+        allow read: if inEvent(eid) && (resource.data.by == uid() || isHost(eid));
+        allow create: if inEvent(eid) && validJob(request.resource.data);
+        allow update: if inEvent(eid) && resource.data.by == uid() && request.resource.data.by == uid()
+          && request.resource.data.n == resource.data.n && jobStep(resource.data, request.resource.data);
+        allow delete: if inEvent(eid) && (resource.data.by == uid() || isHost(eid));
+
+        match /{part}/{pid} {
+          allow read: if part in ['inputs', 'images', 'results'] && inEvent(eid) && (job(eid, jid).by == uid() || isHost(eid));
+          // inputs and photos only while uploading; results only when this person's app is doing the reading
+          allow create, update: if inEvent(eid) && job(eid, jid).by == uid() && (
+            (part in ['inputs', 'images'] && job(eid, jid).status == 'uploading' && request.resource.data.keys().size() <= 8)
+            || (part == 'results' && job(eid, jid).get('runner', '') == 'page' && request.resource.data.keys().hasOnly(['json'])
+                && request.resource.data.json is string && request.resource.data.json.size() < 600000));
+          allow delete: if inEvent(eid) && (!exists(/databases/$(database)/documents/events/$(eid)/jobs/$(jid))
+            || job(eid, jid).by == uid() || isHost(eid));
+        }
+      }
+
       // ---- the Assistant chat is the hosts'
       match /chats/{cid} {
         allow read, write: if isHost(eid) || (inEvent(eid) && cid == uid());
@@ -118,6 +167,12 @@ service cloud.firestore {
         allow read: if sub in ['plan', 'tasks', 'submissions', 'meta'] && inEvent(eid);
         allow write: if sub in ['plan', 'tasks', 'submissions', 'meta'] && inEvent(eid);
       }
+    }
+
+    // ---- switches set by the deploy
+    match /config/{doc} {
+      allow read: if signedIn();
+      allow write: if false;
     }
 
     // ---- Thanksgiving 2026, from before events: read-only, for moving it into an event

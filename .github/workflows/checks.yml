@@ -75,6 +75,24 @@ jobs:
           path: e2e/fail-*.png
           if-no-files-found: ignore
 
+  functions:
+    # The server function's code loads with its real packages (its logic is tested in the test job)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Install and load it
+        working-directory: functions
+        env:
+          GCLOUD_PROJECT: demo-sous
+        run: |
+          npm install --no-audit --no-fund
+          node --test test.mjs
+          node -e "const f = require('./index.js'); if(typeof f.readDishes !== 'function') { console.error('readDishes is missing'); process.exit(1); } console.log('loads: readDishes')"
+
   deploy-rules:
     # Publishes firestore.rules once the app and the rules pass their tests on main.
     # Skips when the live rules already match the file.
@@ -96,3 +114,51 @@ jobs:
           rm -f "$RUNNER_TEMP/sa.json"
       - name: Publish the rules if they changed
         run: python3 .github/deploy_rules.py
+
+  deploy-functions:
+    # Deploys the server function once everything passes on main, if the GEMINI_API_KEY secret is set and the
+    # function changed (or isn't switched on yet). Until it's on, the app reads dishes itself.
+    needs: [test, rules, e2e, functions, deploy-rules]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency: deploy-functions
+    env:
+      PROJECT: thanksgiving-planner-bd998
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Sign in as the deploy account
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
+          gcloud auth activate-service-account --key-file="$RUNNER_TEMP/sa.json" --quiet
+      - name: Anything to deploy?
+        id: need
+        env:
+          KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python3 .github/deploy_functions.py need
+      - name: Switch on the services and store the Gemini key
+        if: steps.need.outputs.deploy == 'yes'
+        env:
+          KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python3 .github/deploy_functions.py prepare
+      - name: Deploy the function
+        if: steps.need.outputs.deploy == 'yes'
+        run: |
+          (cd functions && npm install --no-audit --no-fund --omit=dev)
+          deploy() { npx --yes firebase-tools@14 deploy --only functions --project "$PROJECT" --force --non-interactive; }
+          # a first deploy can fail while Google finishes setting up the new services; try again once
+          deploy || { echo "Trying again in 90 seconds"; sleep 90; deploy; }
+      - name: Switch the app over to it
+        if: steps.need.outputs.deploy == 'yes'
+        run: python3 .github/deploy_functions.py announce
+      - name: Remove the key file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sa.json"

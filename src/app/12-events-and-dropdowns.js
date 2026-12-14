@@ -1,4 +1,6 @@
 /* ============ EVENTS ============ */
+/* Click actions that live with their own screens (files after this one add to it): ACTS[act](el, id, v, event) */
+const ACTS = {};
 document.addEventListener('input', e => {
   const el = e.target;
   if(el.dataset && el.dataset.b && !el.dataset.struct){ if(applyBind(el)) refreshImpact(); }
@@ -46,6 +48,7 @@ document.addEventListener('click', e => {
   const act = el.dataset.act, id = el.dataset.id, v = el.dataset.v;
   if(act === 'scrim'){ if(e.target === el) closeModal(); return; }
   const plan = S.plan;
+  if(ACTS[act]){ ACTS[act](el, id, v, e); return; }
   switch(act){
     case 'go': go(v); break;
     case 'more': { const pop = el.nextElementSibling, opening = pop.hidden; closeMenus(); if(opening){ pop.hidden = false; el.setAttribute('aria-expanded', 'true'); const kr = el.getBoundingClientRect(), ph = pop.offsetHeight; pop.style.right = Math.max(8, window.innerWidth - kr.right) + 'px'; pop.style.top = (kr.bottom + 6 + ph > window.innerHeight - 8 && kr.top - 6 - ph > 8 ? kr.top - 6 - ph : kr.bottom + 6) + 'px'; if(e.detail === 0){ const f = pop.querySelector('[role=menuitem]'); if(f) f.focus(); } } break; }

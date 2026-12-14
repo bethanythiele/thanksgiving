@@ -9,7 +9,7 @@ const FIREBASE_CONFIG = {
 };
 
 const FB_SDK = 'https://www.gstatic.com/firebasejs/12.12.1/';
-const APP_VERSION = 'v69 · Dec 13';
+const APP_VERSION = 'v70 · Dec 13';
 (function(){ // record what App Check pass the AI requests carry (for troubleshooting)
   const f0 = window.fetch;
   if(!f0) return;
@@ -39,6 +39,7 @@ function fsAdapter(F, fdb){
   return {
     doc: path => ({
       set: data => F.setDoc(F.doc(fdb, path), data),
+      update: data => F.updateDoc(F.doc(fdb, path), data),
       delete: () => F.deleteDoc(F.doc(fdb, path)),
       get: async () => wrap(await F.getDoc(F.doc(fdb, path))),
       onSnapshot: (next, err) => F.onSnapshot(F.doc(fdb, path), x => next(wrap(x)), err)
@@ -48,6 +49,8 @@ function fsAdapter(F, fdb){
       get: async () => { const q = await F.getDocs(F.collection(fdb, path)); return {docs: q.docs.map(wrap), size: q.size, empty: q.empty}; }
     }),
     // The docs in a collection where one field matches, e.g. where('events', 'hostIds', 'array-contains', uid)
+    // A live list of the docs in a collection where one field matches, e.g. query('jobs', 'by', '==', uid)
+    query: (path, field, op, value) => ({onSnapshot: (next, err) => F.onSnapshot(F.query(F.collection(fdb, path), F.where(field, op, value)), q => next({docs: q.docs.map(wrap), size: q.size, empty: q.empty, metadata: q.metadata}), err)}),
     serverTime: () => F.serverTimestamp(),
     where: async (path, field, op, value) => (await F.getDocs(F.query(F.collection(fdb, path), F.where(field, op, value)))).docs.map(wrap),
     // Drop and re-open the live connection, which makes every listener catch up right away
@@ -84,7 +87,8 @@ function geminiSample(){
   const fn = async () => { throw {code:'invalid_request'}; };
   fn.json = async (prompt, opts = {}) => {
     const parts = [{text: prompt}];
-    for(const f of (opts.images ? Array.from(opts.images) : [])) parts.push({inlineData: {mimeType: f.type || 'image/jpeg', data: await fileB64(f)}});
+    // photos come as files, or already encoded as {mime, data}
+    for(const f of (opts.images ? Array.from(opts.images) : [])) parts.push({inlineData: f && typeof f.data === 'string' ? {mimeType: f.mime || 'image/jpeg', data: f.data} : {mimeType: f.type || 'image/jpeg', data: await fileB64(f)}});
     let last = null;
     await aiTicket();
     for(const name of GEMINI_MODELS){

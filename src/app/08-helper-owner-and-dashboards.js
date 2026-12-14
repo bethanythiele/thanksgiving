@@ -293,7 +293,7 @@ function renderDashboard(){
     <div class="sub">${hDone} of ${hj.length} helper jobs done · ${hClaimed} in progress · ${hj.length-hDone-hClaimed} open</div>
     ${people.length ? `<div class="hlist">${people.map(([k,p]) => personRow(k,p)).join('')}</div>` : `<p class="empty">Nobody has joined yet.${S.eid ? ' Share the invite link from Helpers.' : ''}</p>`}
   </section>`;
-  return `<div class="wrap split"><div class="col">${setupCard(plan)}${hero}${alertsCard(al)}${nextHtml}${planCard(plan.tasks, 'Full plan')}</div><aside class="rail">${ovenCard()}${helpersHtml}</aside></div>`;
+  return `<div class="wrap split"><div class="col">${jobsCard()}${setupCard(plan)}${hero}${alertsCard(al)}${nextHtml}${planCard(plan.tasks, 'Full plan')}</div><aside class="rail">${ovenCard()}${helpersHtml}</aside></div>`;
 }
 function personRow(k, p){
   const plan = S.plan, hj = plan.tasks.filter(t => t.who==='h');
@@ -325,6 +325,6 @@ function renderOwner(){
   const empty = !mine.length && !pend.length ? `<section class="card"><h2>No dishes yet</h2><p class="sub" style="margin:0">Pick a dish you're making from the sign-in screen, or add a new one.</p><div class="btns"><button class="btn primary" data-act="go" data-v="addDish">Add a dish</button><button class="btn" data-act="switch">Pick a dish</button></div></section>` : '';
   const al = liveAlerts(myTask);
   const nextHtml = upNextCard(upNextList(tasks, 3), '');
-  return `<div class="wrap split"><div class="col">${offersCard()}${empty}${hero}${pendHtml}${alertsCard(al)}${nextHtml}${tasks.length ? planCard(tasks, 'Your plan') : ''}</div><aside class="rail">${ovenCard()}</aside></div>`;
+  return `<div class="wrap split"><div class="col">${jobsCard()}${offersCard()}${empty}${hero}${pendHtml}${alertsCard(al)}${nextHtml}${tasks.length ? planCard(tasks, 'Your plan') : ''}</div><aside class="rail">${ovenCard()}</aside></div>`;
 }
 

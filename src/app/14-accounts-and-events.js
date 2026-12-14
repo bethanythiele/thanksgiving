@@ -31,6 +31,7 @@ function route(){
 function goRoute(hash){ location.hash = hash; location.reload(); }
 function scopedDb(base, prefix){
   return {doc: p => base.doc(prefix + p), collection: p => base.collection(prefix + p), serverTime: base.serverTime,
+    query: base.query ? (p, ...a) => base.query(prefix + p, ...a) : null,
     serverGet: base.serverGet ? p => base.serverGet(prefix + p) : null, kick: base.kick};
 }
 function showPage(page){ S.page = page; S.ready = true; closeModal(); render(); window.scrollTo(0, 0); }
@@ -176,6 +177,11 @@ function newEventModalHtml(fromId){
     <label class="field">Name<input id="ne-name" type="text" maxlength="60" placeholder="Christmas dinner" autocomplete="off" value="${esc(from ? againName(from.name) : '')}"></label>
     <div class="fgrid"><label class="field">Dinner date<input id="ne-date" type="date" value="${def}" aria-describedby="ne-when"></label><label class="field">Dinner time<input id="ne-time" type="time" value="${esc(from ? S.plan.dinner : '18:00')}" aria-describedby="ne-when"></label></div>
     <p class="sub" style="margin:0" id="ne-when">Pick the day the food should be on the table, not the day you start cooking. Sous Crew plans any prep for the days before. You can change the date and time any time.</p>
+    <fieldset class="ne-help" aria-describedby="ne-help-n"><legend>Will anyone help you cook?</legend>
+      <label class="check-field"><input type="radio" name="ne-helpers" value="yes" ${from && S.plan.helpers === false ? '' : 'checked'}> Yes, I'll have helpers</label>
+      <label class="check-field"><input type="radio" name="ne-helpers" value="no" ${from && S.plan.helpers === false ? 'checked' : ''}> No, I'm cooking on my own</label>
+    </fieldset>
+    <p class="sub" style="margin:0" id="ne-help-n">You can change this later in Dinner time.</p>
     ${from ? '<p class="sub" style="margin:0">Nobody\'s progress, names or chat come along. Check the kitchen if you\'re cooking somewhere else.</p>' : ''}
     <p class="formerr" id="ne-err" role="alert"></p>
     <div class="btns"><button class="btn primary" data-act="createEvent">Create event</button><button class="btn ghost" data-act="close">Cancel</button></div>`;
@@ -189,6 +195,7 @@ async function createEvent(btn){
   const eid = randomId(20), uid = AUTH.user.uid, from = v('ne-from');
   try{
     const plan = from ? await planForCopy(from, date, dinner) : blankPlan(date, dinner);
+    if((document.querySelector('input[name="ne-helpers"]:checked') || {}).value === 'no') plan.helpers = false; else delete plan.helpers;
     await rootDb.doc('events/' + eid).set(Object.assign({name, owner: uid, hostIds: [uid], cohostEmails: [], date, createdAt: Date.now()}, from ? {copiedFrom: from} : {}));
     await rootDb.doc(`events/${eid}/plan/current`).set({plan, at: Date.now(), by: uid});
     goRoute('#/e/' + eid);
@@ -236,7 +243,10 @@ function hostIdentity(){
 /* ---- the Assistant's daily cap: each request is counted in ai/<uid> first (the rules cap it per day:
    200 for hosts, 30 for guests). If counting fails for any other reason, like being offline, the request goes ahead. */
 const AI_DAILY = {host: 200, guest: 30};
-async function aiTicket(){
+/* One at a time, so requests made together (several dishes read at once) each count once */
+let aiLock = Promise.resolve();
+function aiTicket(){ const run = aiLock.then(aiTicketNow, aiTicketNow); aiLock = run.catch(() => {}); return run; }
+async function aiTicketNow(){
   if(!S.eid || !db || !db.serverTime || !S.uid) return;
   const path = 'ai/' + S.uid;
   let cur = null; try{ const s = await db.doc(path).get(); cur = s.exists ? s.data() : null; }catch(e){}
@@ -454,8 +464,16 @@ async function planForCopy(eid, date, dinner){
 }
 
 /* ---- deleting and leaving */
-const EVENT_PARTS = ['tasks', 'people', 'submissions', 'chats', 'meta', 'invites', 'ai', 'plan', 'members'];
+const EVENT_PARTS = ['tasks', 'people', 'submissions', 'chats', 'meta', 'invites', 'ai', 'jobs', 'plan', 'members'];
 async function deleteEventData(eid){
+  // dishes being read: their inputs, photos and results first
+  try{
+    const jobs = await rootDb.collection(`events/${eid}/jobs`).get();
+    for(const j of jobs.docs) for(const part of ['inputs', 'images', 'results']){
+      const base = `events/${eid}/jobs/${j.id}/${part}`, q = await rootDb.collection(base).get();
+      await Promise.all(q.docs.filter(d => d.exists).map(d => rootDb.doc(base + '/' + d.id).delete()));
+    }
+  }catch(e){}
   for(const c of EVENT_PARTS){
     const base = `events/${eid}/${c}`, q = await rootDb.collection(base).get();
     const ids = q.docs.filter(d => d.exists).map(d => d.id);
