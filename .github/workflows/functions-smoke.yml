@@ -1,0 +1,29 @@
+name: Server reading check
+
+# Reads one tiny test dish with the live server function, then deletes everything it made.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/functions-smoke.yml', '.github/smoke_functions.py']
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      PROJECT: thanksgiving-planner-bd998
+    steps:
+      - uses: actions/checkout@v5
+      - name: Sign in as the deploy account
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          gcloud auth activate-service-account --key-file="$RUNNER_TEMP/sa.json" --quiet
+          rm -f "$RUNNER_TEMP/sa.json"
+      - name: Read a test dish on the server
+        run: python3 .github/smoke_functions.py

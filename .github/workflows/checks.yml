@@ -156,6 +156,9 @@ jobs:
           deploy() { npx --yes firebase-tools@14 deploy --only functions --project "$PROJECT" --force --non-interactive; }
           # a first deploy can fail while Google finishes setting up the new services; try again once
           deploy || { echo "Trying again in 90 seconds"; sleep 90; deploy; }
+      - name: Read a test dish with it
+        if: steps.need.outputs.deploy == 'yes'
+        run: python3 .github/smoke_functions.py
       - name: Switch the app over to it
         if: steps.need.outputs.deploy == 'yes'
         run: python3 .github/deploy_functions.py announce
