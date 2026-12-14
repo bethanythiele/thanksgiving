@@ -1292,7 +1292,7 @@ const FIREBASE_CONFIG = {
 };
 
 const FB_SDK = 'https://www.gstatic.com/firebasejs/12.12.1/';
-const APP_VERSION = 'v65 · Dec 13';
+const APP_VERSION = 'v66 · Dec 13';
 (function(){ // record what App Check pass the AI requests carry (for troubleshooting)
   const f0 = window.fetch;
   if(!f0) return;
@@ -2992,8 +2992,7 @@ const validHM = v => { const m = /^(\d{1,2}):(\d{2})$/.exec(str(v)); if(!m) retu
 function aiTasks(list, k, plan){
   const byTitle = {};
   const items = (Array.isArray(list) ? list : []).slice(0, 40).map((x, i) => { const id = 'x-' + k.slice(2) + '-' + i + Math.random().toString(36).slice(2,5); byTitle[str(x.title).toLowerCase()] = id; return {x, id}; });
-  let prevCook = null;
-  return items.map(({x, id}) => {
+  const out = items.map(({x, id}) => {
     const day = dayNum(x.day), t = validHM(x.t) || '12:00';
     const base = {id, r:k, day, t, title: str(x.title) || 'Step', steps: arr(x.steps)};
     if(x.key === true && x.who !== 'h') base.key = true;
@@ -3005,9 +3004,24 @@ function aiTasks(list, k, plan){
     const uses = normUses(plan, x.uses);
     let oven = null;
     if(x.oven && Number(x.oven.temp)){ oven = {temp: clampInt(x.oven.temp, 150, 550, 350), slots: clampInt(x.oven.slots, 1, 8, 1), min: clampInt(x.oven.min, 1, 720, 30), check: str(x.oven.check)}; oven.max = Math.max(oven.min, clampInt(x.oven.max, 1, 720, oven.min)); }
-    const needs = prevCook ? [prevCook] : []; prevCook = id;
-    return Object.assign(base, {who:'mm', dur: oven ? oven.min : clampInt(x.dur, 0, 600, 15), uses, needs}, oven ? {oven} : {});
+    return Object.assign(base, {who:'mm', dur: oven ? oven.min : clampInt(x.dur, 0, 600, 15), uses, needs: []}, oven ? {oven} : {});
   });
+  linkCookSteps(out);
+  return out;
+}
+/* Which cook steps wait for which, read from the Assistant's own times: a step waits for an earlier step only if
+   that step is finished by the time it starts. Steps the Assistant timed to overlap run side by side (rice cooking
+   while the broth simmers), so they're never linked, and no link is made that its own schedule breaks.
+   Links already implied through another step are left out. */
+function linkCookSteps(tasks){
+  const cook = tasks.filter(t => t.who === 'mm'), at = t => dayNum(t.day) * 1440 + toMin(t.t), end = t => at(t) + (t.dur || 0);
+  const before = new Map();   // step id -> every step it waits for, directly or through another
+  for(const t of cook){
+    const done = cook.filter(p => p !== t && cook.indexOf(p) < cook.indexOf(t) && end(p) <= at(t));
+    const implied = new Set(done.flatMap(p => [...(before.get(p.id) || [])]));
+    t.needs = done.filter(p => !implied.has(p.id)).map(p => p.id);
+    before.set(t.id, new Set([...done.map(p => p.id), ...implied]));
+  }
 }
 function draftFromAI(j){
   const k = rid('r-'), p = clone(S.plan), name = str(j.name) || 'New dish';

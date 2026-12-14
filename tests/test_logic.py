@@ -145,6 +145,22 @@ class PlanLogic(unittest.TestCase):
         self.assertEqual(r, ['2026-11-26T22:00:00.000Z', '5:00 PM', -1, '06:15',
                              '2026-03-07T17:00:00.000Z', '2026-03-08T16:00:00.000Z', '09:00', True])
 
+    def test_steps_the_assistant_timed_side_by_side_dont_wait_for_each_other(self):
+        r = self.js("""
+            const steps = [
+              {title: 'Cook jasmine rice', who: 'mm', day: 0, t: '17:00', dur: 45},
+              {title: 'Saute aromatics and simmer broth', who: 'mm', day: 0, t: '17:20', dur: 20},
+              {title: 'Poach cod', who: 'mm', day: 0, t: '17:40', dur: 10},
+              {title: 'Plate and serve', who: 'mm', day: 0, t: '17:50', dur: 5},
+              {title: 'Make the chili oil', who: 'mm', day: -1, t: '15:00', dur: 20}];
+            const ts = aiTasks(steps, 'r-cod', S.plan), by = {}; ts.forEach(t => by[t.id] = t.title);
+            return ts.map(t => [t.title, t.needs.map(id => by[id]).sort()]);""")
+        self.assertEqual(r, [['Cook jasmine rice', []],
+                             ['Saute aromatics and simmer broth', []],
+                             ['Poach cod', ['Saute aromatics and simmer broth']],
+                             ['Plate and serve', ['Cook jasmine rice', 'Poach cod']],
+                             ['Make the chili oil', []]])
+
     def test_esc(self):
         self.assertEqual(self.js("return esc(`<img src=x onerror=\"alert(1)\">&'`);"), '&lt;img src=x onerror=&quot;alert(1)&quot;&gt;&amp;&#39;')
 
