@@ -134,19 +134,17 @@ class Accounts(AppTest):
         self.assertIn("You're not in this event", text)
         self.assertNotIn('Brisket', text)
 
-    def test_the_host_shares_the_invite_link_and_can_replace_it(self):
+    def test_the_host_copies_the_invite_link(self):
         app = self.open(HOST, WEB)
         app.run("go('helpers');")
         app.page.click('.team-btns [data-act=openInvite]')
         app.page.wait_for_selector('#inv-link')
-        link = app.js("document.getElementById('inv-link').value")
-        self.assertTrue(link.endswith(f'#/join/ev1/{INVITE}'), link)
-        app.page.click('[data-act=resetInvite]')
-        app.page.wait_for_function(f"document.getElementById('inv-link') && !document.getElementById('inv-link').value.endsWith('{INVITE}')")
-        new = app.js("document.getElementById('inv-link').value").rsplit('/', 1)[1]
-        self.assertEqual(len(new), 22)
-        self.assertIsNone(app.js(f"window.__fakeGet('events/ev1/invites/{INVITE}')"))
-        self.assertIsNotNone(app.js(f"window.__fakeGet('events/ev1/invites/{new}')"))
+        self.assertTrue(app.js("document.getElementById('inv-link').value").endswith(f'#/join/ev1/{INVITE}'))
+        buttons = app.js("[...document.querySelectorAll('.dialog button')].map(b => b.textContent.trim()).filter(Boolean)")
+        self.assertEqual(buttons, ['Copy link'])
+        app.run("closeModal(); openInviteModal();")
+        app.page.wait_for_selector('#inv-link')
+        self.assertTrue(app.js("document.getElementById('inv-link').value").endswith(f'#/join/ev1/{INVITE}'))   # same link every time
 
     def test_guests_dont_get_host_tools_in_the_menu(self):
         app = self.open(HELPER, PHONE)

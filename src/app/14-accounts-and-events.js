@@ -130,7 +130,7 @@ function renderPrivacy(){
   return bandHtml('Privacy') + `<main class="sheet-main"><div class="wrap home privacy">
     ${backRow('goHome', 'Back to your events')}
     ${sec('What Sous Crew keeps', `<p>For each event: the plan, recipes, who's doing what and what's done, and the names people type in. If you host, your Google name and email, so you can sign in and co-hosts can be invited. Guests don't make an account. Their device keeps a random ID so they stay in the event.</p>`)}
-    ${sec('Who can see it', `<p>Only an event's hosts and the people who joined it with its invite link. Anyone who has the link can join, so share it only with people you're cooking with. A host can turn the link off and make a new one at any time.</p>`)}
+    ${sec('Who can see it', `<p>Only an event's hosts and the people who joined it with its invite link. Anyone who has the link can join, so share it only with people you're cooking with.</p>`)}
     ${sec('The Assistant', `<p>When you use the Assistant, what you send it (a recipe, a photo, a link or a message) and parts of the plan go to Google's Gemini model through Firebase, to write the answer. Because Sous Crew pays for Gemini, Google doesn't use this to improve its products. Google keeps it for a limited time, only to detect misuse. Each person can make a limited number of Assistant requests a day.</p>`)}
     ${sec('Where it\'s kept', `<p>In Google Firebase. Sous Crew doesn't sell your data, show ads or use analytics. The page loads its font from Google Fonts, and Google's reCAPTCHA checks that Assistant requests come from this site.</p>`)}
     ${sec('Deleting it', `<p>A host can delete an event (menu → Delete this event). That removes its plan, progress and names for everyone. A guest can leave an event (menu → Leave this event), which removes their name from it.</p>`)}
@@ -262,10 +262,11 @@ async function openInvite(eid, token){
   S.page = null; S.ready = false;
   return openEvent(eid);
 }
-async function inviteLink(fresh){
-  if(S.inviteToken && !fresh) return siteUrl() + '#/join/' + S.eid + '/' + S.inviteToken;
-  let token = null;
-  if(!fresh){ const list = await db.collection('invites').get(); const d = list.docs.find(x => x.exists); token = d ? d.id : null; }
+/* The event's invite link: the one it already has, or a new one the first time a host asks */
+async function inviteLink(){
+  if(S.inviteToken) return siteUrl() + '#/join/' + S.eid + '/' + S.inviteToken;
+  const list = await db.collection('invites').get(), d = list.docs.find(x => x.exists);
+  let token = d ? d.id : null;
   if(!token){
     token = randomId(22);
     await db.doc('invites/' + token).set({by: S.uid, at: Date.now(), eventName: S.event.name || '', hostName: (S.me && S.me.name) || ''});
@@ -276,23 +277,17 @@ async function inviteLink(fresh){
 function inviteModalHtml(link, err){
   const body = err ? `<p class="formerr" role="alert">${esc(err)}</p>`
     : !link ? '<p class="sub">Making your link…</p>'
-    : `<div class="linkbox"><input id="inv-link" type="text" readonly value="${esc(link)}" aria-label="Invite link"><button class="btn primary" data-act="copyInvite">Copy link</button></div>
-      ${navigator.share ? '<div class="btns"><button class="btn" data-act="shareInvite">Share…</button></div>' : ''}`;
+    : `<div class="linkbox"><input id="inv-link" type="text" readonly value="${esc(link)}" aria-label="Invite link"><button class="btn primary" data-act="copyInvite">Copy link</button></div>`;
   return `<div class="card-h dlg-h"><h2 id="dlg-h">Invite people</h2>${xClose()}</div>
     <p style="margin:0">Send this link to your helpers and dish owners. They open it, type their name, and they're in. No account needed.</p>
     ${body}
-    <p class="sub" style="margin:0">Anyone with the link can join and change the plan, so share it only with people you're cooking with.</p>
-    ${link ? `<div class="btns"><button class="btn ghost" data-act="resetInvite">Turn off this link and make a new one</button></div>` : ''}`;
+    <p class="sub" style="margin:0">Anyone with the link can join and change the plan, so share it only with people you're cooking with.</p>`;
 }
-async function openInviteModal(fresh){
+async function openInviteModal(){
   const show = (link, err) => { const dlg = document.querySelector('.dialog[data-kind="invite"]'); if(dlg) dlg.innerHTML = inviteModalHtml(link, err); };
-  if(!document.querySelector('.dialog[data-kind="invite"]')) openModal('invite');
-  else show(null);
-  try{
-    if(fresh && S.inviteToken){ await db.doc('invites/' + S.inviteToken).delete(); S.inviteToken = null; }
-    show(await inviteLink(fresh));
-    if(fresh) toast('The old link is off. People who already joined keep their place.');
-  }catch(e){ show(null, 'Couldn\'t make the link. Check your connection and try again.'); }
+  openModal('invite');
+  try{ show(await inviteLink()); }
+  catch(e){ show(null, 'Couldn\'t make the link. Check your connection and try again.'); }
 }
 async function copyInvite(){
   const el = document.getElementById('inv-link'); if(!el) return;
@@ -489,10 +484,8 @@ const ACCOUNT_ACTS = {
   acceptCohost: el => acceptCohost(el.dataset.id, el),
   migrateLegacy: el => migrateLegacy(el),
   hideLegacy: () => { lsSet('sc-legacy-hide', true); S.home.legacy = false; render(); },
-  openInvite: () => { closeModal(); openInviteModal(false); },
-  resetInvite: () => openInviteModal(true),
+  openInvite: () => { closeModal(); openInviteModal(); },
   copyInvite: () => copyInvite(),
-  shareInvite: () => { const el = document.getElementById('inv-link'); if(el && navigator.share) navigator.share({title: S.event.name || 'Sous Crew', text: 'Join me in Sous Crew', url: el.value}).then(() => setupDone('invite'), () => {}); },
   hideSetup: () => setupDone('hidden'),
   addFromLib: el => addFromLib(el.dataset.v),
   makeAgain: () => { closeModal(); openModal('newEvent', S.eid); },
