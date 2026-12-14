@@ -105,9 +105,12 @@ function eventDateText(date){
   const [y, m, d] = date.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString('en-US', {timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric'});
 }
-function eventRow(e, sub){
-  return `<button class="evrow" data-act="openEvent" data-id="${esc(e.id)}"><span class="evrow-t"><b>${esc(e.name || 'Untitled event')}</b><span>${esc([eventDateText(e.date), sub].filter(Boolean).join(' · '))}</span></span>${I_CHEV_R}</button>`;
+function eventRow(e, sub, acts){
+  const row = `<button class="evrow" data-act="openEvent" data-id="${esc(e.id)}"><span class="evrow-t"><b>${esc(e.name || 'Untitled event')}</b><span>${esc([eventDateText(e.date), sub].filter(Boolean).join(' · '))}</span></span>${I_CHEV_R}</button>`;
+  return acts && acts.length ? `<div class="evrow-wrap">${row}${moreMenu(acts, e.id)}</div>` : row;
 }
+/* Hosts can clone an event they host; only its owner can delete it */
+const hostedActs = (e, uid) => [['ghost', 'cloneEvent', 'Clone', IC.copy], ...(e.owner === uid ? [['ghost', 'askDeleteEvent', 'Delete', IC.trash]] : [])];
 function bandHtml(title, small){ return `<div class="band"><span class="app-name">${esc(small || 'Sous Crew')}</span><h1 class="band-t">${esc(title)}</h1></div>`; }
 function renderHome(){
   const H = S.home || {loading: true}, g = isGoogle(), uid = AUTH.user && AUTH.user.uid;
@@ -123,7 +126,7 @@ function renderHome(){
     <div class="btns"><button class="btn primary" data-act="migrateLegacy">Move it into my account</button><button class="btn ghost" data-act="hideLegacy">Not now</button></div></section>`);
   if(g) cards.push(`<section class="card"><div class="card-h"><h2>Your events</h2><button class="btn small secondary" data-act="newEvent">${IC.plus2}New event</button></div>
     ${H.err ? '<p class="formerr" role="alert">Couldn\'t load your events. Check your connection and reload.</p>' : ''}
-    ${H.hosted.length ? `<div class="evlist">${H.hosted.map(e => eventRow(e, e.owner === uid ? 'Host' : 'Co-host')).join('')}</div>` : H.err ? '' : '<p class="sub" style="margin:0">No events yet. Start one for your next big meal.</p>'}</section>`);
+    ${H.hosted.length ? `<div class="evlist">${H.hosted.map(e => eventRow(e, e.owner === uid ? 'Host' : 'Co-host', hostedActs(e, uid))).join('')}</div>` : H.err ? '' : '<p class="sub" style="margin:0">No events yet. Start one for your next big meal.</p>'}</section>`);
   if(H.joined.length) cards.push(`<section class="card"><h2>Events you've joined</h2><div class="evlist">${H.joined.map(e => eventRow(e, e.host ? 'Host' : '')).join('')}</div></section>`);
   cards.push(`<p class="sub signed-in">${g ? `Signed in as ${esc(AUTH.user.email || AUTH.user.displayName || 'you')} · <button class="btn link" data-act="signOut">Sign out</button> · ` : ''}<button class="btn link" data-act="privacy">Privacy</button></p>`);
   return bandHtml(g ? 'Hi, ' + (firstName(AUTH.user.displayName) || 'there') : 'Sous Crew') + `<main class="sheet-main"><div class="wrap home">${cards.join('')}</div></main>`;
@@ -171,20 +174,20 @@ function blankPlan(date, dinner){
 /* New event dialog. From an event's menu ("Make this again") it starts from that event's dishes and steps. */
 function newEventModalHtml(fromId){
   const d = new Date(Date.now() + 7 * 864e5), def = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-  const from = S.eid && fromId === S.eid ? S.event : null;
-  return `<h2 id="dlg-h">${from ? 'Make this again' : 'New event'}</h2>
+  const from = fromId && S.cloneFrom && S.cloneFrom.id === fromId ? S.cloneFrom : null;
+  return `<h2 id="dlg-h">${from ? 'Clone ' + esc(from.name || 'this event') : 'New event'}</h2>
     ${from ? `<input type="hidden" id="ne-from" value="${esc(fromId)}">` : ''}
     <label class="field">Name<input id="ne-name" type="text" maxlength="60" placeholder="Christmas dinner" autocomplete="off" value="${esc(from ? againName(from.name) : '')}"></label>
-    <div class="fgrid"><label class="field">Dinner date<input id="ne-date" type="date" value="${def}" aria-describedby="ne-when"></label><label class="field">Dinner time<input id="ne-time" type="time" value="${esc(from ? S.plan.dinner : '18:00')}" aria-describedby="ne-when"></label></div>
+    <div class="fgrid"><label class="field">Dinner date<input id="ne-date" type="date" value="${def}" aria-describedby="ne-when"></label><label class="field">Dinner time<input id="ne-time" type="time" value="${esc(from ? from.dinner : '18:00')}" aria-describedby="ne-when"></label></div>
     <p class="sub" style="margin:0" id="ne-when">Pick the day the food should be on the table, not the day you start cooking. Sous Crew plans any prep for the days before. You can change the date and time any time.</p>
     <fieldset class="ne-help" aria-describedby="ne-help-n"><legend>Will anyone help you cook?</legend>
-      <label class="check-field"><input type="radio" name="ne-helpers" value="yes" ${from && S.plan.helpers === false ? '' : 'checked'}> Yes, I'll have helpers</label>
-      <label class="check-field"><input type="radio" name="ne-helpers" value="no" ${from && S.plan.helpers === false ? 'checked' : ''}> No, I'm cooking on my own</label>
+      <label class="check-field"><input type="radio" name="ne-helpers" value="yes" ${from && from.helpers === false ? '' : 'checked'}> Yes, I'll have helpers</label>
+      <label class="check-field"><input type="radio" name="ne-helpers" value="no" ${from && from.helpers === false ? 'checked' : ''}> No, I'm cooking on my own</label>
     </fieldset>
     <p class="sub" style="margin:0" id="ne-help-n">You can change this later in Dinner time.</p>
-    ${from ? '<p class="sub" style="margin:0">Nobody\'s progress, names or chat come along. Check the kitchen if you\'re cooking somewhere else.</p>' : ''}
+    ${from ? '<p class="sub" style="margin:0">The dishes, steps and kitchen come along. Nobody\'s progress, names or chat do. Check the kitchen if you\'re cooking somewhere else.</p>' : ''}
     <p class="formerr" id="ne-err" role="alert"></p>
-    <div class="btns"><button class="btn primary" data-act="createEvent">Create event</button><button class="btn ghost" data-act="close">Cancel</button></div>`;
+    <div class="btns"><button class="btn primary" data-act="createEvent">${from ? 'Clone event' : 'Create event'}</button><button class="btn ghost" data-act="close">Cancel</button></div>`;
 }
 async function createEvent(btn){
   const v = id => (document.getElementById(id) || {}).value || '', err = document.getElementById('ne-err');
@@ -291,20 +294,27 @@ async function inviteLink(){
   S.inviteToken = token;
   return siteUrl() + '#/join/' + S.eid + '/' + token;
 }
-function inviteModalHtml(link, err){
+/* Invite people: the link for helpers and dish owners, and (for hosts) co-hosts, who sign in with Google */
+function inviteModalHtml(link, err, chErr){
   const body = err ? `<p class="formerr" role="alert">${esc(err)}</p>`
     : !link ? '<p class="sub">Making your link…</p>'
     : `<div class="linkbox"><input id="inv-link" type="text" readonly value="${esc(link)}" aria-label="Invite link"><button class="btn primary" data-act="copyInvite">Copy link</button></div>`;
   return `<div class="card-h dlg-h"><h2 id="dlg-h">Invite people</h2>${xClose()}</div>
-    <p style="margin:0">Send this link to your helpers and dish owners. They open it, type their name, and they're in. No account needed.</p>
-    ${body}
-    <p class="sub" style="margin:0">Anyone with the link can join and change the plan, so share it only with people you're cooking with.</p>`;
+    <section class="inv-sec" aria-labelledby="inv-h"><h3 id="inv-h">Helpers and dish owners</h3>
+      <p style="margin:0">Send them this link. They open it, type their name, and they're in. No account needed.</p>
+      ${body}
+      <p class="sub" style="margin:0">Anyone with the link can join and change the plan, so share it only with people you're cooking with.</p></section>
+    ${S.eid && S.hostUser ? cohostHtml(chErr) : ''}`;
 }
 async function openInviteModal(){
-  const show = (link, err) => { const dlg = document.querySelector('.dialog[data-kind="invite"]'); if(dlg) dlg.innerHTML = inviteModalHtml(link, err); };
+  S.inviteLink = null;
   openModal('invite');
-  try{ show(await inviteLink()); }
-  catch(e){ show(null, 'Couldn\'t make the link. Check your connection and try again.'); }
+  try{ S.inviteLink = await inviteLink(); refreshInvite(); }
+  catch(e){ refreshInvite(null, 'Couldn\'t make the link. Check your connection and try again.'); }
+}
+function refreshInvite(chErr, err){
+  const dlg = document.querySelector('.dialog[data-kind="invite"]');
+  if(dlg){ const keep = document.activeElement && document.activeElement.id; dlg.innerHTML = inviteModalHtml(S.inviteLink, err, chErr); const f = keep && document.getElementById(keep); if(f) f.focus(); }
 }
 async function copyInvite(){
   const el = document.getElementById('inv-link'); if(!el) return;
@@ -321,20 +331,21 @@ function hostName(uid){
   const p = Object.entries(S.people).find(([k, x]) => k.startsWith(uid + '-') && roleOf(x) === 'host');
   return p ? p[1].name : 'A co-host who hasn\'t opened the event yet';
 }
-function cohostModalHtml(err){
+function cohostHtml(err){
   const ev = S.event || {}, own = isOwner();
   const hosts = (ev.hostIds || []).map(uid => `<div class="evrow static"><span class="evrow-t"><b>${esc(hostName(uid))}</b><span>${uid === ev.owner ? 'Owner' : 'Co-host'}</span></span>${own && uid !== ev.owner ? `<button class="btn small ghost" data-act="removeCohost" data-id="${esc(uid)}">Remove</button>` : ''}</div>`).join('');
   const pending = (ev.cohostEmails || []).map(em => `<div class="evrow static"><span class="evrow-t"><b>${esc(em)}</b><span>Invited · waiting for them to sign in</span></span>${own ? `<button class="btn small ghost" data-act="cancelCohost" data-v="${esc(em)}">Cancel</button>` : ''}</div>`).join('');
-  return `<div class="card-h dlg-h"><h2 id="dlg-h">Co-hosts</h2>${xClose()}</div>
+  return `<section class="inv-sec" aria-labelledby="ch-h"><h3 id="ch-h">Co-hosts</h3>
     <p style="margin:0">Co-hosts run the event with you: every dish, the schedule and the Assistant. They sign in with Google.</p>
     <div class="evlist">${hosts}${pending}</div>
     ${own ? `<label class="field">Their Google email<input id="ch-email" type="email" autocomplete="off" placeholder="name@gmail.com"></label>
       <p class="formerr" id="ch-err" role="alert">${esc(err || '')}</p>
-      <div class="btns"><button class="btn primary" data-act="addCohost">Invite co-host</button></div>
-      <p class="sub" style="margin:0">Then send them ${esc(siteUrl())}. When they sign in with that email, the invitation is waiting on their home page.</p>`
-      : `<div class="btns"><button class="btn ghost" data-act="leaveCohost">Stop co-hosting this event</button></div>`}`;
+      <div class="btns"><button class="btn secondary" data-act="addCohost">Invite co-host</button></div>
+      <p class="sub" style="margin:0">Then send them ${esc(siteUrl())}. When they sign in with that email, the invitation is waiting on their events page.</p>`
+      : `<div class="btns"><button class="btn ghost" data-act="leaveCohost">Stop co-hosting this event</button></div>`}
+  </section>`;
 }
-function showCohosts(err){ const dlg = document.querySelector('.dialog[data-kind="cohosts"]'); if(dlg) dlg.innerHTML = cohostModalHtml(err); else openModal('cohosts'); }
+function showCohosts(err){ if(document.querySelector('.dialog[data-kind="invite"]')) refreshInvite(err); else { openInviteModal(); } }
 async function saveEvent(next, okMsg){
   try{ await rootDb.doc('events/' + S.eid).set(next); S.event = next; showCohosts(); if(okMsg) toast(okMsg); return true; }
   catch(e){ showCohosts('Couldn\'t save that. Check your connection and try again.'); return false; }
@@ -451,7 +462,28 @@ function addFromLib(i){
   if(c.missing.length) toast(`This kitchen doesn't list ${c.missing.join(', ')}. If you have ${c.missing.length > 1 ? 'them' : 'it'}, add ${c.missing.length > 1 ? 'them' : 'it'} in Kitchen setup.`);
 }
 
-/* ---- make this again: a new event from an earlier one's plan, with no progress, people or chat */
+/* ---- clone: a new event from an earlier one's plan, with no progress, people or chat */
+function eventById(id){
+  if(!id || id === S.eid) return S.event ? Object.assign({id: S.eid}, S.event, S.plan && S.plan.name ? {name: S.plan.name} : {}) : null;
+  const H = S.home || {};
+  return [...(H.hosted || []), ...(H.joined || [])].find(e => e.id === id) || null;
+}
+/* Events this host runs, for the switcher in the top bar (it also lists events opened on this device) */
+async function loadMyEvents(){
+  if(S.myEvents || !isGoogle() || !S.uid) return;
+  try{ S.myEvents = (await rootDb.where('events', 'hostIds', 'array-contains', S.uid)).filter(d => d.exists && d.data()).map(d => ({id: d.id, name: d.data().name, date: d.data().date})); }
+  catch(e){ S.myEvents = []; }
+  const pop = document.querySelector('.evpop'); if(pop && !pop.hidden) pop.innerHTML = evMenuItems();
+}
+async function openCloneModal(id){
+  const ev = eventById(id) || {};
+  closeMenus();
+  try{
+    const s = await rootDb.doc(`events/${id}/plan/current`).get(), p = s.exists ? s.data().plan : null;
+    S.cloneFrom = {id, name: ev.name || (p && p.name) || '', dinner: (p && p.dinner) || '18:00', helpers: p ? p.helpers : undefined};
+  }catch(e){ toast('Couldn\'t open that event. Check your connection and try again.'); return; }
+  openModal('newEvent', id);
+}
 function againName(name){ const y = /\b(20\d\d)\b/.exec(name || ''); return y ? name.replace(y[1], String(+y[1] + 1)) : (name ? name + ' (again)' : ''); }
 async function planForCopy(eid, date, dinner){
   const s = await rootDb.doc(`events/${eid}/plan/current`).get();
@@ -489,9 +521,9 @@ async function leaveEventData(eid, uid){
   await rootDb.doc(`events/${eid}/members/${uid}`).delete();
 }
 function forgetEvent(eid){ const all = lsGet('sc-events') || {}; delete all[eid]; lsSet('sc-events', all); lsSet('sc-me:' + eid, null); }
-function confirmModalHtml(h, p, act, label){
+function confirmModalHtml(h, p, act, label, id){
   return `<h2 id="dlg-h">${esc(h)}</h2><p style="margin:0">${p}</p><p class="formerr" id="cf-err" role="alert"></p>
-    <div class="btns"><button class="btn primary danger" data-act="${act}">${esc(label)}</button><button class="btn ghost" data-act="close" data-autofocus>Cancel</button></div>`;
+    <div class="btns"><button class="btn primary danger" data-act="${act}"${id ? ` data-id="${esc(id)}"` : ''}>${esc(label)}</button><button class="btn ghost" data-act="close" data-autofocus>Cancel</button></div>`;
 }
 async function busy(btn, work, failMsg){
   btn.disabled = true; const err = document.getElementById('cf-err');
@@ -513,13 +545,12 @@ const ACCOUNT_ACTS = {
   copyInvite: () => copyInvite(),
   hideSetup: () => setupDone('hidden'),
   addFromLib: el => addFromLib(el.dataset.v),
-  makeAgain: () => { closeModal(); openModal('newEvent', S.eid); },
   privacy: () => goRoute('#/privacy'),
-  askDeleteEvent: () => { closeModal(); openModal('deleteEvent'); },
-  deleteEvent: el => busy(el, async () => { await deleteEventData(S.eid); forgetEvent(S.eid); goRoute('#/'); }, 'Couldn\'t delete everything. Check your connection and try again.'),
+  cloneEvent: el => openCloneModal(el.dataset.id),
+  askDeleteEvent: el => { closeModal(); openModal('deleteEvent', el.dataset.id); },
+  deleteEvent: el => busy(el, async () => { const id = el.dataset.id; await deleteEventData(id); forgetEvent(id); closeModal(); if(S.eid === id) goRoute('#/'); else { toast('Event deleted.'); openHome(); } }, 'Couldn\'t delete everything. Check your connection and try again.'),
   askLeave: () => { closeModal(); openModal('leaveEvent'); },
   leaveEvent: el => busy(el, async () => { await leaveEventData(S.eid, S.uid); forgetEvent(S.eid); goRoute('#/'); }, 'Couldn\'t leave. Check your connection and try again.'),
-  openCohosts: () => { closeModal(); openModal('cohosts'); },
   addCohost: () => addCohost(),
   cancelCohost: el => saveEvent(Object.assign({}, S.event, {cohostEmails: (S.event.cohostEmails || []).filter(x => x !== el.dataset.v)}), 'Invitation cancelled.'),
   removeCohost: el => saveEvent(Object.assign({}, S.event, {hostIds: (S.event.hostIds || []).filter(x => x !== el.dataset.id)}), 'Removed.'),

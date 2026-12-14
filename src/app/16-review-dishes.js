@@ -314,3 +314,11 @@ function finishJob(jid){
   if(j && jobCounts(j).failed){ db.doc('jobs/' + jid).update({reviewed: true}).catch(() => {}); j.reviewed = true; }
   else dropJob(jid);
 }
+
+/* ---- the event switcher in the top bar */
+ACTS.evMenu = (el, id, v, e) => {
+  const pop = el.nextElementSibling, opening = pop.hidden;
+  closeMenus();
+  if(opening){ pop.innerHTML = evMenuItems(); pop.hidden = false; el.setAttribute('aria-expanded', 'true'); if(e && e.detail === 0){ const f = pop.querySelector('[role=menuitem]'); if(f) f.focus(); } loadMyEvents(); }
+};
+ACTS.evMenuClose = () => closeMenus();

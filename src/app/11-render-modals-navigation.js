@@ -16,7 +16,9 @@ function pageHtml(landing, role, nav){
   else body = renderHelper();
   if(!S.ready) return `<div class="band"><h1 class="band-t">Hello!</h1></div><main class="sheet-main">${body}</main>`;
   if(landing) return rehearseBar() + body;
-  return rehearseBar() + header() + `<main class="sheet-main">${banner()}${body}</main>` + (nav ? bottomNav() : '');
+  // the privacy page, as small print at the bottom of the main pages
+  const foot = S.eid && ['dashboard', 'recipes', 'helpers', 'mine', 'help', 'helper', undefined, null, ''].includes(S.view) && !S.draft ? '<p class="pagefoot"><button class="btn link" data-act="privacy">Privacy</button></p>' : '';
+  return rehearseBar() + header() + `<main class="sheet-main">${banner()}${body}${foot}</main>` + (nav ? bottomNav() : '');
 }
 function crashHtml(){
   return `<main class="sheet-main" data-crash><div class="wrap"><section class="card" role="alert"><h2>This page hit a problem</h2>
@@ -87,25 +89,29 @@ function openModal(kind, id){
     const role = effRole(), mm = role === 'host';
     const mi = (act, v, icon, label, sub) => `<button class="menu-item" data-act="${act}" ${v?`data-v="${v}"`:''}><span class="mi-ico">${icon}</span><span><b>${label}</b>${sub?`<span>${sub}</span>`:''}</span></button>`;
     const items = mm ? [
-      mi('go','recipesAdmin',IC.book,'Recipes & ingredients','Add a dish, or edit, review and remove recipes'),
+      mi('go','recipesAdmin',IC.book,'Recipes & ingredients','Edit, review or remove recipes'),
+      ...(S.eid && S.hostUser ? [mi('openInvite','',IC.people,'Invite people','Share a link for helpers or add a co-host')] : []),
       mi('go','schedule',IC.cal,'Schedule','Drag steps to new times'),
-      mi('go','dinner',IC.clock,'Dinner time', S.eid ? 'Event name, date and time, or rehearse the day' : 'Change the date or time, or rehearse the day'),
+      mi('go','dinner',IC.clock,'Dinner time','Change your goal'),
       mi('go','kitchen',IC.pot,'Kitchen setup','Oven space, burners and tools'),
-      mi('go','helpers',IC.clip,'Helper jobs','Progress, who does what, and new jobs'),
-      mi('askReset','',IC.trash,'Clear all progress','Uncheck everything for everyone'),
-      ...(S.eid && S.hostUser ? [mi('openInvite','',IC.people,'Invite people','A link for helpers and dish owners'), mi('openCohosts','',IC.user,'Co-hosts', isOwner() ? 'Run this event with someone else' : 'Who runs this event')] : []),
-      ...(S.eid && isGoogle() ? [mi('makeAgain','',IC.replay,'Make this again','A new event with these dishes and steps')] : []),
-      ...(S.eid && isOwner() ? [mi('askDeleteEvent','',IC.trash,'Delete this event','For everyone. It can\'t be undone')] : [])
+      mi('go','helpers',IC.clip,'Helper jobs','Progress and who does what'),
+      mi('askReset','',IC.trash,'Clear all progress','Uncheck everything for everyone')
     ].join('') : role === 'owner' ? '' : [mi('go','addDish',IC.plus2,'Add a dish','Paste a recipe or add a photo')].join('');
+    const lower = [S.eid ? mi('goHome','',IC.home,'All events', isGoogle() ? 'View, manage and create events' : 'Your other events') : '',
+      S.eid && !S.hostUser ? mi('askLeave','',IC.out,'Leave this event','Takes your name off the plan') : ''].join('');
+    const evName = S.eid ? (S.plan && S.plan.name) || (S.event && S.event.name) || '' : '';
     // Only while rehearsing (on any role): a switch at the top to get back to real time
     const rh = S.pretend ? `<div class="rh-row"><div><b id="rh-sw-l">Rehearse</b><span>Pretend time <span class="rh-time">${esc(fmtDT(now()))}</span>. Only this device sees it.</span></div><button class="sw" role="switch" aria-checked="true" aria-labelledby="rh-sw-l" data-act="realtime"></button></div>` : '';
-    m.innerHTML = `<div class="scrim drawer" data-act="scrim"><div class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="dlg-h">
-      <div class="drawer-me"><div class="avatar" aria-hidden="true">${esc((S.me && S.me.name || '?').slice(0,1).toUpperCase())}</div><div><b id="dlg-h">${esc(S.me ? S.me.name : 'Menu')}</b><span>${mm ? 'Host' : role === 'owner' ? 'Dish owner' : 'Helper'}</span></div><button class="drawer-close" data-act="close" aria-label="Close menu">×</button></div>
-      ${rh}${items ? `<div class="menu">${items}</div>` : ''}
-      <div class="menu menu-foot">${mi('switch','',IC.swap,'Switch user','Sign in as someone else on this device')}${S.eid && !S.hostUser ? mi('askLeave','',IC.out,'Leave this event','Takes your name off the plan') : ''}${S.eid ? mi('goHome','',IC.home,'All events','Your other events, or start a new one') : ''}${S.eid ? mi('privacy','',IC.book,'Privacy','What Sous Crew keeps and who sees it') : ''}${isGoogle() ? mi('signOut','',IC.out,'Sign out', esc(AUTH.user.email || '')) : ''}</div>
-      <p class="sub" style="margin:0;color:var(--cream);opacity:.8">${esc(APP_VERSION)}</p>
+    m.innerHTML = `<div class="scrim drawer" data-act="scrim"><div class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="dlg-h" tabindex="-1">
+      <div class="drawer-top"><span class="grabber" aria-hidden="true"></span><button class="drawer-close" data-act="close" aria-label="Close menu">${IC.x}</button></div>
+      <div class="drawer-me"><div class="avatar" aria-hidden="true">${esc((S.me && S.me.name || '?').slice(0,1).toUpperCase())}</div><div><b id="dlg-h">${esc(S.me ? S.me.name : 'Menu')}</b><span>${mm ? 'Host' : role === 'owner' ? 'Dish owner' : 'Helper'}</span></div>
+        <button class="drawer-switch" data-act="switch"><span class="ds-ico" aria-hidden="true">${IC.swap}</span>Switch user</button></div>
+      ${rh}
+      ${items ? `<div class="menu-sec">${evName ? `<p class="menu-lbl">${esc(evName)}</p>` : ''}<div class="menu">${items}</div></div>` : ''}
+      ${lower ? `<div class="menu menu-foot">${lower}</div>` : ''}
+      <div class="drawer-end">${isGoogle() ? `<button class="btn link" data-act="signOut">Sign out</button>` : '<span></span>'}<span class="drawer-ver">${esc(APP_VERSION)}</span></div>
     </div></div>`;
-    const f = m.querySelector('.menu-item'); if(f) f.focus();
+    m.querySelector('.drawer-panel').focus();   // into the menu, without lighting up its first item
     return;
   } else if(kind === 'taskTime'){
     S.ttId = id;
@@ -135,8 +141,7 @@ function openModal(kind, id){
   } else if(kind === 'newJob'){ inner = newJobModalHtml(id);
   } else if(kind === 'newEvent'){ inner = newEventModalHtml(id);
   } else if(kind === 'invite'){ inner = inviteModalHtml(null);
-  } else if(kind === 'cohosts'){ inner = cohostModalHtml();
-  } else if(kind === 'deleteEvent'){ inner = confirmModalHtml(`Delete ${(S.event && S.event.name) || 'this event'}?`, 'This deletes the plan, the recipes, everyone\'s progress and names, and the invite link, for everyone. It can\'t be undone.', 'deleteEvent', 'Delete event');
+  } else if(kind === 'deleteEvent'){ const ev = eventById(id); inner = confirmModalHtml(`Delete ${(ev && ev.name) || 'this event'}?`, 'This deletes the plan, the recipes, everyone\'s progress and names, and the invite link, for everyone. It can\'t be undone.', 'deleteEvent', 'Delete event', id);
   } else if(kind === 'leaveEvent'){ inner = confirmModalHtml(`Leave ${(S.event && S.event.name) || 'this event'}?`, 'Your name comes off the plan. Steps you finished stay finished. To come back, you\'ll need the invite link again.', 'leaveEvent', 'Leave event');
   } else if(kind === 'chatNew'){
     inner = `<h2 id="dlg-h">Start a new chat?</h2><p style="margin:0">This clears the conversation. Your plan stays as it is${S.draft && S.draft.kind === 'chat' && dirty() ? ', and changes you haven\'t applied are dropped' : ''}.</p>

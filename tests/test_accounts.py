@@ -158,11 +158,33 @@ class Accounts(AppTest):
         app.page.click('.team-btns [data-act=openInvite]')
         app.page.wait_for_selector('#inv-link')
         self.assertTrue(app.js("document.getElementById('inv-link').value").endswith(f'#/join/ev1/{INVITE}'))
-        buttons = app.js("[...document.querySelectorAll('.dialog button')].map(b => b.textContent.trim()).filter(Boolean)")
+        buttons = app.js("[...document.querySelectorAll('.dialog .inv-sec:first-of-type button')].map(b => b.textContent.trim()).filter(Boolean)")
         self.assertEqual(buttons, ['Copy link'])
+        self.assertIn('Co-hosts', app.js("document.querySelector('.dialog').innerText"))   # co-hosts are in the same popup
         app.run("closeModal(); openInviteModal();")
         app.page.wait_for_selector('#inv-link')
         self.assertTrue(app.js("document.getElementById('inv-link').value").endswith(f'#/join/ev1/{INVITE}'))   # same link every time
+
+    def test_the_menu_has_this_events_tools_then_all_events(self):
+        app = self.open(HOST, WEB)
+        app.run("openModal('menu');")
+        items = app.js("[...document.querySelectorAll('.menu-item b')].map(b => b.textContent)")
+        self.assertEqual(items, ['Recipes & ingredients', 'Invite people', 'Schedule', 'Dinner time', 'Kitchen setup', 'Helper jobs', 'Clear all progress', 'All events'])
+        self.assertEqual(app.js("document.querySelector('.menu-lbl').textContent"), 'Thanksgiving')
+        self.assertEqual(app.js("document.querySelectorAll('.drawer-panel [data-act=switch], .drawer-panel [data-act=signOut]').length"), 2)
+        self.assertEqual(app.js("document.querySelectorAll('.drawer-panel [data-act=privacy]').length"), 0)
+        app.run("closeModal();")
+        self.assertEqual(app.js("document.querySelector('.pagefoot [data-act=privacy]').textContent"), 'Privacy')   # small print on the page instead
+
+    def test_the_top_bar_names_the_event_and_switches_to_another(self):
+        app = self.open(HOST, PHONE, "localStorage.setItem('sc-events', JSON.stringify({ev1: {name: 'Thanksgiving', date: '2026-11-26', host: true, uid: 'local-fig'}, ev7: {name: 'Christmas dinner', date: '2026-12-25', host: true, uid: 'local-fig'}, evX: {name: 'Someone else', uid: 'other'}}));")
+        self.assertEqual(app.js("document.querySelector('.evsw-name').textContent"), 'Thanksgiving')
+        self.assertEqual(app.js("getComputedStyle(document.querySelector('.top-acts [data-act=switch]')).display"), 'none')   # in the menu on phones
+        app.page.click('.evsw-btn')
+        items = app.js("[...document.querySelectorAll('.evpop [role=menuitem]')].map(b => b.textContent.trim())")
+        self.assertEqual(items, ['Manage events', 'Christmas dinner', 'Thanksgiving'])
+        self.assertEqual(app.js("document.querySelector('.evpop .cur').textContent.trim()"), 'Thanksgiving')
+        self.assertEqual(app.js("document.documentElement.scrollWidth - document.documentElement.clientWidth"), 0)
 
     def test_guests_dont_get_host_tools_in_the_menu(self):
         app = self.open(HELPER, PHONE)
@@ -177,7 +199,8 @@ class Accounts(AppTest):
     def test_the_owner_invites_a_co_host_by_email(self):
         app = self.open(HOST, WEB)
         app.run("openModal('menu');")
-        app.page.click('[data-act=openCohosts]')
+        app.page.click('[data-act=openInvite]')
+        app.page.wait_for_selector('#inv-link')
         app.page.fill('#ch-email', 'Alex@Example.com ')
         app.page.click('[data-act=addCohost]')
         app.page.wait_for_function("window.__fakeGet('events/ev1').cohostEmails.length === 1")
@@ -199,7 +222,8 @@ class Accounts(AppTest):
         self.assertEqual(app.stored('people/alex-g-alex')['role'], 'host')
         # a co-host can see who hosts but not change it
         app.run("openModal('menu');")
-        app.page.click('[data-act=openCohosts]')
+        app.page.click('[data-act=openInvite]')
+        app.page.wait_for_selector('#inv-link')
         self.assertEqual(app.js("document.querySelectorAll('#ch-email, [data-act=removeCohost]').length"), 0)
         self.assertIn('Stop co-hosting', app.js("document.querySelector('.dialog').innerText"))
 
@@ -269,10 +293,12 @@ class Accounts(AppTest):
         self.assertTrue(17 * 60 + 20 <= max(ends) <= 17 * 60 + 30, max(ends))
         self.assertEqual(app.js("planIssues(S.plan).filter(i => i.ids.some(id => findTask(S.plan, id) && findTask(S.plan, id).r === 'mash')).length"), 0)
 
-    def test_make_this_again_starts_a_new_event_with_the_same_dishes_and_no_progress(self):
-        app = self.open(HOST, WEB)
-        app.run("openModal('menu');")
-        app.page.click('[data-act=makeAgain]')
+    def test_cloning_an_event_starts_a_new_one_with_the_same_dishes_and_no_progress(self):
+        app = self.open(NOONE, WEB, as_google('local-fig', 'Bethany Thiele', 'bethany@example.com'), hash='#/')
+        app.page.click('.evrow-wrap .kebab')
+        app.page.click('.menu-pop:not([hidden]) [data-act=cloneEvent]')
+        app.page.wait_for_selector('#ne-from', state='attached')
+        self.assertIn('Clone Thanksgiving', app.js("document.querySelector('.dialog').innerText"))
         self.assertEqual(app.js("[document.getElementById('ne-name').value, document.getElementById('ne-from').value, document.getElementById('ne-time').value]"), ['Thanksgiving (again)', 'ev1', '17:00'])
         app.page.fill('#ne-date', '2027-11-25')
         app.reloading(lambda: app.page.click('[data-act=createEvent]'))
@@ -297,12 +323,14 @@ class Accounts(AppTest):
         self.assertEqual(app.js("document.getElementById('ne-date').getAttribute('aria-describedby')"), 'ne-when')
 
     # ---- deleting and leaving
-    def test_the_owner_deletes_the_event_for_everyone(self):
-        app = self.open(HOST, WEB)
-        app.run("openModal('menu');")
-        app.page.click('[data-act=askDeleteEvent]')
+    def test_the_owner_deletes_an_event_for_everyone_from_the_events_page(self):
+        app = self.open(NOONE, WEB, as_google('local-fig', 'Bethany Thiele', 'bethany@example.com'), hash='#/')
+        app.page.click('.evrow-wrap .kebab')
+        app.page.click('.menu-pop:not([hidden]) [data-act=askDeleteEvent]')
+        self.assertIn("Delete Thanksgiving?", app.js("document.querySelector('.dialog').innerText"))
         self.assertIn("can't be undone", app.js("document.querySelector('.dialog').innerText"))
-        app.reloading(lambda: app.page.click('[data-act=deleteEvent]'))
+        app.page.click('[data-act=deleteEvent]')
+        app.page.wait_for_function("!window.__fakeHas('events/ev1')")
         self.assertEqual(app.js("location.hash"), '#/')
         self.assertEqual(app.js("Object.keys(JSON.parse(sessionStorage.getItem('__fakeStore')).reduce((m, [k]) => (m[k] = 1, m), {})).filter(k => k.startsWith('events/ev1'))"), [])
 

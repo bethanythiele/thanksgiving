@@ -232,20 +232,19 @@ svg{flex:0 0 auto}
 .dialog{background:var(--white);color:var(--ink);border-radius:24px;padding:22px;width:min(440px,100%);display:grid;gap:14px}
 .dialog h2{font-size:var(--fs-heading);font-weight:600}
 .scrim.drawer{place-items:stretch end;padding:0}
-.drawer-panel{background:var(--orange);color:var(--cream);width:min(340px,88vw);height:100%;border-radius:40px 0 0 40px;padding:36px 24px 28px;display:flex;flex-direction:column;gap:24px;overflow-y:auto;box-shadow:-8px 0 30px rgba(57,23,19,.25)}
+.drawer-panel{background:var(--orange);color:var(--cream);width:min(360px,90vw);height:100%;border-radius:40px 0 0 40px;padding:24px 24px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:18px;overflow-y:auto;box-shadow:-8px 0 30px rgba(57,23,19,.25)}
 .drawer-me{display:grid;grid-template-columns:56px 1fr auto;gap:14px;align-items:center}
 .drawer-me .avatar{width:56px;height:56px;background:var(--cream);color:var(--orange);font-size:var(--fs-title)}
 .drawer-me b{display:block;font-size:var(--fs-title);font-weight:600;color:var(--white);line-height:1.1}
 .drawer-me span{font-size:var(--fs-body-sm);color:var(--cream)}
 .drawer-close{width:38px;height:38px;border-radius:12px;border:0;background:rgba(255,255,255,.18);color:var(--white);cursor:pointer;font-size:var(--fs-heading);display:grid;place-items:center}
 .menu{display:grid}
-.menu-item{display:grid;grid-template-columns:48px 1fr;gap:16px;align-items:center;text-align:left;border:0;border-bottom:1px solid rgba(248,248,248,.6);background:none;color:var(--cream);padding:12px 0;cursor:pointer;min-height:64px}
-.menu-item:last-child{border-bottom:0}
+.menu-item{display:grid;grid-template-columns:48px 1fr;gap:16px;align-items:center;text-align:left;border:0;background:none;color:var(--cream);padding:8px 0;cursor:pointer;min-height:60px;font:inherit}
 .menu-item .mi-ico{width:48px;height:48px;border-radius:14px;background:var(--cream);color:var(--orange);display:grid;place-items:center}
 .menu-item .mi-ico svg{width:26px;height:26px}
 .menu-item b{display:block;font-size:var(--fs-heading);font-weight:600;color:var(--white)}
 .menu-item span{font-size:var(--fs-caption);color:var(--cream);opacity:.92}
-.menu-foot{margin-top:auto}
+.menu-foot{border-top:1px solid rgba(248,248,248,.7);padding:18px 0 4px}
 .menu-foot .menu-item{border:0}
 .menu-foot .mi-ico{background:transparent;color:var(--cream);border:2px solid var(--cream)}
 .toast{position:fixed;left:50%;bottom:calc(var(--navh, 0px) + var(--barh, 0px) + 16px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--muted);color:var(--cream);border:0;padding:15px 40px;border-radius:15px;z-index:60;font-size:var(--fs-body-sm);font-weight:600;line-height:1.3;text-align:center;width:max-content;min-width:min(373px,92vw);max-width:min(92vw,620px);box-shadow:0 8px 24px rgba(57,23,19,.18)}
@@ -812,7 +811,7 @@ body.has-nav .review{padding-bottom:230px}
 .tnav{display:none}
 @media (min-width:900px){
   .bar{max-width:none;min-height:75px;padding:0 50px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:20px}
-  .bar .livechip{grid-column:1;justify-self:start;margin:0}
+  .bar .bar-l{grid-column:1;justify-self:start;margin:0}
   .tnav{grid-column:2;display:flex;align-self:stretch;align-items:center}
   .top-acts{grid-column:3;justify-self:end;gap:20px}
   .tnav button{border:0;background:none;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:6px 40px;border-radius:16px;font:inherit;font-size:var(--fs-body-sm);font-weight:400;line-height:1.3;cursor:pointer;white-space:nowrap}
@@ -999,6 +998,68 @@ h2 .opt{font-size:var(--fs-caption);font-weight:500;color:var(--muted);margin-le
 .toast-act{background:none;border:0;color:var(--yellow);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;margin-left:8px;padding:4px}
 .dq-more svg{width:18px;height:18px}
 .rv-who.small button{padding:5px 11px}
+
+/* ---- the menu drawer: close, who you are (and switching), this event's tools, all events, sign out */
+.drawer-top{display:flex}
+.drawer-close svg{width:20px;height:20px}
+.drawer-me{grid-template-columns:56px 1fr auto;padding-bottom:22px;border-bottom:1px solid rgba(248,248,248,.7)}
+.drawer-switch{display:grid;justify-items:center;gap:4px;border:0;background:none;color:var(--white);font:inherit;font-size:var(--fs-caption);text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:0}
+.ds-ico{width:46px;height:46px;border-radius:14px;border:2px solid var(--cream);display:grid;place-items:center}
+.ds-ico svg{width:24px;height:24px}
+.menu-sec{display:grid;gap:4px}
+.menu-lbl{margin:0;font-size:var(--fs-body-sm);font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--white);overflow-wrap:anywhere}
+.drawer-end{margin-top:auto;border-top:1px solid rgba(248,248,248,.7);padding-top:22px;display:flex;justify-content:space-between;align-items:center;gap:14px}
+.drawer-end .btn.link{color:var(--white);font-size:var(--fs-body-sm);font-weight:500}
+.drawer-ver{font-size:var(--fs-body-sm);color:var(--cream)}
+.grabber{display:none}
+.pagefoot{margin:20px 0 8px;text-align:center;font-size:var(--fs-micro)}
+.pagefoot .btn.link{font-size:var(--fs-caption);font-weight:500;color:var(--muted)}
+/* phones and tablets: the menu is a sheet from the bottom, with this event's tools two to a row */
+@media (max-width:899px){
+  .scrim.drawer{place-items:end stretch}
+  .drawer-panel{width:100%;height:auto;max-height:92dvh;border-radius:28px 28px 0 0;padding:10px 20px calc(18px + env(safe-area-inset-bottom));gap:0;box-shadow:0 -8px 30px rgba(57,23,19,.25)}
+  .drawer-top{position:relative;justify-content:center;min-height:14px}
+  .grabber{display:block;width:44px;height:5px;border-radius:3px;background:rgba(255,255,255,.6);margin-top:2px}
+  .drawer-close{position:absolute;right:0;top:14px}
+  .drawer-me{grid-template-columns:48px 1fr auto;padding:14px 52px 22px 0;margin-bottom:22px}
+  .drawer-me .avatar{width:48px;height:48px}
+  .drawer-me b{font-size:var(--fs-heading)}
+  .drawer-switch{grid-auto-flow:row;font-size:var(--fs-micro)}
+  .ds-ico{width:40px;height:40px;border-radius:12px}
+  .rh-row{margin-bottom:22px}
+  .menu-sec{gap:12px;padding-bottom:22px}
+  .menu-sec .menu{grid-template-columns:1fr 1fr;gap:10px}
+  .menu-sec .menu-item{grid-template-columns:1fr;justify-items:center;text-align:center;gap:8px;padding:14px 8px;min-height:0;border-radius:18px;background:rgba(255,255,255,.12)}
+  .menu-sec .menu-item:hover,.menu-sec .menu-item:focus-visible{background:rgba(255,255,255,.22)}
+  .menu-sec .menu-item b{font-size:var(--fs-body);line-height:1.2}
+  .menu-sec .menu-item span span{display:none}
+  .menu-foot{padding:22px 0}
+  .drawer-end{padding-top:22px;margin-top:0}
+}
+
+/* ---- the event's name in the top bar, with the switcher */
+.bar-l{display:flex;align-items:center;gap:10px;margin-right:auto;min-width:0}
+.bar-l .livechip{margin-right:0;flex:0 0 auto}
+.evsw{position:relative;min-width:0}
+.evsw-btn{display:flex;align-items:center;gap:4px;border:0;background:none;padding:6px 2px;cursor:pointer;color:var(--orange-ink);font:inherit;font-weight:700;font-size:var(--fs-heading);min-width:0;max-width:100%}
+.evsw-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100vw - 190px)}
+.evsw-btn svg{width:18px;height:18px;flex:0 0 auto;transition:transform .15s}
+.evsw-btn[aria-expanded="true"] svg{transform:rotate(180deg)}
+.menu-pop.evpop{position:absolute;top:calc(100% + 6px);left:0;min-width:260px;max-width:min(340px,calc(100vw - 32px));max-height:min(420px,70vh);overflow-y:auto;gap:2px;padding:10px 0}
+.evpop button{padding:10px 20px;white-space:normal;justify-content:space-between}
+.evpop button.cur{color:var(--orange-ink);font-weight:600}
+.evpop button.cur svg{width:18px;height:18px;flex:0 0 auto}
+.evpop-h{display:flex;justify-content:flex-end;border-bottom:1px solid var(--muted);margin:0 16px 6px;padding-bottom:6px}
+.evpop-h button{padding:6px 4px;color:var(--orange-ink);font-weight:600;font-size:var(--fs-body-sm);text-decoration:underline;text-underline-offset:3px}
+.evrow-wrap{display:flex;align-items:center;gap:8px}
+.evrow-wrap .evrow{flex:1 1 auto;min-width:0}
+@media (max-width:899px){ .top-acts [data-act=switch]{display:none} }
+@media (min-width:900px){ .evsw-btn{font-size:var(--fs-title)} .evsw-name{max-width:28vw} }
+.inv-sec{display:grid;gap:10px}
+.inv-sec + .inv-sec{border-top:1px solid var(--line);padding-top:14px}
+.inv-sec h3{margin:0;font-size:var(--fs-body);font-weight:600}
+.drawer-panel:focus{outline:none}
+.inv-sec .formerr:empty{display:none}
 </style>
 </head>
 <body>
@@ -1352,7 +1413,7 @@ const FIREBASE_CONFIG = {
 };
 
 const FB_SDK = 'https://www.gstatic.com/firebasejs/12.12.1/';
-const APP_VERSION = 'v70 · Dec 13';
+const APP_VERSION = 'v71 · Dec 13';
 (function(){ // record what App Check pass the AI requests carry (for troubleshooting)
   const f0 = window.fetch;
   if(!f0) return;
@@ -2074,9 +2135,10 @@ const IC = {
   out: svgI('<path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4M6 12h10"/>'),
   chat: svgI('<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>'),
   plus2: svgI('<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>'),
-  swap: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15.3526 0.000271209C15.5364 -0.00157666 15.7932 0.00544581 16.1041 0.0391496C16.7249 0.106458 17.5708 0.281175 18.4842 0.710599C20.3441 1.58496 22.3706 3.46266 23.4014 7.32567C23.4019 7.32733 23.4023 7.32911 23.4027 7.33077C24.1991 10.3927 24.1991 13.607 23.4027 16.6689L23.4018 16.6734C22.3743 20.537 20.3473 22.415 18.4865 23.2894C17.5726 23.7188 16.7263 23.8932 16.1051 23.9605C15.7939 23.9943 15.5369 24.0016 15.3529 23.9997C15.2609 23.9988 15.1868 23.9956 15.133 23.9924C15.1281 23.9921 15.1232 23.9914 15.1186 23.9911C15.1142 23.9914 15.1097 23.9921 15.1049 23.9924C15.0512 23.9956 14.9772 23.9988 14.8854 23.9997C14.7018 24.0016 14.4454 23.9943 14.1351 23.9605C13.5154 23.8932 12.6711 23.7185 11.7588 23.2891C9.9014 22.4147 7.87532 20.5374 6.83617 16.6756C6.71915 16.2405 6.97749 15.7932 7.41316 15.6762C7.84891 15.5593 8.2972 15.8173 8.41428 16.2524C9.33587 19.6772 11.0564 21.1547 12.4555 21.8133C13.1713 22.1503 13.8329 22.2864 14.3119 22.3385C14.5508 22.3644 14.7421 22.3694 14.8688 22.3681C14.932 22.3675 14.979 22.3653 15.0073 22.3637C15.0199 22.3629 15.0288 22.3621 15.0338 22.3617L15.036 22.3614C15.0916 22.3558 15.1476 22.356 15.2032 22.3617H15.2029C15.2078 22.3621 15.2169 22.3629 15.23 22.3637C15.2585 22.3654 15.3059 22.3675 15.3695 22.3681C15.4969 22.3694 15.6891 22.3645 15.9289 22.3385C16.4099 22.2864 17.0735 22.15 17.7908 21.813C19.1922 21.1545 20.912 19.6778 21.8224 16.2546C22.5473 13.4645 22.5475 10.5358 21.8227 7.74568L21.7346 7.43051C20.8018 4.23058 19.1452 2.82465 17.7882 2.18671C17.0714 1.84972 16.4084 1.71331 15.928 1.66121C15.6884 1.63523 15.4964 1.63061 15.3692 1.63189C15.3057 1.63253 15.2585 1.63466 15.23 1.63635C15.216 1.63719 15.2065 1.63789 15.2019 1.63826C15.1999 1.63843 15.1988 1.63858 15.1988 1.63858C15.1989 1.63857 15.1993 1.63834 15.2 1.63826C15.2004 1.63823 15.2011 1.63832 15.2016 1.63826L15.2019 1.63795C15.1464 1.64363 15.0905 1.64365 15.035 1.63795C15.0303 1.63756 15.0209 1.63717 15.0073 1.63635C14.9788 1.63466 14.9314 1.63253 14.8678 1.63189C14.7404 1.63062 14.5482 1.63522 14.3084 1.66121C13.8274 1.71332 13.1637 1.84971 12.4465 2.18671C11.0451 2.84521 9.32532 4.32187 8.41492 7.74505C8.29911 8.18051 7.85149 8.43972 7.4154 8.32408C6.9794 8.20837 6.71973 7.76172 6.83553 7.32631C7.86302 3.46275 9.89002 1.58465 11.7508 0.710281C12.6647 0.280902 13.511 0.106441 14.1322 0.0391496C14.4434 0.0054413 14.7004 -0.00157619 14.8844 0.000271209C14.9764 0.00119571 15.0505 0.00439714 15.1043 0.00760075C15.1091 0.00788695 15.1138 0.00858984 15.1183 0.00887545C15.123 0.00857983 15.1277 0.00789706 15.1327 0.00760075C15.1865 0.00439311 15.2606 0.00119727 15.3526 0.000271209ZM17.6612 19.0322V4.96747C17.6613 4.51698 18.027 4.15166 18.4782 4.15166C18.9293 4.1517 19.2951 4.517 19.2952 4.96747V19.0322C19.2951 19.4827 18.9293 19.848 18.4782 19.848C18.027 19.848 17.6612 19.4828 17.6612 19.0322ZM3.06879 8.47226C3.42791 8.19962 3.9404 8.26926 4.21352 8.62778C4.48663 8.98643 4.41695 9.49847 4.05779 9.77119L2.19692 11.1842H11.5108C11.962 11.1842 12.3278 11.5494 12.3278 12C12.3278 12.4505 11.962 12.8158 11.5108 12.8158H2.19341L4.05715 14.2282C4.41658 14.5005 4.48692 15.0124 4.21416 15.3713C3.94142 15.7302 3.42885 15.8004 3.06943 15.5281L0.954849 13.9258L0.953572 13.9248C0.657169 13.6992 0.416896 13.4081 0.251478 13.0746C0.0860541 12.741 1.22714e-05 12.3737 0 12.0016C0 11.6295 0.0860536 11.2622 0.251478 10.9286C0.416893 10.595 0.657156 10.304 0.953572 10.0784L0.95421 10.0778L3.06879 8.47226ZM15.0373 1.63826C15.038 1.63833 15.0384 1.63857 15.0385 1.63858L15.0354 1.63826H15.0373Z"/></svg>',
+  swap: svgI('<path d="M16 3l4 4l-4 4"/><path d="M10 7h10"/><path d="M8 13l-4 4l4 4"/><path d="M4 17h9"/>'),   // two arrows: switch user
   ask: svgI('<circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c0-3.6 2.9-6.5 6.5-6.5 1.4 0 2.7.4 3.7 1.2"/><path d="M18 14v6M15 17h6"/>'),
   x: svgI('<path d="M6 6l12 12M18 6L6 18"/>'),
+  copy: svgI('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>'),
   back: '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M7.96519 0.00464906C7.97907 0.0052505 7.99116 0.00601461 8.00131 0.00656111C8.01145 0.00603131 8.02355 0.00522804 8.03743 0.00464906C8.08128 0.00281961 8.14352 0.00108935 8.22196 0.000612498C8.37882 -0.000340105 8.60134 0.00401786 8.87251 0.0254692C9.41354 0.0682712 10.1561 0.179041 10.9614 0.45207C12.5804 1.00103 14.4643 2.21416 15.4376 4.83046L15.4384 4.8328C16.1872 6.87471 16.1872 9.12531 15.4384 11.1672L15.4376 11.1693C14.4644 13.7889 12.5805 15.0023 10.9611 15.5505C10.1558 15.8231 9.41298 15.9331 8.87189 15.9754C8.60069 15.9966 8.37821 16.001 8.22134 15.9998C8.14288 15.9993 8.08067 15.9973 8.0368 15.9954C8.02302 15.9948 8.011 15.994 8.00089 15.9935C7.99078 15.994 7.97877 15.9948 7.96498 15.9954C7.92111 15.9973 7.85891 15.9993 7.78045 15.9998C7.62351 16.001 7.40079 15.9966 7.12948 15.9754C6.58824 15.9331 5.84549 15.8231 5.04001 15.5505C3.42032 15.0023 1.53611 13.789 0.564028 11.1691L0.563406 11.1679C-0.187809 9.12604 -0.187795 6.8742 0.563406 4.83237L0.564028 4.83089C1.5361 2.21002 3.42022 0.996606 5.04001 0.448671C5.84557 0.176171 6.58841 0.0662783 7.12969 0.0241945C7.40101 0.00310091 7.62371 -0.00100676 7.78065 0.000187597C7.85911 0.00078569 7.92132 0.00274873 7.96519 0.00464906ZM7.77277 1.08793C7.6417 1.08694 7.44873 1.09042 7.21023 1.10897C6.73189 1.14616 6.07771 1.24321 5.37359 1.48139C3.97428 1.95474 2.3885 2.97735 1.55791 5.21542L1.55812 5.21564C0.897802 7.01039 0.897813 8.98963 1.55812 10.7844H1.55791C2.38845 13.0215 3.97412 14.0441 5.37359 14.5178C6.07778 14.7561 6.73207 14.8535 7.21044 14.8908C7.44887 14.9095 7.6417 14.913 7.77277 14.9121C7.83825 14.9116 7.8883 14.9101 7.92056 14.9087C7.93665 14.908 7.94842 14.9074 7.95543 14.907C7.95886 14.9068 7.96115 14.9064 7.96228 14.9064C7.98771 14.9045 8.01325 14.9045 8.03867 14.9064C8.03867 14.9064 8.0389 14.9063 8.03929 14.9064L8.03971 14.9066H8.0395C8.04064 14.9066 8.04307 14.9068 8.04656 14.907C8.05358 14.9074 8.06522 14.908 8.08123 14.9087C8.11346 14.9101 8.16337 14.9116 8.22881 14.9121C8.35982 14.913 8.55272 14.9095 8.79114 14.8908C9.26932 14.8535 9.92336 14.7561 10.6274 14.5178C12.0265 14.0441 13.6121 13.0215 14.4437 10.7844C15.1016 8.98988 15.1018 7.01218 14.4443 5.21755L14.4049 5.11366C13.5635 2.9507 12.0051 1.9518 10.6272 1.48458C9.923 1.24583 9.26876 1.14786 8.79052 1.11003C8.55208 1.09117 8.35922 1.08735 8.22819 1.08815C8.16275 1.08855 8.11284 1.0902 8.0806 1.09155C8.06452 1.09222 8.05274 1.09284 8.04573 1.09325C8.04233 1.09344 8.04002 1.09338 8.03888 1.09346C8.01324 1.09534 7.9875 1.0956 7.96187 1.09367V1.09346C7.96067 1.09338 7.95844 1.09344 7.95523 1.09325C7.94821 1.09283 7.93644 1.09203 7.92035 1.09133C7.88812 1.08994 7.8382 1.08843 7.77277 1.08793ZM5.77733 8.13492C5.77733 7.73401 5.8674 7.33851 6.04053 6.97897C6.2137 6.61937 6.46535 6.30538 6.77598 6.06119L6.7766 6.06055L8.80858 4.46823C9.04159 4.28562 9.37515 4.33087 9.55357 4.56936C9.73199 4.80785 9.68778 5.14924 9.45476 5.33185L7.42258 6.92437L7.42238 6.92416C7.24129 7.0667 7.09471 7.25005 6.99373 7.45975C6.89259 7.66978 6.84013 7.90084 6.84012 8.13492C6.84012 8.36899 6.89259 8.60004 6.99373 8.81009C7.09469 9.01975 7.24134 9.20293 7.42238 9.34546L9.45435 10.9357C9.68748 11.1181 9.73204 11.4595 9.55378 11.6981C9.37551 11.9367 9.04211 11.9821 8.80899 11.7997L6.77681 10.2095L6.77598 10.2089C6.46535 9.96467 6.2137 9.65046 6.04053 9.29086C5.86741 8.93133 5.77733 8.53584 5.77733 8.13492Z"/></svg>',
   user: svgI('<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.9 3.1-7 7-7s7 3.1 7 7"/>'),
   edit: svgI('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'),
@@ -2258,13 +2320,29 @@ const navBtns = m => m.items.map(([k,l,i]) => `<button data-act="go" data-v="${k
 function header(){
   const m = navModel();
   return `<header class="top"><div class="bar">
-    ${liveChip()}
+    <div class="bar-l">${S.eid && S.event ? evSwitch() : ''}${liveChip()}</div>
     ${m ? `<nav class="tnav" aria-label="Sections">${navBtns(m)}</nav>` : ''}
     <div class="top-acts">
       <button class="iconbtn" data-act="switch" aria-label="Switch user" title="Switch user">${IC.swap}</button>
       <button class="iconbtn" data-act="menu" aria-haspopup="dialog" aria-label="Open menu" title="Menu">${IC.menu}</button>
     </div>
   </div></header>`;
+}
+/* The event's name in the top bar; tap it to switch events or manage them */
+function evSwitch(){
+  const name = (S.plan && S.plan.name) || S.event.name || 'This event';
+  return `<div class="more evsw"><button class="evsw-btn" data-act="evMenu" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(name)}: switch events"><span class="evsw-name">${esc(name)}</span>${I_CHEV_D}</button><div class="menu-pop evpop" role="menu" hidden>${evMenuItems()}</div></div>`;
+}
+function evMenuItems(){
+  const me = S.uid, all = lsGet('sc-events') || {}, list = [];
+  for(const [id, v] of Object.entries(all)) if(!v.uid || v.uid === me) list.push({id, name: v.name, date: v.date});
+  for(const e of S.myEvents || []) if(!list.some(x => x.id === e.id)) list.push(e);
+  const cur = list.find(e => e.id === S.eid); if(cur) cur.name = (S.plan && S.plan.name) || S.event.name || cur.name;
+  else list.push({id: S.eid, name: (S.plan && S.plan.name) || S.event.name, date: S.event.date});
+  list.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  return `<div class="evpop-h"><button role="menuitem" data-act="goHome">Manage events</button></div>
+    ${list.map(e => e.id === S.eid ? `<button role="menuitem" class="cur" aria-current="true" data-act="evMenuClose">${esc(e.name || 'Untitled event')}${I_CHECK}</button>`
+      : `<button role="menuitem" data-act="openEvent" data-id="${esc(e.id)}">${esc(e.name || 'Untitled event')}</button>`).join('')}`;
 }
 function bottomNav(){
   const m = navModel(); if(!m) return '';
@@ -4009,7 +4087,9 @@ function pageHtml(landing, role, nav){
   else body = renderHelper();
   if(!S.ready) return `<div class="band"><h1 class="band-t">Hello!</h1></div><main class="sheet-main">${body}</main>`;
   if(landing) return rehearseBar() + body;
-  return rehearseBar() + header() + `<main class="sheet-main">${banner()}${body}</main>` + (nav ? bottomNav() : '');
+  // the privacy page, as small print at the bottom of the main pages
+  const foot = S.eid && ['dashboard', 'recipes', 'helpers', 'mine', 'help', 'helper', undefined, null, ''].includes(S.view) && !S.draft ? '<p class="pagefoot"><button class="btn link" data-act="privacy">Privacy</button></p>' : '';
+  return rehearseBar() + header() + `<main class="sheet-main">${banner()}${body}${foot}</main>` + (nav ? bottomNav() : '');
 }
 function crashHtml(){
   return `<main class="sheet-main" data-crash><div class="wrap"><section class="card" role="alert"><h2>This page hit a problem</h2>
@@ -4080,25 +4160,29 @@ function openModal(kind, id){
     const role = effRole(), mm = role === 'host';
     const mi = (act, v, icon, label, sub) => `<button class="menu-item" data-act="${act}" ${v?`data-v="${v}"`:''}><span class="mi-ico">${icon}</span><span><b>${label}</b>${sub?`<span>${sub}</span>`:''}</span></button>`;
     const items = mm ? [
-      mi('go','recipesAdmin',IC.book,'Recipes & ingredients','Add a dish, or edit, review and remove recipes'),
+      mi('go','recipesAdmin',IC.book,'Recipes & ingredients','Edit, review or remove recipes'),
+      ...(S.eid && S.hostUser ? [mi('openInvite','',IC.people,'Invite people','Share a link for helpers or add a co-host')] : []),
       mi('go','schedule',IC.cal,'Schedule','Drag steps to new times'),
-      mi('go','dinner',IC.clock,'Dinner time', S.eid ? 'Event name, date and time, or rehearse the day' : 'Change the date or time, or rehearse the day'),
+      mi('go','dinner',IC.clock,'Dinner time','Change your goal'),
       mi('go','kitchen',IC.pot,'Kitchen setup','Oven space, burners and tools'),
-      mi('go','helpers',IC.clip,'Helper jobs','Progress, who does what, and new jobs'),
-      mi('askReset','',IC.trash,'Clear all progress','Uncheck everything for everyone'),
-      ...(S.eid && S.hostUser ? [mi('openInvite','',IC.people,'Invite people','A link for helpers and dish owners'), mi('openCohosts','',IC.user,'Co-hosts', isOwner() ? 'Run this event with someone else' : 'Who runs this event')] : []),
-      ...(S.eid && isGoogle() ? [mi('makeAgain','',IC.replay,'Make this again','A new event with these dishes and steps')] : []),
-      ...(S.eid && isOwner() ? [mi('askDeleteEvent','',IC.trash,'Delete this event','For everyone. It can\'t be undone')] : [])
+      mi('go','helpers',IC.clip,'Helper jobs','Progress and who does what'),
+      mi('askReset','',IC.trash,'Clear all progress','Uncheck everything for everyone')
     ].join('') : role === 'owner' ? '' : [mi('go','addDish',IC.plus2,'Add a dish','Paste a recipe or add a photo')].join('');
+    const lower = [S.eid ? mi('goHome','',IC.home,'All events', isGoogle() ? 'View, manage and create events' : 'Your other events') : '',
+      S.eid && !S.hostUser ? mi('askLeave','',IC.out,'Leave this event','Takes your name off the plan') : ''].join('');
+    const evName = S.eid ? (S.plan && S.plan.name) || (S.event && S.event.name) || '' : '';
     // Only while rehearsing (on any role): a switch at the top to get back to real time
     const rh = S.pretend ? `<div class="rh-row"><div><b id="rh-sw-l">Rehearse</b><span>Pretend time <span class="rh-time">${esc(fmtDT(now()))}</span>. Only this device sees it.</span></div><button class="sw" role="switch" aria-checked="true" aria-labelledby="rh-sw-l" data-act="realtime"></button></div>` : '';
-    m.innerHTML = `<div class="scrim drawer" data-act="scrim"><div class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="dlg-h">
-      <div class="drawer-me"><div class="avatar" aria-hidden="true">${esc((S.me && S.me.name || '?').slice(0,1).toUpperCase())}</div><div><b id="dlg-h">${esc(S.me ? S.me.name : 'Menu')}</b><span>${mm ? 'Host' : role === 'owner' ? 'Dish owner' : 'Helper'}</span></div><button class="drawer-close" data-act="close" aria-label="Close menu">×</button></div>
-      ${rh}${items ? `<div class="menu">${items}</div>` : ''}
-      <div class="menu menu-foot">${mi('switch','',IC.swap,'Switch user','Sign in as someone else on this device')}${S.eid && !S.hostUser ? mi('askLeave','',IC.out,'Leave this event','Takes your name off the plan') : ''}${S.eid ? mi('goHome','',IC.home,'All events','Your other events, or start a new one') : ''}${S.eid ? mi('privacy','',IC.book,'Privacy','What Sous Crew keeps and who sees it') : ''}${isGoogle() ? mi('signOut','',IC.out,'Sign out', esc(AUTH.user.email || '')) : ''}</div>
-      <p class="sub" style="margin:0;color:var(--cream);opacity:.8">${esc(APP_VERSION)}</p>
+    m.innerHTML = `<div class="scrim drawer" data-act="scrim"><div class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="dlg-h" tabindex="-1">
+      <div class="drawer-top"><span class="grabber" aria-hidden="true"></span><button class="drawer-close" data-act="close" aria-label="Close menu">${IC.x}</button></div>
+      <div class="drawer-me"><div class="avatar" aria-hidden="true">${esc((S.me && S.me.name || '?').slice(0,1).toUpperCase())}</div><div><b id="dlg-h">${esc(S.me ? S.me.name : 'Menu')}</b><span>${mm ? 'Host' : role === 'owner' ? 'Dish owner' : 'Helper'}</span></div>
+        <button class="drawer-switch" data-act="switch"><span class="ds-ico" aria-hidden="true">${IC.swap}</span>Switch user</button></div>
+      ${rh}
+      ${items ? `<div class="menu-sec">${evName ? `<p class="menu-lbl">${esc(evName)}</p>` : ''}<div class="menu">${items}</div></div>` : ''}
+      ${lower ? `<div class="menu menu-foot">${lower}</div>` : ''}
+      <div class="drawer-end">${isGoogle() ? `<button class="btn link" data-act="signOut">Sign out</button>` : '<span></span>'}<span class="drawer-ver">${esc(APP_VERSION)}</span></div>
     </div></div>`;
-    const f = m.querySelector('.menu-item'); if(f) f.focus();
+    m.querySelector('.drawer-panel').focus();   // into the menu, without lighting up its first item
     return;
   } else if(kind === 'taskTime'){
     S.ttId = id;
@@ -4128,8 +4212,7 @@ function openModal(kind, id){
   } else if(kind === 'newJob'){ inner = newJobModalHtml(id);
   } else if(kind === 'newEvent'){ inner = newEventModalHtml(id);
   } else if(kind === 'invite'){ inner = inviteModalHtml(null);
-  } else if(kind === 'cohosts'){ inner = cohostModalHtml();
-  } else if(kind === 'deleteEvent'){ inner = confirmModalHtml(`Delete ${(S.event && S.event.name) || 'this event'}?`, 'This deletes the plan, the recipes, everyone\'s progress and names, and the invite link, for everyone. It can\'t be undone.', 'deleteEvent', 'Delete event');
+  } else if(kind === 'deleteEvent'){ const ev = eventById(id); inner = confirmModalHtml(`Delete ${(ev && ev.name) || 'this event'}?`, 'This deletes the plan, the recipes, everyone\'s progress and names, and the invite link, for everyone. It can\'t be undone.', 'deleteEvent', 'Delete event', id);
   } else if(kind === 'leaveEvent'){ inner = confirmModalHtml(`Leave ${(S.event && S.event.name) || 'this event'}?`, 'Your name comes off the plan. Steps you finished stay finished. To come back, you\'ll need the invite link again.', 'leaveEvent', 'Leave event');
   } else if(kind === 'chatNew'){
     inner = `<h2 id="dlg-h">Start a new chat?</h2><p style="margin:0">This clears the conversation. Your plan stays as it is${S.draft && S.draft.kind === 'chat' && dirty() ? ', and changes you haven\'t applied are dropped' : ''}.</p>
@@ -4765,9 +4848,12 @@ function eventDateText(date){
   const [y, m, d] = date.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString('en-US', {timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric'});
 }
-function eventRow(e, sub){
-  return `<button class="evrow" data-act="openEvent" data-id="${esc(e.id)}"><span class="evrow-t"><b>${esc(e.name || 'Untitled event')}</b><span>${esc([eventDateText(e.date), sub].filter(Boolean).join(' · '))}</span></span>${I_CHEV_R}</button>`;
+function eventRow(e, sub, acts){
+  const row = `<button class="evrow" data-act="openEvent" data-id="${esc(e.id)}"><span class="evrow-t"><b>${esc(e.name || 'Untitled event')}</b><span>${esc([eventDateText(e.date), sub].filter(Boolean).join(' · '))}</span></span>${I_CHEV_R}</button>`;
+  return acts && acts.length ? `<div class="evrow-wrap">${row}${moreMenu(acts, e.id)}</div>` : row;
 }
+/* Hosts can clone an event they host; only its owner can delete it */
+const hostedActs = (e, uid) => [['ghost', 'cloneEvent', 'Clone', IC.copy], ...(e.owner === uid ? [['ghost', 'askDeleteEvent', 'Delete', IC.trash]] : [])];
 function bandHtml(title, small){ return `<div class="band"><span class="app-name">${esc(small || 'Sous Crew')}</span><h1 class="band-t">${esc(title)}</h1></div>`; }
 function renderHome(){
   const H = S.home || {loading: true}, g = isGoogle(), uid = AUTH.user && AUTH.user.uid;
@@ -4783,7 +4869,7 @@ function renderHome(){
     <div class="btns"><button class="btn primary" data-act="migrateLegacy">Move it into my account</button><button class="btn ghost" data-act="hideLegacy">Not now</button></div></section>`);
   if(g) cards.push(`<section class="card"><div class="card-h"><h2>Your events</h2><button class="btn small secondary" data-act="newEvent">${IC.plus2}New event</button></div>
     ${H.err ? '<p class="formerr" role="alert">Couldn\'t load your events. Check your connection and reload.</p>' : ''}
-    ${H.hosted.length ? `<div class="evlist">${H.hosted.map(e => eventRow(e, e.owner === uid ? 'Host' : 'Co-host')).join('')}</div>` : H.err ? '' : '<p class="sub" style="margin:0">No events yet. Start one for your next big meal.</p>'}</section>`);
+    ${H.hosted.length ? `<div class="evlist">${H.hosted.map(e => eventRow(e, e.owner === uid ? 'Host' : 'Co-host', hostedActs(e, uid))).join('')}</div>` : H.err ? '' : '<p class="sub" style="margin:0">No events yet. Start one for your next big meal.</p>'}</section>`);
   if(H.joined.length) cards.push(`<section class="card"><h2>Events you've joined</h2><div class="evlist">${H.joined.map(e => eventRow(e, e.host ? 'Host' : '')).join('')}</div></section>`);
   cards.push(`<p class="sub signed-in">${g ? `Signed in as ${esc(AUTH.user.email || AUTH.user.displayName || 'you')} · <button class="btn link" data-act="signOut">Sign out</button> · ` : ''}<button class="btn link" data-act="privacy">Privacy</button></p>`);
   return bandHtml(g ? 'Hi, ' + (firstName(AUTH.user.displayName) || 'there') : 'Sous Crew') + `<main class="sheet-main"><div class="wrap home">${cards.join('')}</div></main>`;
@@ -4831,20 +4917,20 @@ function blankPlan(date, dinner){
 /* New event dialog. From an event's menu ("Make this again") it starts from that event's dishes and steps. */
 function newEventModalHtml(fromId){
   const d = new Date(Date.now() + 7 * 864e5), def = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-  const from = S.eid && fromId === S.eid ? S.event : null;
-  return `<h2 id="dlg-h">${from ? 'Make this again' : 'New event'}</h2>
+  const from = fromId && S.cloneFrom && S.cloneFrom.id === fromId ? S.cloneFrom : null;
+  return `<h2 id="dlg-h">${from ? 'Clone ' + esc(from.name || 'this event') : 'New event'}</h2>
     ${from ? `<input type="hidden" id="ne-from" value="${esc(fromId)}">` : ''}
     <label class="field">Name<input id="ne-name" type="text" maxlength="60" placeholder="Christmas dinner" autocomplete="off" value="${esc(from ? againName(from.name) : '')}"></label>
-    <div class="fgrid"><label class="field">Dinner date<input id="ne-date" type="date" value="${def}" aria-describedby="ne-when"></label><label class="field">Dinner time<input id="ne-time" type="time" value="${esc(from ? S.plan.dinner : '18:00')}" aria-describedby="ne-when"></label></div>
+    <div class="fgrid"><label class="field">Dinner date<input id="ne-date" type="date" value="${def}" aria-describedby="ne-when"></label><label class="field">Dinner time<input id="ne-time" type="time" value="${esc(from ? from.dinner : '18:00')}" aria-describedby="ne-when"></label></div>
     <p class="sub" style="margin:0" id="ne-when">Pick the day the food should be on the table, not the day you start cooking. Sous Crew plans any prep for the days before. You can change the date and time any time.</p>
     <fieldset class="ne-help" aria-describedby="ne-help-n"><legend>Will anyone help you cook?</legend>
-      <label class="check-field"><input type="radio" name="ne-helpers" value="yes" ${from && S.plan.helpers === false ? '' : 'checked'}> Yes, I'll have helpers</label>
-      <label class="check-field"><input type="radio" name="ne-helpers" value="no" ${from && S.plan.helpers === false ? 'checked' : ''}> No, I'm cooking on my own</label>
+      <label class="check-field"><input type="radio" name="ne-helpers" value="yes" ${from && from.helpers === false ? '' : 'checked'}> Yes, I'll have helpers</label>
+      <label class="check-field"><input type="radio" name="ne-helpers" value="no" ${from && from.helpers === false ? 'checked' : ''}> No, I'm cooking on my own</label>
     </fieldset>
     <p class="sub" style="margin:0" id="ne-help-n">You can change this later in Dinner time.</p>
-    ${from ? '<p class="sub" style="margin:0">Nobody\'s progress, names or chat come along. Check the kitchen if you\'re cooking somewhere else.</p>' : ''}
+    ${from ? '<p class="sub" style="margin:0">The dishes, steps and kitchen come along. Nobody\'s progress, names or chat do. Check the kitchen if you\'re cooking somewhere else.</p>' : ''}
     <p class="formerr" id="ne-err" role="alert"></p>
-    <div class="btns"><button class="btn primary" data-act="createEvent">Create event</button><button class="btn ghost" data-act="close">Cancel</button></div>`;
+    <div class="btns"><button class="btn primary" data-act="createEvent">${from ? 'Clone event' : 'Create event'}</button><button class="btn ghost" data-act="close">Cancel</button></div>`;
 }
 async function createEvent(btn){
   const v = id => (document.getElementById(id) || {}).value || '', err = document.getElementById('ne-err');
@@ -4951,20 +5037,27 @@ async function inviteLink(){
   S.inviteToken = token;
   return siteUrl() + '#/join/' + S.eid + '/' + token;
 }
-function inviteModalHtml(link, err){
+/* Invite people: the link for helpers and dish owners, and (for hosts) co-hosts, who sign in with Google */
+function inviteModalHtml(link, err, chErr){
   const body = err ? `<p class="formerr" role="alert">${esc(err)}</p>`
     : !link ? '<p class="sub">Making your link…</p>'
     : `<div class="linkbox"><input id="inv-link" type="text" readonly value="${esc(link)}" aria-label="Invite link"><button class="btn primary" data-act="copyInvite">Copy link</button></div>`;
   return `<div class="card-h dlg-h"><h2 id="dlg-h">Invite people</h2>${xClose()}</div>
-    <p style="margin:0">Send this link to your helpers and dish owners. They open it, type their name, and they're in. No account needed.</p>
-    ${body}
-    <p class="sub" style="margin:0">Anyone with the link can join and change the plan, so share it only with people you're cooking with.</p>`;
+    <section class="inv-sec" aria-labelledby="inv-h"><h3 id="inv-h">Helpers and dish owners</h3>
+      <p style="margin:0">Send them this link. They open it, type their name, and they're in. No account needed.</p>
+      ${body}
+      <p class="sub" style="margin:0">Anyone with the link can join and change the plan, so share it only with people you're cooking with.</p></section>
+    ${S.eid && S.hostUser ? cohostHtml(chErr) : ''}`;
 }
 async function openInviteModal(){
-  const show = (link, err) => { const dlg = document.querySelector('.dialog[data-kind="invite"]'); if(dlg) dlg.innerHTML = inviteModalHtml(link, err); };
+  S.inviteLink = null;
   openModal('invite');
-  try{ show(await inviteLink()); }
-  catch(e){ show(null, 'Couldn\'t make the link. Check your connection and try again.'); }
+  try{ S.inviteLink = await inviteLink(); refreshInvite(); }
+  catch(e){ refreshInvite(null, 'Couldn\'t make the link. Check your connection and try again.'); }
+}
+function refreshInvite(chErr, err){
+  const dlg = document.querySelector('.dialog[data-kind="invite"]');
+  if(dlg){ const keep = document.activeElement && document.activeElement.id; dlg.innerHTML = inviteModalHtml(S.inviteLink, err, chErr); const f = keep && document.getElementById(keep); if(f) f.focus(); }
 }
 async function copyInvite(){
   const el = document.getElementById('inv-link'); if(!el) return;
@@ -4981,20 +5074,21 @@ function hostName(uid){
   const p = Object.entries(S.people).find(([k, x]) => k.startsWith(uid + '-') && roleOf(x) === 'host');
   return p ? p[1].name : 'A co-host who hasn\'t opened the event yet';
 }
-function cohostModalHtml(err){
+function cohostHtml(err){
   const ev = S.event || {}, own = isOwner();
   const hosts = (ev.hostIds || []).map(uid => `<div class="evrow static"><span class="evrow-t"><b>${esc(hostName(uid))}</b><span>${uid === ev.owner ? 'Owner' : 'Co-host'}</span></span>${own && uid !== ev.owner ? `<button class="btn small ghost" data-act="removeCohost" data-id="${esc(uid)}">Remove</button>` : ''}</div>`).join('');
   const pending = (ev.cohostEmails || []).map(em => `<div class="evrow static"><span class="evrow-t"><b>${esc(em)}</b><span>Invited · waiting for them to sign in</span></span>${own ? `<button class="btn small ghost" data-act="cancelCohost" data-v="${esc(em)}">Cancel</button>` : ''}</div>`).join('');
-  return `<div class="card-h dlg-h"><h2 id="dlg-h">Co-hosts</h2>${xClose()}</div>
+  return `<section class="inv-sec" aria-labelledby="ch-h"><h3 id="ch-h">Co-hosts</h3>
     <p style="margin:0">Co-hosts run the event with you: every dish, the schedule and the Assistant. They sign in with Google.</p>
     <div class="evlist">${hosts}${pending}</div>
     ${own ? `<label class="field">Their Google email<input id="ch-email" type="email" autocomplete="off" placeholder="name@gmail.com"></label>
       <p class="formerr" id="ch-err" role="alert">${esc(err || '')}</p>
-      <div class="btns"><button class="btn primary" data-act="addCohost">Invite co-host</button></div>
-      <p class="sub" style="margin:0">Then send them ${esc(siteUrl())}. When they sign in with that email, the invitation is waiting on their home page.</p>`
-      : `<div class="btns"><button class="btn ghost" data-act="leaveCohost">Stop co-hosting this event</button></div>`}`;
+      <div class="btns"><button class="btn secondary" data-act="addCohost">Invite co-host</button></div>
+      <p class="sub" style="margin:0">Then send them ${esc(siteUrl())}. When they sign in with that email, the invitation is waiting on their events page.</p>`
+      : `<div class="btns"><button class="btn ghost" data-act="leaveCohost">Stop co-hosting this event</button></div>`}
+  </section>`;
 }
-function showCohosts(err){ const dlg = document.querySelector('.dialog[data-kind="cohosts"]'); if(dlg) dlg.innerHTML = cohostModalHtml(err); else openModal('cohosts'); }
+function showCohosts(err){ if(document.querySelector('.dialog[data-kind="invite"]')) refreshInvite(err); else { openInviteModal(); } }
 async function saveEvent(next, okMsg){
   try{ await rootDb.doc('events/' + S.eid).set(next); S.event = next; showCohosts(); if(okMsg) toast(okMsg); return true; }
   catch(e){ showCohosts('Couldn\'t save that. Check your connection and try again.'); return false; }
@@ -5111,7 +5205,28 @@ function addFromLib(i){
   if(c.missing.length) toast(`This kitchen doesn't list ${c.missing.join(', ')}. If you have ${c.missing.length > 1 ? 'them' : 'it'}, add ${c.missing.length > 1 ? 'them' : 'it'} in Kitchen setup.`);
 }
 
-/* ---- make this again: a new event from an earlier one's plan, with no progress, people or chat */
+/* ---- clone: a new event from an earlier one's plan, with no progress, people or chat */
+function eventById(id){
+  if(!id || id === S.eid) return S.event ? Object.assign({id: S.eid}, S.event, S.plan && S.plan.name ? {name: S.plan.name} : {}) : null;
+  const H = S.home || {};
+  return [...(H.hosted || []), ...(H.joined || [])].find(e => e.id === id) || null;
+}
+/* Events this host runs, for the switcher in the top bar (it also lists events opened on this device) */
+async function loadMyEvents(){
+  if(S.myEvents || !isGoogle() || !S.uid) return;
+  try{ S.myEvents = (await rootDb.where('events', 'hostIds', 'array-contains', S.uid)).filter(d => d.exists && d.data()).map(d => ({id: d.id, name: d.data().name, date: d.data().date})); }
+  catch(e){ S.myEvents = []; }
+  const pop = document.querySelector('.evpop'); if(pop && !pop.hidden) pop.innerHTML = evMenuItems();
+}
+async function openCloneModal(id){
+  const ev = eventById(id) || {};
+  closeMenus();
+  try{
+    const s = await rootDb.doc(`events/${id}/plan/current`).get(), p = s.exists ? s.data().plan : null;
+    S.cloneFrom = {id, name: ev.name || (p && p.name) || '', dinner: (p && p.dinner) || '18:00', helpers: p ? p.helpers : undefined};
+  }catch(e){ toast('Couldn\'t open that event. Check your connection and try again.'); return; }
+  openModal('newEvent', id);
+}
 function againName(name){ const y = /\b(20\d\d)\b/.exec(name || ''); return y ? name.replace(y[1], String(+y[1] + 1)) : (name ? name + ' (again)' : ''); }
 async function planForCopy(eid, date, dinner){
   const s = await rootDb.doc(`events/${eid}/plan/current`).get();
@@ -5149,9 +5264,9 @@ async function leaveEventData(eid, uid){
   await rootDb.doc(`events/${eid}/members/${uid}`).delete();
 }
 function forgetEvent(eid){ const all = lsGet('sc-events') || {}; delete all[eid]; lsSet('sc-events', all); lsSet('sc-me:' + eid, null); }
-function confirmModalHtml(h, p, act, label){
+function confirmModalHtml(h, p, act, label, id){
   return `<h2 id="dlg-h">${esc(h)}</h2><p style="margin:0">${p}</p><p class="formerr" id="cf-err" role="alert"></p>
-    <div class="btns"><button class="btn primary danger" data-act="${act}">${esc(label)}</button><button class="btn ghost" data-act="close" data-autofocus>Cancel</button></div>`;
+    <div class="btns"><button class="btn primary danger" data-act="${act}"${id ? ` data-id="${esc(id)}"` : ''}>${esc(label)}</button><button class="btn ghost" data-act="close" data-autofocus>Cancel</button></div>`;
 }
 async function busy(btn, work, failMsg){
   btn.disabled = true; const err = document.getElementById('cf-err');
@@ -5173,13 +5288,12 @@ const ACCOUNT_ACTS = {
   copyInvite: () => copyInvite(),
   hideSetup: () => setupDone('hidden'),
   addFromLib: el => addFromLib(el.dataset.v),
-  makeAgain: () => { closeModal(); openModal('newEvent', S.eid); },
   privacy: () => goRoute('#/privacy'),
-  askDeleteEvent: () => { closeModal(); openModal('deleteEvent'); },
-  deleteEvent: el => busy(el, async () => { await deleteEventData(S.eid); forgetEvent(S.eid); goRoute('#/'); }, 'Couldn\'t delete everything. Check your connection and try again.'),
+  cloneEvent: el => openCloneModal(el.dataset.id),
+  askDeleteEvent: el => { closeModal(); openModal('deleteEvent', el.dataset.id); },
+  deleteEvent: el => busy(el, async () => { const id = el.dataset.id; await deleteEventData(id); forgetEvent(id); closeModal(); if(S.eid === id) goRoute('#/'); else { toast('Event deleted.'); openHome(); } }, 'Couldn\'t delete everything. Check your connection and try again.'),
   askLeave: () => { closeModal(); openModal('leaveEvent'); },
   leaveEvent: el => busy(el, async () => { await leaveEventData(S.eid, S.uid); forgetEvent(S.eid); goRoute('#/'); }, 'Couldn\'t leave. Check your connection and try again.'),
-  openCohosts: () => { closeModal(); openModal('cohosts'); },
   addCohost: () => addCohost(),
   cancelCohost: el => saveEvent(Object.assign({}, S.event, {cohostEmails: (S.event.cohostEmails || []).filter(x => x !== el.dataset.v)}), 'Invitation cancelled.'),
   removeCohost: el => saveEvent(Object.assign({}, S.event, {hostIds: (S.event.hostIds || []).filter(x => x !== el.dataset.id)}), 'Removed.'),
@@ -5822,6 +5936,14 @@ function finishJob(jid){
   if(j && jobCounts(j).failed){ db.doc('jobs/' + jid).update({reviewed: true}).catch(() => {}); j.reviewed = true; }
   else dropJob(jid);
 }
+
+/* ---- the event switcher in the top bar */
+ACTS.evMenu = (el, id, v, e) => {
+  const pop = el.nextElementSibling, opening = pop.hidden;
+  closeMenus();
+  if(opening){ pop.innerHTML = evMenuItems(); pop.hidden = false; el.setAttribute('aria-expanded', 'true'); if(e && e.detail === 0){ const f = pop.querySelector('[role=menuitem]'); if(f) f.focus(); } loadMyEvents(); }
+};
+ACTS.evMenuClose = () => closeMenus();
 /* ============ START ============ */
 boot();
 
