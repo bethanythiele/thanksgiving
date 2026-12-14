@@ -81,8 +81,11 @@ def check(name, fn, browser, mobile=True):
         if errors: raise AssertionError('JavaScript errors: ' + '; '.join(errors[:3]))
         results.append((name, True, ''))
     except Exception as e:
-        page.screenshot(path=str(ROOT / 'e2e' / f'fail-{name}.png'))
-        results.append((name, False, str(e)[:600]))
+        try:
+            page.screenshot(path=str(ROOT / 'e2e' / f'fail-{name}.png'))
+        except Exception:
+            pass   # the page may be mid-reload; the error below is what matters
+        results.append((name, False, str(e)[:600] + (' | JS errors: ' + '; '.join(errors[:3]) if errors else '')))
     finally:
         ctx.close()
 

@@ -31,15 +31,22 @@ FEATURES = f'https://firestore.googleapis.com/v1/projects/{PROJECT}/databases/(d
 
 
 def call(method, url, body=None, ok404=False):
-    req = urllib.request.Request(url, method=method, data=json.dumps(body).encode() if body is not None else None,
-                                 headers={'Authorization': f'Bearer {TOKEN}', 'Content-Type': 'application/json'})
-    try:
-        with urllib.request.urlopen(req) as r:
-            return json.load(r)
-    except urllib.error.HTTPError as e:
-        if ok404 and e.code == 404:
-            return None
-        sys.exit(f'{method} {url.split("?")[0]} failed: {e.code} {e.read().decode()[:1500]}')
+    for attempt in range(20):
+        req = urllib.request.Request(url, method=method, data=json.dumps(body).encode() if body is not None else None,
+                                     headers={'Authorization': f'Bearer {TOKEN}', 'Content-Type': 'application/json'})
+        try:
+            with urllib.request.urlopen(req) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            if ok404 and e.code == 404:
+                return None
+            text = e.read().decode()
+            # a service that was just switched on takes a few minutes to answer
+            if e.code == 403 and 'SERVICE_DISABLED' in text and attempt < 19:
+                print(f'Waiting for {url.split("/")[2]} to come on…')
+                time.sleep(20)
+                continue
+            sys.exit(f'{method} {url.split("?")[0]} failed: {e.code} {text[:1500]}')
 
 
 def output(name, value):
