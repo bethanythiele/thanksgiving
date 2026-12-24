@@ -1,0 +1,14 @@
+
+/* ============ DEMO ============ */
+.demobar{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;padding:8px max(16px, env(safe-area-inset-left));background:var(--ink);color:var(--cream);font-size:var(--fs-caption)}
+.db-tag{font-weight:700;text-transform:uppercase;letter-spacing:.08em;background:var(--yellow);color:var(--ink);border-radius:6px;padding:3px 8px;font-size:var(--fs-micro)}
+.db-note{opacity:.85;margin-right:auto}
+.db-f{display:flex;align-items:center;gap:6px;margin:0;min-width:0}
+.db-l{opacity:.85}
+.demobar select{font:inherit;font-size:var(--fs-caption);font-weight:600;color:var(--ink);background:var(--cream);border:0;border-radius:8px;padding:5px 8px;min-height:32px;min-width:0;max-width:100%;text-overflow:ellipsis}
+.db-reset{font:inherit;font-weight:600;color:var(--cream);background:none;border:1px solid rgba(255,255,255,.5);border-radius:8px;padding:5px 10px;min-height:32px;cursor:pointer}
+.db-reset:hover{background:rgba(255,255,255,.12)}
+#demo-who{min-width:7.5em}
+@media (max-width:699px){ .db-note,.db-l{display:none} .demobar{gap:6px;padding:8px 12px} .db-tag{margin-right:auto} .db-reset{padding:5px 9px;font-size:var(--fs-body)} }
+/* nothing that leads out of the demo */
+.demo [data-act=signOut],.demo [data-act=signIn],.demo [data-act=askDeleteEvent],.demo [data-act=askLeave],.demo .rh-row{display:none !important}

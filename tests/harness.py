@@ -96,7 +96,11 @@ def browser():
     global _pw, _browser
     if _browser is None:
         _pw = sync_playwright().start()
-        _browser = _pw.chromium.launch()
+        try:
+            _browser = _pw.chromium.launch()
+        except Exception:   # no bundled Chromium here: use the installed Chrome
+            import shutil
+            _browser = _pw.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'))
     return _browser
 
 

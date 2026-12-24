@@ -15,6 +15,13 @@ Live at https://bethanythiele.github.io/thanksgiving/
 - Shared data lives in Firebase (Firestore). The Assistant uses Gemini through
   Firebase AI Logic, with App Check (reCAPTCHA Enterprise) proving requests come
   from this site.
+- `demo/index.html` is the portfolio demo, served at `/thanksgiving/demo/`. It's
+  the same app built with `src/demo/`: a pretend database kept in the visitor's
+  browser tab, seeded with Thanksgiving so dinner is always two days from today,
+  a pretend Assistant with prepared answers, and a bar to view as the host, a
+  helper or a dish owner, jump to the day before or dinner day, and reset. It
+  never reaches Firebase or Gemini, and keeps its data apart from the real
+  app's. Also built from `src/`; don't edit it by hand.
 
 ## Accounts, events and who can see what
 
@@ -49,10 +56,10 @@ Live at https://bethanythiele.github.io/thanksgiving/
 
 ## Making a change
 
-    python3 build.py        # rebuild index.html from src/
+    python3 build.py        # rebuild index.html and demo/index.html from src/
     python3 run_tests.py    # check the build is current, then run every test
 
-Commit `src/` and the rebuilt `index.html` together. Every push runs the same
+Commit `src/` and the rebuilt `index.html` and `demo/index.html` together. Every push runs the same
 checks on GitHub (see the Checks tab).
 
 ## Tests
@@ -68,6 +75,9 @@ Firebase (`tests/fake_firebase.js`) and a seeded dinner in progress:
   the old Thanksgiving plan into an event.
 - `test_bulk.py`: adding several dishes, reading them in the background, the
   dashboard card and the review.
+- `test_demo.py`: the portfolio demo stays on track at every moment, switches
+  people, resets, answers with its pretend Assistant, and never reaches Firebase,
+  Gemini or the real app's saved data.
 
 `functions/test.mjs` tests the server's reading with a fake database and a fake
 Gemini (`run_tests.py` runs it too; it needs only Node).
