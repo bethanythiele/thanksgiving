@@ -190,7 +190,10 @@ function addDishFromAI(p, j){
     ingredients: (Array.isArray(j.ingredients) ? j.ingredients : []).map(g => ({g: str(g && g.g) || 'Ingredients', items: arr(g && g.items)})),
     steps: (Array.isArray(j.steps) ? j.steps : []).map(s => ({h: str(s && s.h), x: str(s && s.x)}))};
   const sv = j.serve && typeof j.serve === 'object' ? j.serve : {};
-  if(SERVE_WHEN.includes(sv.when)) p.recipes[k].serve = Object.assign({when: sv.when}, sv.when === 'ahead' && SERVE_AHEAD[sv.ahead] ? {ahead: sv.ahead} : {}, str(sv.why) ? {why: str(sv.why).slice(0, 120)} : {});
+  if(SERVE_WHEN.includes(sv.when)){
+    const s = Object.assign({when: sv.when}, sv.when === 'ahead' && SERVE_AHEAD[sv.ahead] ? {ahead: sv.ahead} : {}, str(sv.why) ? {why: str(sv.why).slice(0, 120)} : {});
+    p.recipes[k].serve = Object.assign({}, s, {ai: clone(s)});   // the Assistant's pick, kept so it can be offered again
+  }
   p.recipeOrder.push(k);
   p.tasks.push(...aiTasks(j.tasks, k, p));
   return k;

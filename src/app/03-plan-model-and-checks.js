@@ -220,7 +220,7 @@ function planIssues(plan){
     if(x.t.optional || !plan.recipes[x.t.r]) continue;
     const sv = serveOf(plan, x.t.r).when, goal = sv === 'ahead' ? dz : serveTarget(plan, x.t.r);
     if(x.e > goal) add('warn', sv === 'hot' || sv === 'ahead' ? `"${x.t.title}" finishes at ${fmtDT(x.e)}, after dinner at ${fmtTime(dz)}.`
-      : `"${x.t.title}" finishes at ${fmtDT(x.e)}, after ${recipeOf(plan, x.t.r).short} is meant to be served at ${fmtTime(goal)}.`, [x.t.id]);
+      : `"${x.t.title}" finishes at ${fmtDT(x.e)}, after ${recipeOf(plan, x.t.r).short} is meant to be ${sv === 'at' ? 'ready' : 'served'} at ${dayOf(goal) === 0 ? fmtTime(goal) : fmtDT(goal)}.`, [x.t.id]);
   }
   for(const t of plan.tasks.filter(t => t.who === 'h')){
     const d = dueOf(plan, t), f = t.from ? at(...t.from) : null;
@@ -234,12 +234,21 @@ function planIssues(plan){
      ahead   made ahead: a couple of hours before, that morning, the day before, or 2 days before
      before  before dinner, for drinks and snacks while people arrive (plan.serveTimes.before minutes ahead)
      after   after dinner, for dessert (plan.serveTimes.after minutes later)
-   The Assistant guesses it when it reads a dish; the host can change it. */
+     at      a time the cook picked: at: [day, 'HH:MM']
+   The Assistant guesses it when it reads a dish (kept in serve.ai, so its pick can be offered again); the host can
+   change it. */
 const SERVE_WHEN = ['hot', 'ahead', 'before', 'after'];
+const serveAhead = a => SERVE_AHEAD[a] ? a : 'morning';
+function serveAt(v){
+  if(!Array.isArray(v) || !/^\d{1,2}:\d{2}$/.test(String(v[1])) || !isFinite(Number(v[0]))) return null;
+  const [h, m] = String(v[1]).split(':').map(Number); if(h > 23 || m > 59) return null;
+  return [Math.max(-MAX_PREP_DAYS, Math.min(0, Math.round(Number(v[0])))), pad2(h) + ':' + pad2(m)];
+}
 const SERVE_AHEAD = {hours: 'A couple of hours', morning: 'That morning', day: 'The day before', days2: '2 days before'};
 function serveOf(plan, rk){
-  const s = (plan.recipes[rk] && plan.recipes[rk].serve) || {};
-  return {when: SERVE_WHEN.includes(s.when) ? s.when : 'hot', ahead: SERVE_AHEAD[s.ahead] ? s.ahead : 'morning', why: str(s.why)};
+  const s = (plan.recipes[rk] && plan.recipes[rk].serve) || {}, atv = s.when === 'at' ? serveAt(s.at) : null;
+  const ai = s.ai && SERVE_WHEN.includes(s.ai.when) ? {when: s.ai.when, ahead: serveAhead(s.ai.ahead), why: str(s.ai.why)} : null;
+  return {when: atv ? 'at' : SERVE_WHEN.includes(s.when) ? s.when : 'hot', ahead: serveAhead(s.ahead), why: str(s.why), at: atv, ai};
 }
 function serveTimes(plan){
   const st = plan.serveTimes || {}, n = (v, d, hi) => { const x = Math.round(Number(v)); return isFinite(x) && x >= 0 ? Math.min(x, hi) : d; };
@@ -249,6 +258,7 @@ function serveTarget(plan, rk){
   const s = serveOf(plan, rk), dz = dinnerAt(plan), st = serveTimes(plan);
   if(s.when === 'before') return dz - st.before * 60000;
   if(s.when === 'after') return dz + st.after * 60000;
+  if(s.when === 'at') return at(s.at[0], s.at[1]);
   if(s.when === 'ahead') return Math.min(dz, s.ahead === 'hours' ? dz - 2 * 3600000 : s.ahead === 'morning' ? at(0, '12:00') : s.ahead === 'day' ? at(-1, '20:00') : at(-2, '20:00'));
   return dz;
 }
@@ -312,7 +322,7 @@ function fitDishes(plan, rks){
   const gap = (p, k) => p.rest != null ? p.rest * 60000 : p.wait ? Math.max(0, Math.min(36 * 3600000, first[k.id] - (first[p.id] + len(p) * 60000))) : 0;
   const set = plan.tasks.filter(t => !ids.has(t.id) && t.who === 'mm' && !t.final).map(t => ({t, s: sched(plan, t), e: endOf(plan, t)}));
   const place = (t, ms) => { t.day = dayOf(ms); t.t = hm(ms); };
-  const rank = {hot: 0, before: 1, after: 2, ahead: 3};
+  const rank = {hot: 0, at: 1, before: 1, after: 2, ahead: 3};
   const dishes = [...want].filter(rk => mine.some(t => t.r === rk))
     .sort((a, b) => rank[serveOf(plan, a).when] - rank[serveOf(plan, b).when] || mine.filter(t => t.r === b).length - mine.filter(t => t.r === a).length);
   for(const rk of dishes){
@@ -361,8 +371,13 @@ function setServe(plan, rk, serve){
   const r = plan.recipes[rk]; if(!r) return;
   const before = serveTarget(plan, rk);
   const was = serveOf(plan, rk), next = Object.assign({}, was, serve);
-  // the Assistant's reason goes once the host picks something else
-  r.serve = Object.assign({when: next.when}, next.when === 'ahead' ? {ahead: next.ahead} : {}, serve.why ? {why: serve.why} : next.when === was.when && next.ahead === was.ahead && was.why ? {why: was.why} : {});
+  if(next.when === 'at' && !(next.at = serveAt(next.at))) return;
+  const same = next.when === was.when && (next.when !== 'ahead' || next.ahead === was.ahead) && (next.when !== 'at' || String(next.at) === String(was.at));
+  // the Assistant's pick stays on file; its reason shows only while it's the pick
+  const ai = was.ai || (was.why && was.when !== 'at' ? {when: was.when, ahead: was.ahead, why: was.why} : null);
+  r.serve = Object.assign({when: next.when}, next.when === 'ahead' ? {ahead: next.ahead} : {}, next.when === 'at' ? {at: next.at} : {},
+    serve.why ? {why: serve.why} : same && was.why ? {why: was.why} : {},
+    ai ? {ai: Object.assign({when: ai.when}, ai.when === 'ahead' ? {ahead: ai.ahead} : {}, ai.why ? {why: ai.why} : {})} : {});
   shiftDish(plan, rk, serveTarget(plan, rk) - before);
   fitDishes(plan, [rk]);
 }

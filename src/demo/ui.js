@@ -6,7 +6,7 @@ now = function(){ return S.pretend ? S.pretend.at : Date.now(); };
 // The demo's own bar takes the place of the Rehearse banner and the Rehearse card in Dinner time
 rehearseBar = function(){
   return `<div class="demobar" role="region" aria-label="Demo">
-    <span class="db-tag">Demo</span><button class="db-reset" data-act="demoReset">Reset demo</button>
+    <span class="db-tag">Demo</span>
   </div>`;
 };
 rehearseCard = function(){ return ''; };
@@ -30,11 +30,6 @@ landContinue = function(){
 ACTS.switch = () => {
   localStorage.removeItem('sc-me:' + DEMO_EVENT);
   DEMO.who = 'guest'; demoSave();
-  location.hash = '#/e/' + DEMO_EVENT; location.reload();
-};
-// Reset demo: everything back to the start, on the who-are-you page
-ACTS.demoReset = () => {
-  for(const k of Object.keys(window.sessionStorage)) if(k.startsWith('demo:')) window.sessionStorage.removeItem(k);
   location.hash = '#/e/' + DEMO_EVENT; location.reload();
 };
 

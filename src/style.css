@@ -967,9 +967,18 @@ h2 .opt{font-size:var(--fs-caption);font-weight:500;color:var(--muted);margin-le
 .rv-group{font-size:var(--fs-caption);font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:10px 4px -4px}
 .chip.rv-serve{border:0;cursor:pointer;flex:0 0 auto;min-height:32px;padding:5px 12px;background:var(--orange2);color:var(--orange-ink)}
 .rv-why{margin:-4px 0 0;font-size:var(--fs-caption)}
-.rv-times li{display:flex;align-items:center;gap:12px;padding:6px 0;min-width:0}
-.rv-time{border:1px solid var(--line);background:var(--ask-bg);color:var(--ink);border-radius:10px;padding:6px 10px;min-height:40px;min-width:92px;font:inherit;font-weight:600;font-size:var(--fs-body-sm);cursor:pointer;flex:0 0 auto}
-.rv-t{min-width:0;overflow-wrap:anywhere}
+/* step 2: each step names what it is first; its start time sits beside it as something to tap */
+.rv-sh{margin:4px 0 -4px;font-size:var(--fs-caption);font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.rv-times{gap:0}
+.rv-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 16px;padding:10px 0;border-top:1px solid var(--line);min-width:0}
+.rv-row:last-child{border-bottom:1px solid var(--line)}
+.rv-st{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0}
+.rv-t{font-weight:600;min-width:0;overflow-wrap:anywhere}
+.rv-time{display:inline-flex;align-items:center;gap:6px;border:0;background:none;color:var(--muted);padding:6px 2px;min-height:40px;font:inherit;font-size:var(--fs-body-sm);cursor:pointer;justify-self:end;text-align:left;border-radius:8px}
+.rv-time svg{width:16px;height:16px;flex:0 0 auto;color:var(--orange-ink)}
+.rv-time b{color:var(--orange-ink);font-weight:600;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.rv-time:hover b{text-decoration-thickness:2px}
+@media (max-width:699px){ .rv-row{grid-template-columns:minmax(0,1fr)} .rv-time{justify-self:start;min-height:32px;padding:2px 0} }
 .chip.moved{background:var(--good-soft);color:var(--good)}
 .rv-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .rv-sheet-who{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -977,11 +986,10 @@ h2 .opt{font-size:var(--fs-caption);font-weight:500;color:var(--muted);margin-le
 .rv-opts{border:0;padding:0;margin:0;display:grid;gap:8px;min-width:0}
 .rv-opt{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:14px;padding:12px;cursor:pointer}
 .rv-opt.on{border-color:var(--orange);background:var(--orange2)}
-.rv-opt input,.rv-sub input{width:20px;height:20px;margin:2px 0 0;flex:0 0 auto;accent-color:var(--orange)}
+.rv-opt input{width:20px;height:20px;margin:2px 0 0;flex:0 0 auto;accent-color:var(--orange)}
 .rv-opt > span{display:grid;gap:2px}
 .rv-opt > span > span{color:var(--muted);font-size:var(--fs-caption)}
-.rv-ahead{display:grid;gap:6px;margin:-2px 0 2px 32px}
-.rv-sub{display:flex;gap:10px;align-items:flex-start;padding:6px 4px;cursor:pointer}
+.rv-at{margin:-2px 0 2px 32px}
 .rv-pv-h{margin:0;font-weight:600}
 .rv-pv{list-style:none;margin:0;padding:0;display:grid;gap:4px}
 .rv-pv li{display:flex;justify-content:space-between;gap:10px;font-size:var(--fs-body-sm)}

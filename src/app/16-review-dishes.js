@@ -2,8 +2,9 @@
    After a job is read, its dishes are added to a copy of the plan and timed together (fitDishes). Two steps:
    1. Host or helper: every step of each dish, grouped by dish, with who does it filled in. Tap a step for its
       details. Skipped when the host said nobody is helping (plan.helpers === false).
-   2. Check the schedule: each dish once, grouped by when it's served, with its key steps. The serving choice and
-      any time can be changed right there; what waits for a step moves with it. */
+   2. Check the schedule: each dish once, grouped by when it's served, with every step it has for the cook and when
+      each one starts. When a dish is ready (hot at dinner, the Assistant's pick, or a time of the cook's own) and
+      any step's start time can be changed right there; what waits for a step moves with it. */
 async function openJobReview(jid){
   const j = S.jobs && S.jobs[jid]; if(!j || S.loadingReview) return;
   S.loadingReview = jid; render();
@@ -19,7 +20,7 @@ async function openJobReview(jid){
   if(!results.length){ render(); toast('Those dishes couldn\'t be opened. Try reading them again.'); return; }
   const p = clone(S.plan), keys = results.map(r => addDishFromAI(p, r));
   fitDishes(p, keys);
-  S.draft = {kind: 'bulk', mode: 'new', plan: p, base: clone(S.plan), recipeIds: keys, jid, own: !!j.own, step: p.helpers === false ? 'when' : 'who', seeAll: {}, moved: {}, undo: null};
+  S.draft = {kind: 'bulk', mode: 'new', plan: p, base: clone(S.plan), recipeIds: keys, jid, own: !!j.own, step: p.helpers === false ? 'when' : 'who', moved: {}, undo: null};
   S.rv = null; closeModal(); S.view = 'bulkReview'; render(); window.scrollTo(0, 0);
 }
 const rvKeys = d => d.recipeIds.filter(k => d.plan.recipes[k]);
@@ -34,7 +35,7 @@ function renderBulkReview(){
   const title = who ? (isHost() ? 'Host or helper' : 'You or a helper') : 'Check the schedule';
   const sub = who ? (isHost() ? 'Helper jobs show up for your helpers to pick up, and you can still do them yourself. Host steps stay on your list only.'
       : 'Helper jobs show up for helpers to pick up, and you can still do them yourself. Your steps stay on your list only.')
-    : 'These are the key steps: the ones that keep each dish on time. Tap a time to change it, or tap how a dish is served.';
+    : `Each dish, with when it's ready and when ${isHost() ? 'each host step' : 'each of your steps'} starts. Tap a start time to change it, or tap when a dish is ready.`;
   const body = who ? keys.map(k => whoCard(d, k)).join('') : whenGroups(d, keys);
   return `<div class="wrap review">${backLink('bulkReview')}
     <section class="card"><div class="card-h pg-h"><div class="pg-t"><h1 class="ed-h">${esc(title)}</h1>${two ? `<span class="pill neutral">Step ${who ? 1 : 2} of 2</span>` : ''}</div></div>
@@ -126,69 +127,94 @@ ACTS.rvDiscard = () => { const d = S.draft; if(d && d.jid) dropJob(d.jid); S.dra
 ACTS.rvAdd = () => commitBulk();
 
 /* ---- step 2: check the schedule */
-function serveLabel(p, k){
-  const s = serveOf(p, k);
-  return s.when === 'hot' ? 'Hot at dinner' : s.when === 'before' ? 'Before dinner' : s.when === 'after' ? 'After dinner' : 'Made ahead: ' + SERVE_AHEAD[s.ahead].toLowerCase();
+function serveText(p, sv){
+  return sv.when === 'hot' ? 'Hot at dinner' : sv.when === 'before' ? 'Before dinner' : sv.when === 'after' ? 'After dinner'
+    : sv.when === 'at' ? 'Ready by ' + fmtWhen(at(sv.at[0], sv.at[1])) : 'Made ahead: ' + SERVE_AHEAD[sv.ahead].toLowerCase();
 }
+function serveLabel(p, k){ return serveText(p, serveOf(p, k)); }
+// The Assistant's pick for a dish, when it's something other than hot at dinner
+function serveSug(p, k){
+  const s = serveOf(p, k), a = s.ai || (s.why && s.when !== 'at' ? {when: s.when, ahead: s.ahead, why: s.why} : null);
+  return a && a.when !== 'hot' ? a : null;
+}
+const sameServe = (a, b) => a.when === b.when && (a.when !== 'ahead' || a.ahead === b.ahead);
+// When a dish would be ready with another serving choice
+function targetWith(p, k, sv){ return serveTarget(Object.assign({}, p, {recipes: Object.assign({}, p.recipes, {[k]: Object.assign({}, p.recipes[k], {serve: sv})})}), k); }
 function whenGroups(d, keys){
   const p = d.plan, dz = dinnerAt(p), st = serveTimes(p);
-  const groups = [['before', `Before dinner · ${fmtTime(dz - st.before * 60000)}`], ['hot', `Hot at dinner · ${fmtTime(dz)}`], ['ahead', 'Made ahead'], ['after', `After dinner · ${fmtTime(dz + st.after * 60000)}`]];
-  return groups.map(([w, label]) => { const ks = keys.filter(k => serveOf(p, k).when === w); return ks.length ? `<h2 class="rv-group">${esc(label)}</h2>${ks.map(k => whenCard(d, k)).join('')}` : ''; }).join('');
+  // a dish ready at a time the cook picked sits with the dishes made ahead, served at dinner, or after it
+  const group = k => { const s = serveOf(p, k); if(s.when !== 'at') return s.when; const t = serveTarget(p, k); return t < dz ? 'ahead' : t > dz ? 'after' : 'hot'; };
+  const groups = [['before', `Before dinner · ${fmtTime(dz - st.before * 60000)}`], ['hot', `Hot at dinner · ${fmtTime(dz)}`], ['ahead', 'Made ahead'], ['after', 'After dinner']];
+  return groups.map(([w, label]) => { const ks = keys.filter(k => group(k) === w); return ks.length ? `<h2 class="rv-group">${esc(label)}</h2>${ks.map(k => whenCard(d, k)).join('')}` : ''; }).join('');
 }
 function whenCard(d, k){
   const p = d.plan, r = p.recipes[k], km = keyMap(p), s = serveOf(p, k);
   const host = p.tasks.filter(t => t.r === k && t.who === 'mm' && !t.final).sort((a, b) => sched(p, a) - sched(p, b));
-  const keyed = host.filter(t => km[t.id]), shown = d.seeAll[k] ? host : keyed;
   const ids = new Set(p.tasks.filter(t => t.r === k).map(t => t.id)), base = new Set(planIssues(d.base).map(i => i.text));
   const iss = planIssues(p).filter(i => !base.has(i.text) && i.ids.some(id => ids.has(id))).slice(0, 3);
-  const goal = serveTarget(p, k);
+  const goal = serveTarget(p, k), hj = p.tasks.filter(t => t.r === k && t.who === 'h').length;
+  const row = t => { const when = fmtWhen(sched(p, t));
+    return `<li class="rv-row"><div class="rv-st"><span class="rv-t">${esc(t.title)}</span>${km[t.id] ? `<span class="chip keychip" data-tip="${esc(KEY_TIP)}">${I_KEY}Key step<span class="sr">: ${esc(KEY_TIP)}</span></span>` : ''}${d.moved[t.id] ? '<span class="chip moved">Moved</span>' : ''}</div>
+      <button class="rv-time" data-act="rvTime" data-id="${t.id}" aria-label="${esc(t.title)} starts ${esc(when)}. Change the start time">${I_CLOCK}<span>Starts <b class="tnum">${esc(when)}</b><span class="rv-dur"> · ${esc(dur(len(t)))}</span></span></button></li>`; };
   return `<section class="card rv-dish" aria-labelledby="rvw-${k}">
-    <div class="card-h"><h3 id="rvw-${k}">${esc(r.name)}</h3><button class="chip rv-serve" data-act="rvServe" data-id="${k}" aria-label="When ${esc(r.name)} is served: ${esc(serveLabel(p, k))}. Change">${esc(serveLabel(p, k))}<span aria-hidden="true"> ▾</span></button></div>
+    <div class="card-h"><h3 id="rvw-${k}">${esc(r.name)}</h3><button class="chip rv-serve" data-act="rvServe" data-id="${k}" aria-label="When ${esc(r.name)} is ready: ${esc(serveLabel(p, k))}. Change">${esc(serveLabel(p, k))}<span aria-hidden="true"> ▾</span></button></div>
     ${s.why ? `<p class="sub rv-why">${esc(s.why)}</p>` : ''}
     ${iss.map(i => `<div class="alert ${i.lv}"><p>${esc(i.text)}</p></div>`).join('')}
-    <ul class="rv-times">${shown.map(t => `<li><button class="rv-time tnum" data-act="rvTime" data-id="${t.id}" aria-label="${esc(t.title)} starts ${esc(fmtWhen(sched(p, t)))}. Change">${esc(fmtWhen(sched(p, t)))}</button><span class="rv-t">${esc(t.title)}${d.moved[t.id] ? ' <span class="chip moved">Moved</span>' : ''}${d.seeAll[k] && km[t.id] ? ' <span class="chip keychip">Key</span>' : ''}</span></li>`).join('')}</ul>
-    <div class="rv-foot"><span class="sub">Ready ${esc(fmtWhen(Math.max(...host.map(t => endOf(p, t)), 0) || goal))}</span>${host.length > keyed.length ? `<button class="btn link small" data-act="rvSeeAll" data-id="${k}" aria-expanded="${!!d.seeAll[k]}">${d.seeAll[k] ? 'Key steps only' : `See all ${host.length} steps`}</button>` : ''}</div>
+    ${host.length ? `<h4 class="rv-sh">${isHost() ? 'Host steps' : 'Your steps'}</h4><ol class="rv-times">${host.map(row).join('')}</ol>`
+      : `<p class="sub" style="margin:0">Every step of this dish is a helper job.</p>`}
+    <div class="rv-foot"><span class="sub">${host.length ? `Ready ${esc(fmtWhen(Math.max(...host.map(t => endOf(p, t)))))}` : `Ready ${esc(fmtWhen(goal))}`}${hj ? ` · plus ${plural(hj, 'helper job')}` : ''}</span></div>
   </section>`;
 }
-ACTS.rvSeeAll = (el, id) => { const d = S.draft; d.seeAll[id] = !d.seeAll[id]; render(); };
 
-/* When a dish is served */
+/* When a dish is ready: hot at dinner, the Assistant's pick (when it picked something else), or a time of your own */
 function serveSheet(k){
-  const d = S.draft, p = d.plan, r = p.recipes[k], dz = dinnerAt(p), st = serveTimes(p), cur = S.rv || {};
-  const when = cur.when || serveOf(p, k).when, ahead = cur.ahead || serveOf(p, k).ahead, why = (r.serve || {}).why;
-  const aheadAt = a => fmtWhen(serveTarget(Object.assign({}, p, {recipes: Object.assign({}, p.recipes, {[k]: Object.assign({}, r, {serve: {when: 'ahead', ahead: a}})})}), k));
-  const opt = (v, b, s) => `<label class="rv-opt${when === v ? ' on' : ''}"><input type="radio" name="rv-when" value="${v}" ${when === v ? 'checked' : ''}><span><b>${b}</b><span>${s}</span></span></label>`;
-  return `<div class="card-h dlg-h"><h2 id="dlg-h">When to serve ${esc(r.name)}</h2>${xClose()}</div>
-    ${why ? `<p class="sub" style="margin:0">The Assistant picked ${esc(serveLabel(p, k).toLowerCase())}: ${esc(why)}</p>` : ''}
-    <fieldset class="rv-opts"><legend class="sr-only">When it's served</legend>
-      ${opt('hot', 'Hot, at dinner', esc(fmtTime(dz)))}
-      ${opt('ahead', 'Made ahead', 'Served cold, at room temperature or reheated')}
-      ${when === 'ahead' ? `<div class="rv-ahead" role="radiogroup" aria-label="How far ahead">${Object.entries(SERVE_AHEAD).map(([a, label]) => `<label class="rv-sub${ahead === a ? ' on' : ''}"><input type="radio" name="rv-ahead" value="${a}" ${ahead === a ? 'checked' : ''}><span>${esc(label)}<span class="sub"> · ready by ${esc(aheadAt(a))}</span></span></label>`).join('')}</div>` : ''}
-      ${opt('before', 'Before dinner', esc(fmtTime(dz - st.before * 60000)) + ', for drinks and snacks as people arrive')}
-      ${opt('after', 'After dinner', esc(fmtTime(dz + st.after * 60000)) + ', for dessert')}
+  const d = S.draft, p = d.plan, r = p.recipes[k], dz = dinnerAt(p), s = serveOf(p, k), sug = serveSug(p, k), cur = S.rv || {};
+  const now = s.when === 'hot' ? 'hot' : sug && sameServe(s, sug) ? 'sug' : 'at', pick = cur.pick || now;
+  const t0 = serveTarget(p, k), day = cur.day != null ? cur.day : s.at ? s.at[0] : Math.min(0, dayOf(t0)), tm = cur.t != null ? cur.t : s.at ? s.at[1] : hm(t0);
+  const opt = (v, b, sub, more) => `<label class="rv-opt${pick === v ? ' on' : ''}"><input type="radio" name="rv-pick" value="${v}" ${pick === v ? 'checked' : ''}><span><b>${b}</b>${sub ? `<span>${sub}</span>` : ''}${more || ''}</span></label>`;
+  return `<div class="card-h dlg-h"><h2 id="dlg-h">When ${esc(r.name)} is ready</h2>${xClose()}</div>
+    <fieldset class="rv-opts"><legend class="sr-only">When it's ready</legend>
+      ${opt('hot', 'Hot at dinner', esc(fmtTime(dz)))}
+      ${sug ? opt('sug', esc(serveText(p, sug)), `The Assistant's pick · ready by ${esc(fmtWhen(targetWith(p, k, sug)))}${sug.why ? `. ${esc(sug.why)}` : ''}`) : ''}
+      ${opt('at', 'A different time', pick === 'at' ? '' : 'Pick the day and time it should be ready')}
+      ${pick === 'at' ? `<div class="fgrid rv-at"><label class="field">Day${daySelect('id="rvs-day"', day, p)}</label><label class="field">Ready by<input id="rvs-time" type="time" step="300" value="${esc(tm)}"></label></div>` : ''}
     </fieldset>
-    <p class="sub" style="margin:0">Before dinner is ${st.before} minutes before dinner, and after dinner is ${st.after} minutes after${isHost() ? '. You can change those in Dinner time' : ''}.</p>
+    <p class="sub" style="margin:0">Its steps move so it's ready then.</p>
     <div class="btns"><button class="btn primary" data-act="rvServeSave" data-id="${k}">Save</button><button class="btn ghost" data-act="close">Cancel</button></div>`;
 }
 ACTS.rvServe = (el, id) => { S.rv = {sheet: 'serve', id}; openSheet('rvServe', serveSheet(id)); };
 ACTS.rvServeSave = (el, id) => {
-  const d = S.draft, cur = S.rv || {}, p = d.plan, was = serveOf(p, id), when = cur.when || was.when, ahead = cur.ahead || was.ahead;
-  if(when !== was.when || (when === 'ahead' && ahead !== was.ahead)){
+  const d = S.draft, p = d.plan, s = serveOf(p, id), sug = serveSug(p, id), cur = S.rv || {};
+  const dayEl = document.getElementById('rvs-day'), tEl = document.getElementById('rvs-time');
+  const pick = cur.pick || (s.when === 'hot' ? 'hot' : sug && sameServe(s, sug) ? 'sug' : 'at');
+  let next;
+  if(pick === 'hot') next = {when: 'hot'};
+  else if(pick === 'sug' && sug) next = Object.assign({when: sug.when}, sug.when === 'ahead' ? {ahead: sug.ahead} : {}, sug.why ? {why: sug.why} : {});
+  else {
+    const tm = validHM(tEl ? tEl.value : cur.t);
+    if(!tm){ toast('Pick a time it should be ready.'); if(tEl) tEl.focus(); return; }
+    next = {when: 'at', at: [Number(dayEl ? dayEl.value : cur.day), tm]};
+  }
+  const changed = next.when !== s.when || (next.when === 'ahead' && next.ahead !== s.ahead) || (next.when === 'at' && String(serveAt(next.at)) !== String(s.at));
+  if(changed){
     keepUndo(d);
     const before = Object.fromEntries(p.tasks.map(t => [t.id, t.who === 'mm' ? sched(p, t) : 0]));
-    setServe(p, id, when === 'ahead' ? {when, ahead} : {when});
+    setServe(p, id, next);
     for(const t of p.tasks) if(t.r === id && t.who === 'mm' && sched(p, t) !== before[t.id]) delete d.moved[t.id];
-    closeModal(); render(); toastUndo(`${p.recipes[id].short || 'Dish'} is now ${serveLabel(p, id).toLowerCase()}. Its steps moved to fit.`);
+    closeModal(); render();
+    const lb = serveLabel(p, id);
+    toastUndo(`${p.recipes[id].short || 'Dish'} is now ${lb.charAt(0).toLowerCase() + lb.slice(1)}. Its steps moved to fit.`);
   } else closeModal();
   S.rv = null;
 };
 document.addEventListener('change', e => {
   const el = e.target;
-  if((el.name === 'rv-when' || el.name === 'rv-ahead') && S.rv && S.rv.sheet === 'serve'){
-    S.rv[el.name === 'rv-when' ? 'when' : 'ahead'] = el.value;
+  if(!S.rv || S.rv.sheet !== 'serve') return;
+  if(el.name === 'rv-pick'){
+    S.rv.pick = el.value;
     refreshSheet('rvServe', serveSheet(S.rv.id));
-    const f = document.querySelector(`input[name="${el.name}"][value="${el.value}"]`); if(f) f.focus();
-  }
+    const f = document.querySelector(el.value === 'at' ? '#rvs-time' : `input[name="rv-pick"][value="${el.value}"]`); if(f) f.focus();
+  } else if(el.id === 'rvs-day' || el.id === 'rvs-time') S.rv[el.id === 'rvs-day' ? 'day' : 't'] = el.value;
 });
 
 /* Changing when a step starts. What waits for it moves with it; steps it waits for move earlier only if they must. */

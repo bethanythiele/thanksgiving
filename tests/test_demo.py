@@ -78,9 +78,9 @@ class Demo(unittest.TestCase):
         self.assertEqual(d.js("S.plan.date"), (today + datetime.timedelta(days=2)).isoformat())
         self.assertEqual(d.js("Math.round((dinnerAt(S.plan) - now()) / 3600000)"), 48)
         self.assertEqual(d.js("document.querySelector('meta[name=robots]').content"), 'noindex, nofollow')
-        # the bar has the Demo tag and Reset demo, nothing to configure
-        self.assertEqual(d.js("document.querySelector('.demobar').innerText.replace(/\\s+/g, ' ').trim().toLowerCase()"), 'demo reset demo')
-        self.assertEqual(d.js("document.querySelectorAll('.demobar select, .demobar input').length"), 0)
+        # the bar is just the Demo tag: nothing to configure or reset
+        self.assertEqual(d.js("document.querySelector('.demobar').innerText.trim().toLowerCase()"), 'demo')
+        self.assertEqual(d.js("document.querySelectorAll('.demobar button, .demobar select, .demobar input').length"), 0)
         self.assertNotIn('Pretend', d.js("document.getElementById('app').innerText"))
 
     def test_the_host_sees_a_meal_on_track(self):
@@ -123,18 +123,6 @@ class Demo(unittest.TestCase):
         self.assertEqual(d.js("getComputedStyle(document.querySelector('.dish.taken')).paddingLeft"), '12px')
         d.land('Avery', 'owner', dish='brisket')
         self.assertEqual(d.js("[S.view, S.me.name, S.people[S.me.key].dishes]"), ['mine', 'Avery', ['brisket']])
-
-    def test_reset_demo_puts_the_sample_data_back(self):
-        d = self.open()
-        d.land('Morgan', 'host')
-        d.js("(() => { const p = clone(S.plan); delete p.recipes.brisket; p.recipeOrder = p.recipeOrder.filter(k => k !== 'brisket'); p.tasks = p.tasks.filter(t => t.r !== 'brisket'); savePlan(p); })()")
-        self.assertNotIn('brisket', d.js("S.plan.recipeOrder"))
-        with d.page.expect_navigation():
-            d.page.click('[data-act=demoReset]')
-        d.ready()
-        self.assertEqual(d.js("[S.view, !!S.me]"), ['landing', False])
-        self.assertIn('brisket', d.js("S.plan.recipeOrder"))
-        self.assertEqual(d.js("S.people['demo-host-bethany'].name"), 'Bethany')
 
     def test_the_pretend_assistant_answers_and_reads_dishes(self):
         d = self.open()

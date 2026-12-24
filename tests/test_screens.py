@@ -20,7 +20,7 @@ S.view = 'aiReview';
 """
 
 DISH = "{name:'Garlic green beans with a very long name for wrapping', short:'Beans', serve:{when:'hot', why:'Best straight from the pan'}, ingredients:[], steps:[], tasks:[{title:'Trim beans', who:'h', day:0, t:'15:00', dur:15, for:'Blanch beans', before:10, steps:['Trim 2 lb green beans.']}, {title:'Blanch beans', who:'mm', day:0, t:'16:00', dur:8, after:[], uses:{burner:1}, steps:['Boil 4 minutes.']}, {title:'Sauté with garlic and a long description', who:'mm', day:0, t:'16:30', dur:10, after:['Blanch beans'], uses:{burner:1}, active:true, steps:['Sauté.']}]}"
-REVIEW = "const p = clone(S.plan), k = addDishFromAI(p, %s); fitDishes(p, [k]); S.draft = {kind:'bulk', mode:'new', plan:p, base:clone(S.plan), recipeIds:[k], jid:'j1', own:false, step:'who', seeAll:{}, moved:{}}; S.view = 'bulkReview';" % DISH
+REVIEW = "const p = clone(S.plan), k = addDishFromAI(p, %s); fitDishes(p, [k]); S.draft = {kind:'bulk', mode:'new', plan:p, base:clone(S.plan), recipeIds:[k], jid:'j1', own:false, step:'who', moved:{}}; S.view = 'bulkReview';" % DISH
 JOB = "S.jobs = {j1: {by: S.uid, at: Date.now(), n: 3, own: false, status: '%s', runner: 'page', labels: ['Garlic green beans · cooking.test', 'Peach cobbler', 'A pasted recipe <img src=x onerror=window.__xss=1> with a long first line'], d0: {s: 'done', name: 'Garlic green beans'}, d1: {s: 'failed', err: 'no_recipe', msg: 'There is no recipe on this page'}%s}}; S.readingJob = 'j1';"
 
 # A new event with no dishes yet
@@ -67,9 +67,9 @@ SCREENS = [
   ('jobCardFailed', HOST, JOB % ('ready', ", d2: {s: 'done', name: 'Rolls'}, reviewed: true") + " S.view = 'dashboard';"),
   ('ownerJobCard', OWNER, JOB % ('ready', '') + " S.view = 'mine';"),
   ('bulkReviewWho', HOST, REVIEW),
-  ('bulkReviewWhen', HOST, REVIEW + " S.draft.step = 'when'; S.draft.seeAll[k] = true;"),
+  ('bulkReviewWhen', HOST, REVIEW + " S.draft.step = 'when';"),
   ('m-rvStep', HOST, REVIEW + " render(); ACTS.rvStep(null, S.draft.plan.tasks.find(t => t.r === k && t.who === 'mm').id);"),
-  ('m-rvServe', HOST, REVIEW + " S.draft.step = 'when'; render(); ACTS.rvServe(null, k); S.rv.when = 'ahead'; refreshSheet('rvServe', serveSheet(k));"),
+  ('m-rvServe', HOST, REVIEW + " S.draft.step = 'when'; render(); ACTS.rvServe(null, k); S.rv.pick = 'at'; refreshSheet('rvServe', serveSheet(k));"),
   ('m-rvTime', HOST, REVIEW + " S.draft.step = 'when'; render(); const t = S.draft.plan.tasks.find(t => t.r === k && t.who === 'mm'); ACTS.rvTime(null, t.id); S.rv.t = '16:55'; refreshSheet('rvTime', timeSheet(t.id));"),
   ('editRecipeServe', HOST, "openRecipeEditor('mash');"),
   ('m-newEvent', HOST, "S.view='dashboard'; render(); openModal('newEvent');"),

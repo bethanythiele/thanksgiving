@@ -298,9 +298,25 @@ class PlanLogic(unittest.TestCase):
 
     def test_what_the_assistant_says_about_serving_is_kept(self):
         self.dish([{'title': 'Whisk', 'who': 'mm', 'day': 0, 't': '12:00', 'dur': 5, 'after': []}], {'when': 'ahead', 'ahead': 'days2', 'why': 'Flavors deepen'})
-        self.assertEqual(self.js("return __last.plan.recipes[__last.recipeId].serve;"), {'when': 'ahead', 'ahead': 'days2', 'why': 'Flavors deepen'})
+        # the Assistant's pick is also kept on its own, so it can be offered again after the host picks something else
+        self.assertEqual(self.js("return __last.plan.recipes[__last.recipeId].serve;"), {'when': 'ahead', 'ahead': 'days2', 'why': 'Flavors deepen',
+                                                                                     'ai': {'when': 'ahead', 'ahead': 'days2', 'why': 'Flavors deepen'}})
         self.dish([{'title': 'Whisk', 'who': 'mm', 'day': 0, 't': '12:00', 'dur': 5, 'after': []}], {'when': 'whenever'})
         self.assertIsNone(self.js("return __last.plan.recipes[__last.recipeId].serve || null;"))
+
+    def test_a_dish_can_be_ready_at_a_time_the_cook_picks(self):
+        self.dish([
+            {'title': 'Make filling', 'who': 'mm', 'day': 0, 't': '13:00', 'dur': 20, 'after': []},
+            {'title': 'Bake pie', 'who': 'mm', 'day': 0, 't': '14:00', 'dur': 30, 'after': ['Make filling']}], {'when': 'after', 'why': 'Dessert'})
+        r = self.js("""const p = __last.plan, k = __last.recipeId; setServe(p, k, {when: 'at', at: [-1, '15:30']});
+            return [p.recipes[k].serve, serveTarget(p, k) === at(-1, '15:30'), Math.max(...p.tasks.filter(t => t.r === k).map(t => endOf(p, t))) <= at(-1, '15:30'),
+              serveOf(p, k).ai];""")
+        # the picked time replaces the Assistant's reason, but its pick stays on file
+        self.assertEqual(r[0], {'when': 'at', 'at': [-1, '15:30'], 'ai': {'when': 'after', 'why': 'Dessert'}})
+        self.assertEqual(r[1:3], [True, True])
+        self.assertEqual(r[3], {'when': 'after', 'ahead': 'morning', 'why': 'Dessert'})
+        # a time that isn't one is ignored
+        self.assertEqual(self.js("const p = __last.plan, k = __last.recipeId; setServe(p, k, {when: 'at', at: [0, '25:99']}); return serveOf(p, k).at;"), [-1, '15:30'])
 
     # --- key steps: the few per dish that keep it on time
     KEYS = """const p = S.plan, km = keyMap(p), per = {};

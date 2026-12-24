@@ -8,7 +8,7 @@
      touches the real app's data on the same site
    Each new tab opens on the page where people say who they are. Picking "I'm the host" takes the host's seat
    (ui.js); helping or making a dish goes through the app's usual flow as a guest. A tab's demo starts over after
-   12 hours, on Reset demo, or when the data below changes (DEMO_V). */
+   12 hours, or when the data below changes (DEMO_V). */
 const DEMO_V = 2;
 const DEMO_TZ = (() => { try{ return Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Los_Angeles'; }catch(e){ return 'America/Los_Angeles'; } })();
 const demoStorage = (real, pre) => ({
@@ -56,7 +56,7 @@ localStorage.setItem('sc-events', JSON.stringify(Object.assign(JSON.parse(localS
 localStorage.setItem('tg-pretend', JSON.stringify({at: demoMoment(), setAt: Date.now()}));
 if(!location.hash || location.hash === '#') history.replaceState(null, '', '#/e/' + DEMO_EVENT);
 document.documentElement.classList.add('demo');
-// Reset demo and Switch user reload the page: start each one at the top
+// Switch user reloads the page: start at the top
 try{ history.scrollRestoration = 'manual'; }catch(e){}
 
 /* ---- the pretend database: Firestore's shape, kept in this tab (the same stand-in the tests use) */

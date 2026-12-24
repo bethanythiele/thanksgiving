@@ -18,7 +18,7 @@ Live at https://bethanythiele.github.io/thanksgiving/
 - `demo/index.html` is the portfolio demo, served at `/thanksgiving/demo/`. It's
   the same app built with `src/demo/`: a pretend database kept in the visitor's
   browser tab, seeded with Thanksgiving so dinner is always two days from today,
-  a pretend Assistant with prepared answers, and a bar with Reset demo. Each new
+  a pretend Assistant with prepared answers, and a small Demo bar. Each new
   tab opens on the Welcome page, where the visitor can pick the host, a helper or
   a dish owner. It never reaches Firebase or Gemini, and keeps its data apart from the real
   app's. Also built from `src/`; don't edit it by hand.

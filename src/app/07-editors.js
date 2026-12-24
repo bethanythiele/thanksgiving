@@ -163,7 +163,8 @@ function serveEditHtml(plan, k){
   const s = serveOf(plan, k), dz = dinnerAt(plan), st = serveTimes(plan), cur = s.when === 'ahead' ? 'ahead:' + s.ahead : s.when;
   const aheadBy = a => fmtWhen(serveTarget(Object.assign({}, plan, {recipes: Object.assign({}, plan.recipes, {[k]: Object.assign({}, plan.recipes[k], {serve: {when: 'ahead', ahead: a}})})}), k));
   const opts = [['hot', `Hot, at dinner · ${fmtTime(dz)}`], ...Object.entries(SERVE_AHEAD).map(([a, l]) => ['ahead:' + a, `Made ahead: ${l.toLowerCase()} · by ${aheadBy(a)}`]),
-    ['before', `Before dinner · ${fmtTime(dz - st.before * 60000)}`], ['after', `After dinner · ${fmtTime(dz + st.after * 60000)}`]];
+    ['before', `Before dinner · ${fmtTime(dz - st.before * 60000)}`], ['after', `After dinner · ${fmtTime(dz + st.after * 60000)}`],
+    ...(s.when === 'at' ? [['at', `A different time · ready by ${fmtDT(serveTarget(plan, k))}`]] : [])];
   return `<section class="card" aria-labelledby="svd-h"><h2 id="svd-h">When it's served</h2>
     <label class="field" for="serve-sel">Ready<select id="serve-sel">${opts.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
     ${s.why ? `<p class="sub" style="margin:0">${esc(s.why)}</p>` : ''}
