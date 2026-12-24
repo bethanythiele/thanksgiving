@@ -18,9 +18,9 @@ Live at https://bethanythiele.github.io/thanksgiving/
 - `demo/index.html` is the portfolio demo, served at `/thanksgiving/demo/`. It's
   the same app built with `src/demo/`: a pretend database kept in the visitor's
   browser tab, seeded with Thanksgiving so dinner is always two days from today,
-  a pretend Assistant with prepared answers, and a bar to view as the host, a
-  helper or a dish owner, jump to the day before or dinner day, and reset. It
-  never reaches Firebase or Gemini, and keeps its data apart from the real
+  a pretend Assistant with prepared answers, and a bar with Reset demo. Each new
+  tab opens on the Welcome page, where the visitor can pick the host, a helper or
+  a dish owner. It never reaches Firebase or Gemini, and keeps its data apart from the real
   app's. Also built from `src/`; don't edit it by hand.
 
 ## Accounts, events and who can see what
@@ -75,8 +75,8 @@ Firebase (`tests/fake_firebase.js`) and a seeded dinner in progress:
   the old Thanksgiving plan into an event.
 - `test_bulk.py`: adding several dishes, reading them in the background, the
   dashboard card and the review.
-- `test_demo.py`: the portfolio demo stays on track at every moment, switches
-  people, resets, answers with its pretend Assistant, and never reaches Firebase,
+- `test_demo.py`: the portfolio demo opens on the Welcome page, lets visitors
+  join as the host, a helper or a dish owner, stays on track, resets, answers with its pretend Assistant, and never reaches Firebase,
   Gemini or the real app's saved data.
 
 `functions/test.mjs` tests the server's reading with a fake database and a fake

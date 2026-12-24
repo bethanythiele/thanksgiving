@@ -1,5 +1,5 @@
-"""The portfolio demo (demo/index.html): it runs entirely in the browser, always looks like a meal in progress,
-and never reaches Firebase, Gemini or the real app's saved data.
+"""The portfolio demo (demo/index.html): it runs entirely in the browser, opens on the Welcome page two days before
+dinner, and never reaches Firebase, Gemini or the real app's saved data.
 """
 import datetime
 import pathlib
@@ -33,9 +33,23 @@ class DemoPage:
     def js(self, expr, arg=None):
         return self.page.evaluate(expr, arg) if arg is not None else self.page.evaluate(expr)
 
-    def choose(self, select, value):
+    def land(self, name, role, dish=None):
+        """Say who you are on the Welcome page. Picking the host reloads the page signed in as the host."""
+        self.page.fill('#land-name', name)
+        self.page.check(f'input[name=role][value={role}]')
+        if dish:
+            self.page.check(f'input[name=dish][value={dish}]')
+        if role == 'host':
+            with self.page.expect_navigation():
+                self.page.click('[data-act=landContinue]')
+            self.ready()
+        else:
+            self.page.click('[data-act=landContinue]')
+            self.page.wait_for_function('S.view !== "landing"')
+
+    def reload_via(self, act):
         with self.page.expect_navigation():
-            self.page.select_option(select, value)
+            self.js(f"ACTS.{act}()")
         self.ready()
 
     def close(self):
@@ -56,60 +70,75 @@ class Demo(unittest.TestCase):
             self.assertEqual(p.errors, [])
             p.close()
 
-    def test_it_opens_on_thanksgiving_two_days_before_dinner(self):
+    def test_it_opens_on_the_welcome_page_two_days_before_dinner(self):
         d = self.open()
-        self.assertEqual(d.js("[S.eid, S.view, S.me.name, S.hostUser]"), ['demo', 'dashboard', 'Bethany', True])
+        self.assertEqual(d.js("[S.eid, S.view, !!S.me]"), ['demo', 'landing', False])
+        self.assertEqual(d.js("[...document.querySelectorAll('input[name=role]')].map(x => x.value)"), ['owner', 'h', 'host'])
         today = datetime.date.today()
         self.assertEqual(d.js("S.plan.date"), (today + datetime.timedelta(days=2)).isoformat())
         self.assertEqual(d.js("Math.round((dinnerAt(S.plan) - now()) / 3600000)"), 48)
+        self.assertEqual(d.js("document.querySelector('meta[name=robots]').content"), 'noindex, nofollow')
+        # the bar has the Demo tag and Reset demo, nothing to configure
+        self.assertEqual(d.js("document.querySelector('.demobar').innerText.replace(/\\s+/g, ' ').trim().toLowerCase()"), 'demo reset demo')
+        self.assertEqual(d.js("document.querySelectorAll('.demobar select, .demobar input').length"), 0)
+        self.assertNotIn('Pretend', d.js("document.getElementById('app').innerText"))
+
+    def test_the_host_sees_a_meal_on_track(self):
+        d = self.open()
+        d.land('Morgan', 'host')
+        self.assertEqual(d.js("[S.view, S.me.name, S.me.role, S.hostUser]"), ['dashboard', 'Morgan', 'host', True])
+        self.assertEqual(d.js("S.people['demo-host-bethany'].name"), 'Morgan')
+        self.assertEqual(d.js("window.scrollY"), 0)
         text = d.js("document.getElementById('app').innerText")
         self.assertIn('2 dishes are ready to review', text)
         self.assertIn('Jordan added "Spiced apple crumble"', text)
         self.assertIn('On track', text)
-        self.assertEqual(d.js("document.querySelector('meta[name=robots]').content"), 'noindex, nofollow')
-
-    def test_every_moment_is_on_track_with_the_right_progress(self):
-        d = self.open()
-        for moment in ('d1', 'd0', 'd2'):
-            d.choose('#demo-when', moment)
-            late = d.js("""S.plan.tasks.filter(t => !t.final && !isDone(t) && (t.who === 'mm' ? endOf(S.plan, t) <= now() : dueOf(S.plan, t) <= now())).map(t => t.title)""")
-            self.assertEqual(late, [], moment)
-            self.assertEqual([i for i in d.js("planIssues(S.plan).map(i => i.lv)") if i != 'info'], [], moment)
-            text = d.js("document.getElementById('app').innerText")
-            self.assertNotIn('behind', text.lower(), moment)
-            self.assertIn('On track', text, moment)
-            done = d.js("S.plan.tasks.filter(t => isDone(t)).length")
-            self.assertEqual(done > 0, moment != 'd2', moment)
+        self.assertNotIn('behind', text.lower())
+        self.assertNotIn('Pretend', text)
+        late = d.js("""S.plan.tasks.filter(t => !t.final && !isDone(t) && (t.who === 'mm' ? endOf(S.plan, t) <= now() : dueOf(S.plan, t) <= now())).map(t => t.title)""")
+        self.assertEqual(late, [])
+        self.assertEqual([i for i in d.js("planIssues(S.plan).map(i => i.lv)") if i != 'info'], [])
         # the clock stays put while someone looks around
         first = d.js("now()")
         d.page.wait_for_timeout(1100)
         self.assertEqual(d.js("now()"), first)
+        # Switch user goes back to the Welcome page
+        d.reload_via('switch')
+        self.assertEqual(d.js("[S.view, !!S.me, S.hostUser]"), ['landing', False, False])
+        self.assertIn('host', d.js("[...document.querySelectorAll('input[name=role]')].map(x => x.value)"))
 
-    def test_viewing_as_a_helper_or_dish_owner_keeps_the_same_plan(self):
+    def test_helpers_and_dish_owners_join_as_themselves(self):
         d = self.open()
-        d.js("(() => { const t = S.plan.tasks.find(t => t.who === 'h' && !t.final && !prog(t.id).assignee); saveTask(t.id, {assignee: S.me.key, claimedAt: now()}); window.__claimed = t.id; })()")
-        claimed = d.js("window.__claimed")
-        d.choose('#demo-who', 'helper')
-        self.assertEqual(d.js("[S.view, S.me.name, S.hostUser]"), ['helper', 'Sam', False])
-        self.assertEqual(d.js(f"prog('{claimed}').assignee"), 'demo-host-bethany')
-        d.choose('#demo-who', 'owner')
-        self.assertEqual(d.js("[S.view, S.me.name]"), ['mine', 'Jordan'])
-        self.assertIn('Cornbread', d.js("document.getElementById('app').innerText"))
+        d.land('Casey', 'h')
+        self.assertEqual(d.js("[S.view, S.me.name, S.me.role, S.hostUser]"), ['helper', 'Casey', 'h', False])
+        self.assertTrue(d.js("!!S.people[S.me.key]"))
         # nothing here leads out of the demo
         d.js("openModal('menu')")
         self.assertFalse(d.js("[...document.querySelectorAll('[data-act=signOut], [data-act=askLeave]')].some(b => b.offsetParent)"))
+        d.js("closeModal()")
+        d.reload_via('switch')
+        d.page.check('input[name=role][value=owner]')
+        # Jordan's cornbread is taken, and its row keeps the same spacing as the others
+        self.assertTrue(d.js("document.querySelector('input[name=dish][value=cornbread]').disabled"))
+        self.assertEqual(d.js("getComputedStyle(document.querySelector('.dish.taken')).paddingLeft"), '12px')
+        d.land('Avery', 'owner', dish='brisket')
+        self.assertEqual(d.js("[S.view, S.me.name, S.people[S.me.key].dishes]"), ['mine', 'Avery', ['brisket']])
 
-    def test_reset_puts_the_sample_data_back(self):
+    def test_reset_demo_puts_the_sample_data_back(self):
         d = self.open()
+        d.land('Morgan', 'host')
         d.js("(() => { const p = clone(S.plan); delete p.recipes.brisket; p.recipeOrder = p.recipeOrder.filter(k => k !== 'brisket'); p.tasks = p.tasks.filter(t => t.r !== 'brisket'); savePlan(p); })()")
         self.assertNotIn('brisket', d.js("S.plan.recipeOrder"))
         with d.page.expect_navigation():
             d.page.click('[data-act=demoReset]')
         d.ready()
+        self.assertEqual(d.js("[S.view, !!S.me]"), ['landing', False])
         self.assertIn('brisket', d.js("S.plan.recipeOrder"))
+        self.assertEqual(d.js("S.people['demo-host-bethany'].name"), 'Bethany')
 
     def test_the_pretend_assistant_answers_and_reads_dishes(self):
         d = self.open()
+        d.land('Morgan', 'host')
         d.js("go('chat')")
         d.page.fill('#chat-input', 'What should I do next?')
         d.page.keyboard.press('Enter')
@@ -130,8 +159,9 @@ class Demo(unittest.TestCase):
 
     def test_it_never_reaches_firebase_gemini_or_the_real_apps_saved_data(self):
         d = self.open()
-        d.choose('#demo-who', 'helper')
-        d.choose('#demo-when', 'd0')
+        d.land('Morgan', 'host')
+        d.reload_via('switch')
+        d.land('Casey', 'h')
         self.assertTrue(d.hosts <= ALLOWED_HOSTS, d.hosts - ALLOWED_HOSTS)
         self.assertEqual(d.js("Object.keys(window.localStorage)"), [])
         self.assertTrue(all(k.startswith('demo:') for k in d.js("Object.keys(window.sessionStorage)")))
@@ -139,6 +169,8 @@ class Demo(unittest.TestCase):
     def test_on_a_phone_the_demo_bar_is_one_row_and_nothing_overflows(self):
         d = self.open(PHONE)
         self.assertLess(d.js("document.querySelector('.demobar').getBoundingClientRect().height"), 56)
+        self.assertEqual(d.js("document.documentElement.scrollWidth - document.documentElement.clientWidth"), 0, 'landing')
+        d.land('Morgan', 'host')
         for view in ('dashboard', 'recipes', 'helpers', 'chat'):
             d.js(f"go('{view}')")
             self.assertEqual(d.js("document.documentElement.scrollWidth - document.documentElement.clientWidth"), 0, view)

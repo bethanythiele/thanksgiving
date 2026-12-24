@@ -6,8 +6,10 @@
    - a pretend Assistant with prepared answers (ui.js)
    - everything the app keeps in localStorage is kept in this tab instead, under its own names, so the demo never
      touches the real app's data on the same site
-   A tab's demo starts over after 12 hours, or when the data below changes (DEMO_V). */
-const DEMO_V = 1;
+   Each new tab opens on the page where people say who they are. Picking "I'm the host" takes the host's seat
+   (ui.js); helping or making a dish goes through the app's usual flow as a guest. A tab's demo starts over after
+   12 hours, on Reset demo, or when the data below changes (DEMO_V). */
+const DEMO_V = 2;
 const DEMO_TZ = (() => { try{ return Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Los_Angeles'; }catch(e){ return 'America/Los_Angeles'; } })();
 const demoStorage = (real, pre) => ({
   getItem: k => real.getItem(pre + k), setItem: (k, v) => real.setItem(pre + k, String(v)), removeItem: k => real.removeItem(pre + k),
@@ -19,22 +21,22 @@ const demoStorage = (real, pre) => ({
 const localStorage = demoStorage(window.sessionStorage, 'demo:ls:');
 const sessionStorage = demoStorage(window.sessionStorage, 'demo:ss:');
 
-/* Who you're viewing as, and when */
+/* Who's signed in: a guest who joined with the invite link until they pick "I'm the host", then the host's
+   account. The host's seat on the plan is demo-host-bethany, renamed to whatever name they give. */
 const DEMO_WHO = {
-  host: {label: 'Host', uid: 'demo-host', me: {key: 'demo-host-bethany', name: 'Bethany', role: 'host'}, user: {uid: 'demo-host', isAnonymous: false, displayName: 'Bethany Thiele', email: 'host@sous-crew.demo'}},
-  helper: {label: 'Helper', uid: 'demo-sam', me: {key: 'demo-sam-sam', name: 'Sam', role: 'h'}, user: {uid: 'demo-sam', isAnonymous: true}},
-  owner: {label: 'Dish owner', uid: 'demo-jordan', me: {key: 'demo-jordan-jordan', name: 'Jordan', role: 'owner'}, user: {uid: 'demo-jordan', isAnonymous: true}}
+  guest: {uid: 'demo-guest', user: {uid: 'demo-guest', isAnonymous: true}},
+  host: {uid: 'demo-host', user: {uid: 'demo-host', isAnonymous: false, displayName: 'Bethany Thiele', email: 'host@sous-crew.demo'}}
 };
-const DEMO_WHEN = {d2: {label: '2 days before', day: -2, t: null}, d1: {label: 'The day before', day: -1, t: '14:00'}, d0: {label: 'Dinner day', day: 0, t: '15:00'}};
+const DEMO_HOST_KEY = 'demo-host-bethany', DEMO_SAM = 'demo-sam-sam', DEMO_JORDAN = 'demo-jordan-jordan', DEMO_RILEY = 'demo-riley-riley';
 const DEMO_EVENT = 'demo', DEMO_BRUNCH = 'demo-brunch', DEMO_INVITE = 'tok-sous-crew-demo';
 const demoYMD = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const DEMO = (() => {
   const SS = window.sessionStorage;
   let st = null; try{ st = JSON.parse(SS.getItem('demo:state')); }catch(e){}
-  if(!st || st.v !== DEMO_V || !(Date.now() - st.created < 12 * 3600e3) || !DEMO_WHO[st.who] || !DEMO_WHEN[st.moment]){
+  if(!st || st.v !== DEMO_V || !(Date.now() - st.created < 12 * 3600e3) || !DEMO_WHO[st.who]){
     for(const k of Object.keys(SS)) if(k.startsWith('demo:')) SS.removeItem(k);
     const d = new Date(); d.setDate(d.getDate() + 2);
-    st = {v: DEMO_V, created: Date.now(), date: demoYMD(d), who: 'host', moment: 'd2'};
+    st = {v: DEMO_V, created: Date.now(), date: demoYMD(d), who: 'guest'};
     SS.setItem('demo:state', JSON.stringify(st));
     if(location.hash && !location.hash.startsWith('#/e/')) history.replaceState(null, '', location.pathname + location.search);
   }
@@ -43,7 +45,8 @@ const DEMO = (() => {
 function demoSave(){ window.sessionStorage.setItem('demo:state', JSON.stringify(DEMO)); }
 /* A moment on the plan, in this browser's time zone: day 0 is dinner day */
 function demoAt(day, hm){ const [y, m, d] = DEMO.date.split('-').map(Number), [h, mi] = String(hm).split(':').map(Number); return new Date(y, m - 1, d + day, h, mi).getTime(); }
-function demoMoment(){ const w = DEMO_WHEN[DEMO.moment]; return demoAt(w.day, w.t || DEFAULT_PLAN.dinner); }
+// Two days before dinner, at dinner time
+function demoMoment(){ return demoAt(-2, DEFAULT_PLAN.dinner); }
 function demoBrunchDate(){ const [y, m, d] = DEMO.date.split('-').map(Number); return demoYMD(new Date(y, m - 1, d + 7)); }
 // The clock the app reads (frozen at that moment; see now() in ui.js), the person, the events this browser
 // "knows" (for the switcher), and where to open
@@ -51,9 +54,10 @@ const DEMO_KNOWN = {[DEMO_EVENT]: {name: 'Thanksgiving', date: DEMO.date, host: 
 if(DEMO.who === 'host') DEMO_KNOWN[DEMO_BRUNCH] = {name: 'Holiday brunch', date: demoBrunchDate(), host: true, uid: DEMO_WHO.host.uid};
 localStorage.setItem('sc-events', JSON.stringify(Object.assign(JSON.parse(localStorage.getItem('sc-events') || '{}'), DEMO_KNOWN)));
 localStorage.setItem('tg-pretend', JSON.stringify({at: demoMoment(), setAt: Date.now()}));
-localStorage.setItem('sc-me:' + DEMO_EVENT, JSON.stringify(DEMO_WHO[DEMO.who].me));
 if(!location.hash || location.hash === '#') history.replaceState(null, '', '#/e/' + DEMO_EVENT);
 document.documentElement.classList.add('demo');
+// Reset demo and Switch user reload the page: start each one at the top
+try{ history.scrollRestoration = 'manual'; }catch(e){}
 
 /* ---- the pretend database: Firestore's shape, kept in this tab (the same stand-in the tests use) */
 (function(){
@@ -152,7 +156,7 @@ const DEMO_DISHES = {
    progress that would be true at the moment you're viewing (finished steps checked off, ones underway started,
    helpers' next jobs claimed) */
 function demoBuildStore(){
-  const M = demoMoment(), at = (d, h) => demoAt(d, h), host = DEMO_WHO.host, B = host.me.key, SA = DEMO_WHO.helper.me.key, JO = DEMO_WHO.owner.me.key, RI = 'demo-riley-riley';
+  const M = demoMoment(), at = (d, h) => demoAt(d, h), host = DEMO_WHO.host, B = DEMO_HOST_KEY, SA = DEMO_SAM, JO = DEMO_JORDAN, RI = DEMO_RILEY;
   const plan = clone(DEFAULT_PLAN);
   Object.assign(plan, {date: DEMO.date, tz: DEMO_TZ, name: 'Thanksgiving'});
   const keep = S.plan, st = {};
@@ -162,8 +166,7 @@ function demoBuildStore(){
     const put = (p, doc) => { st['events/' + DEMO_EVENT + '/' + p] = doc; };
     ev(DEMO_EVENT, {name: 'Thanksgiving', owner: host.uid, hostIds: [host.uid], cohostEmails: [], date: DEMO.date, createdAt: at(-9, '09:00')});
     put('invites/' + DEMO_INVITE, {by: host.uid, at: at(-9, '09:00'), eventName: 'Thanksgiving', hostName: 'Bethany'});
-    for(const w of ['helper', 'owner']) put('members/' + DEMO_WHO[w].uid, {invite: DEMO_INVITE, at: at(-8, '19:00')});
-    put('members/demo-riley', {invite: DEMO_INVITE, at: at(-7, '12:00')});
+    for(const uid of ['demo-guest', 'demo-sam', 'demo-jordan', 'demo-riley']) put('members/' + uid, {invite: DEMO_INVITE, at: at(-8, '19:00')});
     put('people/' + B, {name: 'Bethany', role: 'host', at: at(-9, '09:00')});
     put('people/' + SA, {name: 'Sam', role: 'h', at: at(-8, '19:00')});
     put('people/' + RI, {name: 'Riley', role: 'h', at: at(-7, '12:00')});

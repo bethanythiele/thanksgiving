@@ -1,7 +1,7 @@
 /* ============ LANDING ============ */
 function renderLanding(){
   const plan = S.plan, saved = S.people[S.key] || {};
-  const canHost = !S.eid || S.hostUser;
+  const canHost = !S.eid || S.hostUser || !!S.demoHost;   // the portfolio demo lets anyone pick the host
   let role = S.landingRole || roleOf(S.me) || roleOf(saved) || null;
   if(role === 'host' && !canHost) role = null;
   const name = S.landingName ?? ((S.me && S.me.name) || saved.name || S.suggestedName || '');

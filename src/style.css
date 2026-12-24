@@ -570,9 +570,9 @@ body.has-nav .actionbar{bottom:calc(var(--navh) - 30px);padding-bottom:46px;bord
 .review{padding-bottom:150px}
 body.has-nav .review{padding-bottom:230px}
 /* v18: claimed helper jobs */
-.taken{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-.taken li{display:flex;gap:10px;align-items:flex-start}
-.taken b{font-weight:600}
+ul.taken{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+ul.taken li{display:flex;gap:10px;align-items:flex-start}
+ul.taken b{font-weight:600}
 .avatar.sm{width:28px;height:28px;font-size:var(--fs-caption);flex:0 0 28px}
 /* ---- v19: larger type on phones ----
    Scale: body 18px, secondary ~16px, tags/labels 14px, nothing under 12px.

@@ -579,9 +579,9 @@ body.has-nav .actionbar{bottom:calc(var(--navh) - 30px);padding-bottom:46px;bord
 .review{padding-bottom:150px}
 body.has-nav .review{padding-bottom:230px}
 /* v18: claimed helper jobs */
-.taken{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-.taken li{display:flex;gap:10px;align-items:flex-start}
-.taken b{font-weight:600}
+ul.taken{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+ul.taken li{display:flex;gap:10px;align-items:flex-start}
+ul.taken b{font-weight:600}
 .avatar.sm{width:28px;height:28px;font-size:var(--fs-caption);flex:0 0 28px}
 /* ---- v19: larger type on phones ----
    Scale: body 18px, secondary ~16px, tags/labels 14px, nothing under 12px.
@@ -1412,7 +1412,7 @@ const FIREBASE_CONFIG = {
 };
 
 const FB_SDK = 'https://www.gstatic.com/firebasejs/12.12.1/';
-const APP_VERSION = 'v74 · Dec 24';
+const APP_VERSION = 'v75 · Dec 24';
 (function(){ // record what App Check pass the AI requests carry (for troubleshooting)
   const f0 = window.fetch;
   if(!f0) return;
@@ -2351,7 +2351,7 @@ function bottomNav(){
 /* ============ LANDING ============ */
 function renderLanding(){
   const plan = S.plan, saved = S.people[S.key] || {};
-  const canHost = !S.eid || S.hostUser;
+  const canHost = !S.eid || S.hostUser || !!S.demoHost;   // the portfolio demo lets anyone pick the host
   let role = S.landingRole || roleOf(S.me) || roleOf(saved) || null;
   if(role === 'host' && !canHost) role = null;
   const name = S.landingName ?? ((S.me && S.me.name) || saved.name || S.suggestedName || '');

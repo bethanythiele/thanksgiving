@@ -5,27 +5,38 @@
 now = function(){ return S.pretend ? S.pretend.at : Date.now(); };
 // The demo's own bar takes the place of the Rehearse banner and the Rehearse card in Dinner time
 rehearseBar = function(){
-  const opt = (map, cur) => Object.entries(map).map(([k, v]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${esc(v.label)}</option>`).join('');
-  return `<div class="demobar" role="region" aria-label="Demo controls">
-    <span class="db-tag" title="This is a demo. Changes stay in this browser tab.">Demo</span><span class="db-note">Changes stay in this browser tab</span>
-    <label class="db-f"><span class="db-l">View as</span><select id="demo-who" aria-label="View as">${opt(DEMO_WHO, DEMO.who)}</select></label>
-    <label class="db-f"><span class="db-l">Time</span><select id="demo-when" aria-label="Time">${opt(DEMO_WHEN, DEMO.moment)}</select></label>
-    <button class="db-reset" data-act="demoReset" aria-label="Reset the demo"><span aria-hidden="true">↺</span><span class="db-l"> Reset</span></button>
+  return `<div class="demobar" role="region" aria-label="Demo">
+    <span class="db-tag">Demo</span><button class="db-reset" data-act="demoReset">Reset demo</button>
   </div>`;
 };
 rehearseCard = function(){ return ''; };
-function demoReload(fresh){
-  if(fresh) for(const k of Object.keys(window.sessionStorage)) if(k.startsWith('demo:') && k !== 'demo:state') window.sessionStorage.removeItem(k);
-  demoSave();
-  location.hash = '#/e/' + DEMO_EVENT;
-  location.reload();
-}
-document.addEventListener('change', e => {
-  const el = e.target;
-  if(el.id === 'demo-who' && DEMO_WHO[el.value]){ DEMO.who = el.value; demoReload(false); }
-  if(el.id === 'demo-when' && DEMO_WHEN[el.value]){ DEMO.moment = el.value; demoReload(true); }   // a new moment means new progress
-});
-ACTS.demoReset = () => demoReload(true);
+// The demo's clock reads as the real "now", not as a rehearsal
+nowText = function(){ return 'Now ' + fmtTime(now()); };
+// Anyone can pick "I'm the host" on the page where people say who they are
+S.demoHost = true;
+const appLandContinue = landContinue;
+landContinue = function(){
+  const role = (document.querySelector('input[name="role"]:checked') || {}).value, name = ((document.getElementById('land-name') || {}).value || '').trim().slice(0, 30);
+  if(role !== 'host' || !name) return appLandContinue();
+  // the host's seat: rename it to them, then come back signed in as the host
+  const k = DEMO_HOST_KEY, me = {key: k, name, role: 'host'};
+  db.doc('people/' + k).set(Object.assign({}, S.people[k] || {}, {name, role: 'host'})).then(() => {
+    localStorage.setItem('sc-me:' + DEMO_EVENT, JSON.stringify(me));
+    DEMO.who = 'host'; demoSave();
+    location.hash = '#/e/' + DEMO_EVENT; location.reload();
+  });
+};
+// Switch user: back to the who-are-you page, as a guest again (the plan and everyone's progress stay)
+ACTS.switch = () => {
+  localStorage.removeItem('sc-me:' + DEMO_EVENT);
+  DEMO.who = 'guest'; demoSave();
+  location.hash = '#/e/' + DEMO_EVENT; location.reload();
+};
+// Reset demo: everything back to the start, on the who-are-you page
+ACTS.demoReset = () => {
+  for(const k of Object.keys(window.sessionStorage)) if(k.startsWith('demo:')) window.sessionStorage.removeItem(k);
+  location.hash = '#/e/' + DEMO_EVENT; location.reload();
+};
 
 /* ---- the pretend Assistant: prepared answers after a short pause, in the shapes the real one returns */
 const demoWait = ms => new Promise(r => setTimeout(r, ms));
