@@ -85,7 +85,7 @@ Gemini (`run_tests.py` runs it too; it needs only Node).
 The fake database doesn't enforce access rules. Those are tested separately in
 `rules/`, against the real Firestore emulator:
 
-    cd rules && npm install && npm test     # needs Java 21 and Node 22
+    cd rules && npm install && npm test     # needs Java 25 and Node 22
 
 ## What runs on GitHub
 

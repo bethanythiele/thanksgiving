@@ -34,7 +34,7 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'   # firebase-tools needs Java 25 or later
       - name: Test the Firestore rules in the emulator
         working-directory: rules
         run: |
@@ -53,7 +53,7 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'   # firebase-tools needs Java 25 or later
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
