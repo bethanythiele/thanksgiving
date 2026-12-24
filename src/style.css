@@ -56,6 +56,8 @@ svg{flex:0 0 auto}
 .btn.big{min-height:52px;font-size:var(--fs-heading);font-weight:500;padding:10px 40px}
 .btn[disabled]{opacity:.45;cursor:not-allowed}
 .btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+/* a button placed straight in a card keeps its own size on wider screens, never the card's full width */
+@media (min-width:700px){ .card > .btn{justify-self:start} }
 
 /* Hero banner */
 .hero{background:var(--orange);color:var(--white);position:relative;overflow:hidden}

@@ -33,7 +33,7 @@ function renderRecipes(){
   const plan = S.plan;
   const order = plan.recipeOrder.filter(k => plan.recipes[k]);
   const top = `${isHost() ? reviewQueue() : ''}${!isHost() && mySubs().length ? `<section class="card"><h2>Waiting for the host</h2>${mySubs().map(([id,x]) => `<div class="sub">${esc(x.recipe.name)}: sent ${esc(fmtRel(x.at))}</div>`).join('')}</section>` : ''}`;
-  if(!order.length) return `<div class="wrap">${top}<section class="card"><h2>No recipes yet</h2><button class="btn primary" data-act="go" data-v="addDish">Add a dish</button></section></div>`;
+  if(!order.length) return `<div class="wrap">${top}<section class="card"><h2>No recipes yet</h2><div class="btns"><button class="btn primary" data-act="go" data-v="addDish">Add a dish</button></div></section></div>`;
   const cur = order.includes(S.recipeTab) ? S.recipeTab : order[0];
   const r = plan.recipes[cur];
   const tasks = plan.tasks.filter(t => t.r === cur).sort(byListTime(plan));

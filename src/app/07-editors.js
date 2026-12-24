@@ -152,7 +152,7 @@ function renderEditRecipe(){
         <label class="field wide">Notes (one per line)<textarea rows="3" data-b="r.notes" data-type="lines">${lines(r.notes)}</textarea></label>
       </div>
     </details>
-    ${mode === 'edit' && isHost() ? `<section class="card"><button class="btn ghost" data-act="askRemoveRecipe" data-id="${k}">Remove this recipe</button></section>` : ''}`;
+    ${mode === 'edit' && isHost() ? `<section class="card"><div class="btns"><button class="btn ghost" data-act="askRemoveRecipe" data-id="${k}">Remove this recipe</button></div></section>` : ''}`;
   const title = mode === 'new' ? 'Review your dish' : mode === 'review' ? 'Review: ' + r.short : 'Edit: ' + r.short;
   const sub = mode === 'new' ? 'Step 2 of 2. Check what was written, especially the oven, then save.' : mode === 'review' ? '' : 'Changes stay in this editor until you save.';
   return editorPage(title, sub, body);

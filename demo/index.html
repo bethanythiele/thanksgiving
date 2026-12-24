@@ -67,6 +67,8 @@ svg{flex:0 0 auto}
 .btn.big{min-height:52px;font-size:var(--fs-heading);font-weight:500;padding:10px 40px}
 .btn[disabled]{opacity:.45;cursor:not-allowed}
 .btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+/* a button placed straight in a card keeps its own size on wider screens, never the card's full width */
+@media (min-width:700px){ .card > .btn{justify-self:start} }
 
 /* Hero banner */
 .hero{background:var(--orange);color:var(--white);position:relative;overflow:hidden}
@@ -1636,7 +1638,7 @@ const FIREBASE_CONFIG = {
 };
 
 const FB_SDK = 'https://www.gstatic.com/firebasejs/12.12.1/';
-const APP_VERSION = 'v75 · Dec 24';
+const APP_VERSION = 'v76 · Dec 24';
 (function(){ // record what App Check pass the AI requests carry (for troubleshooting)
   const f0 = window.fetch;
   if(!f0) return;
@@ -2607,7 +2609,7 @@ function renderRecipes(){
   const plan = S.plan;
   const order = plan.recipeOrder.filter(k => plan.recipes[k]);
   const top = `${isHost() ? reviewQueue() : ''}${!isHost() && mySubs().length ? `<section class="card"><h2>Waiting for the host</h2>${mySubs().map(([id,x]) => `<div class="sub">${esc(x.recipe.name)}: sent ${esc(fmtRel(x.at))}</div>`).join('')}</section>` : ''}`;
-  if(!order.length) return `<div class="wrap">${top}<section class="card"><h2>No recipes yet</h2><button class="btn primary" data-act="go" data-v="addDish">Add a dish</button></section></div>`;
+  if(!order.length) return `<div class="wrap">${top}<section class="card"><h2>No recipes yet</h2><div class="btns"><button class="btn primary" data-act="go" data-v="addDish">Add a dish</button></div></section></div>`;
   const cur = order.includes(S.recipeTab) ? S.recipeTab : order[0];
   const r = plan.recipes[cur];
   const tasks = plan.tasks.filter(t => t.r === cur).sort(byListTime(plan));
@@ -2870,7 +2872,7 @@ function renderEditRecipe(){
         <label class="field wide">Notes (one per line)<textarea rows="3" data-b="r.notes" data-type="lines">${lines(r.notes)}</textarea></label>
       </div>
     </details>
-    ${mode === 'edit' && isHost() ? `<section class="card"><button class="btn ghost" data-act="askRemoveRecipe" data-id="${k}">Remove this recipe</button></section>` : ''}`;
+    ${mode === 'edit' && isHost() ? `<section class="card"><div class="btns"><button class="btn ghost" data-act="askRemoveRecipe" data-id="${k}">Remove this recipe</button></div></section>` : ''}`;
   const title = mode === 'new' ? 'Review your dish' : mode === 'review' ? 'Review: ' + r.short : 'Edit: ' + r.short;
   const sub = mode === 'new' ? 'Step 2 of 2. Check what was written, especially the oven, then save.' : mode === 'review' ? '' : 'Changes stay in this editor until you save.';
   return editorPage(title, sub, body);

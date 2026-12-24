@@ -2,6 +2,7 @@
 
 Each one must render without a JavaScript error, show content, and not scroll
 sideways on the page itself (wide content scrolls inside its own box instead).
+On a laptop, no button stretches across the page: each keeps its own size.
 """
 import unittest
 
@@ -21,6 +22,9 @@ S.view = 'aiReview';
 DISH = "{name:'Garlic green beans with a very long name for wrapping', short:'Beans', serve:{when:'hot', why:'Best straight from the pan'}, ingredients:[], steps:[], tasks:[{title:'Trim beans', who:'h', day:0, t:'15:00', dur:15, for:'Blanch beans', before:10, steps:['Trim 2 lb green beans.']}, {title:'Blanch beans', who:'mm', day:0, t:'16:00', dur:8, after:[], uses:{burner:1}, steps:['Boil 4 minutes.']}, {title:'Sauté with garlic and a long description', who:'mm', day:0, t:'16:30', dur:10, after:['Blanch beans'], uses:{burner:1}, active:true, steps:['Sauté.']}]}"
 REVIEW = "const p = clone(S.plan), k = addDishFromAI(p, %s); fitDishes(p, [k]); S.draft = {kind:'bulk', mode:'new', plan:p, base:clone(S.plan), recipeIds:[k], jid:'j1', own:false, step:'who', seeAll:{}, moved:{}}; S.view = 'bulkReview';" % DISH
 JOB = "S.jobs = {j1: {by: S.uid, at: Date.now(), n: 3, own: false, status: '%s', runner: 'page', labels: ['Garlic green beans · cooking.test', 'Peach cobbler', 'A pasted recipe <img src=x onerror=window.__xss=1> with a long first line'], d0: {s: 'done', name: 'Garlic green beans'}, d1: {s: 'failed', err: 'no_recipe', msg: 'There is no recipe on this page'}%s}}; S.readingJob = 'j1';"
+
+# A new event with no dishes yet
+EMPTY = "S.plan = blankPlan(S.plan.date, S.plan.dinner); "
 
 SCREENS = [
   # (name, who, setup run inside the app)
@@ -70,6 +74,13 @@ SCREENS = [
   ('editRecipeServe', HOST, "openRecipeEditor('mash');"),
   ('m-newEvent', HOST, "S.view='dashboard'; render(); openModal('newEvent');"),
   ('fourDays', HOST, "const p = clone(S.plan); findTask(p,'w-rub').day = -3; findTask(p,'w-aromatics').day = -2; S.plan = p; S.view='dashboard';"),
+  ('emptyDashboard', HOST, EMPTY + "S.view='dashboard';"),
+  ('emptyRecipes', HOST, EMPTY + "S.view='recipes';"),
+  ('emptyHelpers', HOST, EMPTY + "S.view='helpers';"),
+  ('emptyRecipesAdmin', HOST, EMPTY + "S.view='recipesAdmin';"),
+  ('emptyChat', HOST, EMPTY + "S.chat = {msgs: [], at: 0, busy: false, input: ''}; S.view='chat';"),
+  ('emptyOwnerRecipes', OWNER, EMPTY + "S.view='recipes';"),
+  ('emptyHelper', HELPER, EMPTY),
   ('fourDaysSchedule', HOST, "const p = clone(S.plan); findTask(p,'w-rub').day = -3; findTask(p,'w-aromatics').day = -2; S.plan = p; go('schedule');"),
 ]
 
@@ -83,6 +94,10 @@ class Screens(AppTest):
         self.assertGreater(shown, 40, 'screen is empty')
         sideways = app.js("document.documentElement.scrollWidth - document.documentElement.clientWidth")
         self.assertLessEqual(sideways, 1, f'page scrolls sideways by {sideways}px')
+        if not size['mobile']:
+            wide = app.js("""[...document.querySelectorAll('.btn')].filter(b => b.offsetParent && b.getBoundingClientRect().width > 400)
+              .map(b => b.innerText.trim() + ' (' + Math.round(b.getBoundingClientRect().width) + 'px)')""")
+            self.assertEqual(wide, [], 'buttons stretched across the page')
 
 
 def _make(who, setup, size):
