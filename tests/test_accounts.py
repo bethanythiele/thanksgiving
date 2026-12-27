@@ -331,7 +331,7 @@ class Accounts(AppTest):
         # the job reads one dish; the one made before rides along by name
         stored = app.js("window.__fakeGet('events/ev3/jobs/' + S.readingJob)")
         self.assertEqual((stored['n'], stored['lib']), (1, [{'e': 'ev1', 'k': 'mash', 'name': 'Garlic-buttermilk mashed potatoes'}]))
-        self.assertIn('Made before, no reading needed', app.js(APP_TEXT))
+        app.page.wait_for_function("document.getElementById('app').innerText.includes('Made before, no reading needed')")
         app.page.wait_for_selector('[data-act=jobReview]', timeout=10000)
         self.assertIn('Review 2 dishes', app.js(APP_TEXT))
         app.page.click('[data-act=jobReview]')
