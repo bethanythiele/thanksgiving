@@ -51,6 +51,7 @@ function daySelect(attrs, sel, plan){
 }
 /* The day switch for plan views: full weekday names, or short ones when there are more than three days */
 function dayPick(act, days, day){
+  if(days.length < 2) return '';   // one day: nothing to switch to (the card's heading already names it)
   const short = days.length > 3;
   return `<div class="seg daypick${short ? ' many' : ''}" role="group" aria-label="Day">${days.map(d => `<button data-act="${act}" data-v="${d}" aria-pressed="${d === day}">${esc(short ? DAY_SHORT[d] : DAY_NAME[d])}</button>`).join('')}</div>`;
 }

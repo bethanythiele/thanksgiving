@@ -71,6 +71,8 @@ class Bulk(AppTest):
         app = self.start()
         self.add_two(app)
         self.assertIn('Add 2 dishes', app.js(APP_TEXT))
+        self.assertNotIn('by hand', app.js(APP_TEXT))
+        self.assertIn('use Claude instead', app.js(APP_TEXT))
         jid = self.read_all(app)
         # both read, each with its own request; the stored job has what was given
         self.assertEqual(len(app.js("window.__calls")), 2)

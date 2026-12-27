@@ -140,7 +140,6 @@ document.addEventListener('click', e => {
       (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Copied. Paste it into Claude, then add your recipe.'), () => { if(S.add){ S.add.showPrompt = true; render(); } toast('Copy didn\'t work here. Select the prompt below and copy it.'); });
       break; }
     case 'stopRead': if(S.add && S.add.ctl) S.add.ctl.abort(); break;
-    case 'manualRecipe': manualRecipe(); break;
     case 'fixAI': aiPropose('fix'); break;
     case 'zoom': S.zoom = v; render(); break;
     case 'addOvenStep': { const t = {id: rid('x-'), r: S.draft.recipeId, day:0, t:'15:00', dur:30, who:'mm', title:'Bake', steps:[], uses:{}, oven:{temp:350, slots:1, min:30, max:35, check:''}}; S.draft.plan.tasks.push(t); render(); break; }

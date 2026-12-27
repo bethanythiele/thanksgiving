@@ -8,7 +8,7 @@
    (config/features.serverReading), Google's servers do it and the person can close the app. Otherwise, or if the
    server doesn't pick the job up, this page does it, and carries on where it left off whenever the app is open.
    The dashboard shows each job, and the review opens once the reading is done.
-   A dish can also be one the host made at another event ("lib"): it needs no reading, so it rides along on the job
+   A dish can also be one the host made at another event ("lib"): it already has its steps, so it rides along on the job
    (job.lib: which event and recipe) and joins the others in the review. If every dish is one of those, there's no
    job: the review opens right away. */
 const BULK_MAX = 12, PHOTO_MAX = 4, JOB_WAIT_SERVER = 45000, JOB_STALE_PAGE = 3 * 60000, JOB_STALE_SERVER = 15 * 60000;
@@ -41,7 +41,7 @@ function renderAddDishes(){
       ${B.error ? `<p class="formerr" role="alert">${esc(B.error)}</p>` : ''}
       ${B.busy ? `<div class="thinking" role="status"><span class="spinner" aria-hidden="true"></span><span>Sending ${count === 1 ? 'the recipe' : 'the recipes'}…</span></div>` : ''}
       <div class="btns"><button class="btn primary" data-act="bulkRead" ${B.busy ? 'disabled' : ''}>${label}</button></div>
-      <p class="sub dq-alt">Or <button class="btn link" data-act="manualRecipe" ${B.busy ? 'disabled' : ''}>add a dish by hand</button> · <button class="btn link" data-act="go" data-v="importDish" ${B.busy ? 'disabled' : ''}>use Claude instead</button></p>
+      <p class="sub dq-alt">Or <button class="btn link" data-act="go" data-v="importDish" ${B.busy ? 'disabled' : ''}>use Claude instead</button></p>
     </div>
   </section></div>`;
 }
@@ -66,21 +66,99 @@ function itemHtml(it, i, n){
     <p class="formerr dq-err" id="dq-err-${id}" role="alert">${esc(it.err || '')}</p>
   </li>`;
 }
-/* "A dish you've made before": dishes from the host's other events, one of the ways to add each dish */
+/* "A dish you've made before": dishes from the host's other events, one of the ways to add each dish. A search box
+   with a list under it (a combobox): type to narrow it by dish or event, arrows and Enter or a tap to pick. */
 function libPickHtml(it){
   if(!libOn()) return '';
-  const L = S.lib || {loading: true}, id = it.id;
-  if(L.loading) return `<label class="field">Pick a dish you've made before<select disabled><option>Looking through your other events…</option></select></label>`;
+  const L = S.lib || {loading: true}, id = it.id, lab = "Pick a dish you've made before";
+  if(L.loading) return `<label class="field">${lab}<input disabled placeholder="Looking through your other events…"></label>`;
   if(L.error || !L.items || !L.items.length) return '';
   // not one that's in the plan already, or picked for another dish here
   const have = new Set(Object.values(S.plan.recipes).map(r => String(r.name).toLowerCase()));
   const taken = new Set(bulkState().items.filter(x => x !== it && x.mode === 'lib' && x.lib).map(x => x.lib)), groups = {};
   L.items.forEach(x => { (groups[x.event] = groups[x.event] || []).push(x); });
-  const opt = x => { const v = x.eid + ':' + x.key, inPlan = have.has(String(x.name).toLowerCase()), off = inPlan || taken.has(v);
-    return `<option value="${esc(v)}" ${it.lib === v ? 'selected' : ''} ${off ? 'disabled' : ''}>${esc(x.name)}${inPlan ? ' (in this plan)' : taken.has(v) ? ' (added above)' : ''}</option>`; };
-  return `<label class="field">Pick a dish you've made before<select data-bq="lib" data-id="${id}" aria-describedby="dq-err-${id}"><option value="">${it.lib ? 'None' : 'Choose a dish'}</option>${Object.entries(groups).map(([ev, list]) => `<optgroup label="${esc(ev)}">${list.map(opt).join('')}</optgroup>`).join('')}</select></label>
-    ${it.mode === 'lib' && it.lib ? `<p class="sub" style="margin:0">It comes with its steps and prep jobs, timed for this dinner. No reading needed.</p>` : ''}`;
+  const chosen = it.mode === 'lib' && it.lib ? libItem(it.lib) : null;
+  let n = 0;
+  const opt = (x, ev) => { const v = x.eid + ':' + x.key, inPlan = have.has(String(x.name).toLowerCase()), off = inPlan || taken.has(v);
+    return `<li role="option" id="lpo-${id}-${n++}" class="lp-o" data-v="${esc(v)}" data-q="${esc((x.name + ' ' + ev).toLowerCase())}" aria-selected="${it.lib === v}" ${off ? 'aria-disabled="true"' : `data-act="libChoose" data-id="${id}"`}>
+      <span>${esc(x.name)}</span>${inPlan ? '<span class="sub">In this plan</span>' : taken.has(v) ? '<span class="sub">Added above</span>' : ''}</li>`; };
+  return `<div class="field libpick">
+    <label for="lp-${id}">${lab}</label>
+    <div class="lp-box">${IC.search}<input id="lp-${id}" data-lp="${id}" role="combobox" aria-expanded="false" aria-controls="lpl-${id}" aria-autocomplete="list" autocomplete="off"
+      placeholder="Search your dishes" value="${esc(chosen ? chosen.name : '')}" aria-describedby="dq-err-${id}">
+      ${chosen ? `<button class="lp-x" data-act="libClear" data-id="${id}" aria-label="Clear ${esc(chosen.name)}">${IC.x}</button>` : ''}</div>
+    <ul class="lp-list" id="lpl-${id}" role="listbox" aria-label="Dishes you've made before" hidden>
+      ${Object.entries(groups).map(([ev, list]) => `<li role="presentation" class="lp-g" data-g="${esc(ev)}">${esc(ev)}</li>${list.map(x => opt(x, ev)).join('')}`).join('')}
+      <li role="presentation" class="lp-none" hidden>No dishes match</li>
+    </ul>
+    ${chosen ? `<p class="sub" style="margin:0">From ${esc(chosen.event)}. It comes with its steps and prep jobs, timed for this dinner.</p>` : ''}
+  </div>`;
 }
+// Show the list, narrowed to what's typed (an empty box shows them all)
+function lpOpen(inp, filter){
+  const ul = document.getElementById('lpl-' + inp.dataset.lp); if(!ul) return;
+  const q = filter ? inp.value.trim().toLowerCase() : '';
+  let any = 0, group = null, inGroup = 0;
+  const close = () => { if(group) group.hidden = !inGroup; };
+  for(const li of ul.children){
+    if(li.classList.contains('lp-g')){ close(); group = li; inGroup = 0; continue; }
+    if(!li.classList.contains('lp-o')) continue;
+    const show = !q || li.dataset.q.includes(q); li.hidden = !show; if(show){ any++; inGroup++; }
+  }
+  close();
+  ul.querySelector('.lp-none').hidden = !!any;
+  ul.hidden = false; inp.setAttribute('aria-expanded', 'true');
+  lpActive(inp, null);
+}
+function lpClose(inp){
+  const ul = document.getElementById('lpl-' + inp.dataset.lp); if(ul) ul.hidden = true;
+  inp.setAttribute('aria-expanded', 'false'); inp.removeAttribute('aria-activedescendant');
+}
+function lpActive(inp, li){
+  const ul = document.getElementById('lpl-' + inp.dataset.lp); if(!ul) return;
+  for(const o of ul.querySelectorAll('.lp-o.on')) o.classList.remove('on');
+  if(li){ li.classList.add('on'); inp.setAttribute('aria-activedescendant', li.id); li.scrollIntoView({block: 'nearest'}); }
+  else inp.removeAttribute('aria-activedescendant');
+}
+function lpChoose(id, v){
+  const it = S.bulk && S.bulk.items.find(x => x.id === id); if(!it) return;
+  if(v){ if(it.mode !== 'lib') it.was = it.mode; it.mode = 'lib'; it.lib = v; }
+  else { it.mode = it.was || newItem().mode; it.lib = ''; }
+  it.err = ''; render();
+  const f = document.getElementById('lp-' + id); if(f) f.focus();
+}
+ACTS.libChoose = (el, id) => lpChoose(id, el.dataset.v);
+ACTS.libClear = (el, id) => lpChoose(id, '');
+document.addEventListener('input', e => { if(e.target.dataset && e.target.dataset.lp) lpOpen(e.target, true); });
+document.addEventListener('click', e => { const inp = e.target.closest && e.target.closest('[data-lp]'); if(inp && inp.getAttribute('aria-expanded') !== 'true') lpOpen(inp, false); });
+// tapping the list mustn't take focus from the box first, or it closes before the tap lands
+document.addEventListener('pointerdown', e => { if(e.target.closest && e.target.closest('.lp-list')) e.preventDefault(); });
+document.addEventListener('keydown', e => {
+  const inp = e.target; if(!inp.dataset || !inp.dataset.lp) return;
+  const ul = document.getElementById('lpl-' + inp.dataset.lp); if(!ul) return;
+  const opts = [...ul.querySelectorAll('.lp-o:not([hidden]):not([aria-disabled])')], cur = ul.querySelector('.lp-o.on'), i = opts.indexOf(cur);
+  if(e.key === 'ArrowDown' || e.key === 'ArrowUp'){
+    e.preventDefault();
+    if(ul.hidden){ lpOpen(inp, false); return; }
+    if(opts.length) lpActive(inp, opts[e.key === 'ArrowDown' ? (i + 1) % opts.length : (i <= 0 ? opts.length - 1 : i - 1)]);
+  } else if(e.key === 'Enter' && !ul.hidden){
+    e.preventDefault();
+    const pick = cur || (opts.length === 1 ? opts[0] : null); if(pick) lpChoose(inp.dataset.lp, pick.dataset.v);
+  } else if(e.key === 'Escape' && !ul.hidden){
+    e.preventDefault(); e.stopPropagation(); lpRestore(inp); lpClose(inp);
+  }
+});
+// Leaving the box: an emptied box clears the pick; anything else typed goes back to the dish picked
+function lpRestore(inp){
+  const it = S.bulk && S.bulk.items.find(x => x.id === inp.dataset.lp); if(!it) return;
+  const chosen = it.mode === 'lib' && it.lib ? libItem(it.lib) : null;
+  if(chosen && !inp.value.trim()) return lpChoose(it.id, '');
+  inp.value = chosen ? chosen.name : '';
+}
+document.addEventListener('focusout', e => {
+  const inp = e.target; if(!inp.dataset || !inp.dataset.lp) return;
+  setTimeout(() => { if(document.activeElement !== inp && document.body.contains(inp)){ lpClose(inp); lpRestore(inp); } }, 0);
+});
 document.addEventListener('input', e => {
   const el = e.target;
   if(el.dataset && el.dataset.bq && el.dataset.bq !== 'files' && S.bulk){
@@ -96,14 +174,6 @@ document.addEventListener('change', e => {
   if(el.dataset && el.dataset.bq === 'files' && S.bulk){
     const it = S.bulk.items.find(x => x.id === el.dataset.id); if(!it) return;
     it.files = [...el.files].slice(0, PHOTO_MAX); it.err = ''; render();
-  }
-  // picking a dish made before makes it this dish; clearing it goes back to the way it was being added
-  if(el.dataset && el.dataset.bq === 'lib' && S.bulk){
-    const it = S.bulk.items.find(x => x.id === el.dataset.id); if(!it) return;
-    if(el.value){ if(it.mode !== 'lib') it.was = it.mode; it.mode = 'lib'; it.lib = el.value; }
-    else { it.mode = it.was || newItem().mode; it.lib = ''; }
-    it.err = ''; render();
-    const f = document.querySelector(`select[data-bq="lib"][data-id="${it.id}"]`); if(f) f.focus();
   }
 });
 ACTS.bulkAdd = () => { const B = bulkState(); if(B.items.length < BULK_MAX){ B.items.push(newItem(B.items[B.items.length - 1].mode)); render(); const f = document.querySelectorAll('.dq')[B.items.length - 1]; if(f){ const x = f.querySelector('input,textarea'); if(x) x.focus(); } } };
@@ -155,7 +225,7 @@ async function bulkRead(){
   const libs = use.filter(it => it.mode === 'lib').map(it => libItem(it.lib)), items = use.filter(it => it.mode !== 'lib');
   // only dishes made before: nothing to read, so on to the review
   if(!items.length){ openLibReview(libs); return; }
-  if(!bulkOK()){ B.error = 'Reading isn\'t available right now. Use Claude instead, or add the dish by hand.'; render(); return; }
+  if(!bulkOK()){ B.error = 'Reading isn\'t available right now. Use Claude instead.'; render(); return; }
   B.busy = true; render();
   const jid = randomId(20), path = 'jobs/' + jid;
   try{
@@ -205,7 +275,7 @@ function jobDishList(j, only){
     const ico = d.s === 'done' ? `<span class="jd-ico good" aria-hidden="true">${I_CHECK}</span>` : d.s === 'failed' ? `<span class="jd-ico bad" aria-hidden="true">!</span>` : `<span class="spinner" aria-hidden="true"></span>`;
     const state = d.s === 'done' ? 'Read' : d.s === 'failed' ? jobErrText(d) : j.status === 'uploading' ? 'Sending' : 'Reading';
     return `<li>${ico}<span><b>${esc(name)}</b><span class="sub">${esc(state)}</span></span></li>`;
-  }).join('')}${only ? '' : jobLib(j).map(x => `<li><span class="jd-ico good" aria-hidden="true">${I_CHECK}</span><span><b>${esc(x.name || 'A dish you made before')}</b><span class="sub">Made before, no reading needed</span></span></li>`).join('')}</ul>`;
+  }).join('')}${only ? '' : jobLib(j).map(x => `<li><span class="jd-ico good" aria-hidden="true">${I_CHECK}</span><span><b>${esc(x.name || 'A dish you made before')}</b><span class="sub">Made before, already has its steps</span></span></li>`).join('')}</ul>`;
 }
 function jobErrText(d){
   const c = d && d.err;

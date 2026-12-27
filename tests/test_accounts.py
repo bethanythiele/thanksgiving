@@ -276,23 +276,39 @@ class Accounts(AppTest):
       s['events/ev3/plan/current'] = {plan: blankPlan('2026-12-25', '17:30'), at: 1, by: 'local-fig'};
       return s; }; })();"""
 
-    LIB = 'select[data-bq=lib]'
-    def lib_value(self, app, n, key):
-        return app.js(f"document.querySelectorAll('select[data-bq=lib]')[{n}].querySelector('option[value$=\":{key}\"]').value")
+    LIB = '[data-lp]'
+    def lib_pick(self, app, n, query, key):
+        """Search for a dish made before in dish n (from 1) and tap it"""
+        box = f'.dq:nth-child({n}) [data-lp]'
+        app.page.click(box)
+        app.page.fill(box, query)
+        app.page.click(f'.dq:nth-child({n}) .lp-o[data-v$=":{key}"]')
 
     def test_a_host_adds_dishes_from_another_event_as_a_batch_timed_for_this_dinner(self):
         app = self.open(HOST, WEB, self.SECOND_EVENT + "localStorage.setItem('sc-me:ev3', JSON.stringify({key:'local-fig-bethany', name:'Bethany', role:'host'}));", hash='#/e/ev3')
         app.run("go('addDish');")
         # a dish made before is one of the ways to add each dish: inside it, after "or"
-        app.page.wait_for_selector(self.LIB + ' option[value$=":mash"]', state='attached')
-        self.assertEqual(app.js("[...document.querySelector('.dq').children].map(c => c.className || c.tagName).filter(c => /seg|dq-or|field/.test(c))"), ['seg small', 'field', 'dq-or', 'field'])
-        app.page.select_option(self.LIB, self.lib_value(app, 0, 'mash'))
+        app.page.wait_for_selector(self.LIB)
+        self.assertEqual(app.js("[...document.querySelector('.dq').children].map(c => c.className || c.tagName).filter(c => /seg|dq-or|field/.test(c))"), ['seg small', 'field', 'dq-or', 'field libpick'])
+        # it's searchable: typing narrows the list, by dish or event
+        app.page.click(self.LIB)
+        total = app.js("[...document.querySelectorAll('.dq .lp-o')].filter(o => o.offsetParent).length")
+        app.page.fill(self.LIB, 'MASH')
+        self.assertEqual(app.js("[...document.querySelectorAll('.dq .lp-o')].filter(o => o.offsetParent).map(o => o.dataset.v.split(':')[1])"), ['mash'])
+        self.assertGreater(total, 1)
+        app.page.fill(self.LIB, 'zzz')
+        self.assertEqual(app.js("[document.querySelector('.dq .lp-none').offsetParent !== null, [...document.querySelectorAll('.dq .lp-o, .dq .lp-g')].filter(o => o.offsetParent).length]"), [True, 0])
+        # arrows and Enter pick one
+        app.page.fill(self.LIB, 'mash')
+        app.page.keyboard.press('ArrowDown')
+        app.page.keyboard.press('Enter')
         # picking one doesn't open anything: more dishes can be added first
         self.assertEqual(app.js("[S.view, S.bulk.items[0].mode, document.querySelectorAll('.dq [data-bq=url]').length]"), ['addDish', 'lib', 0])
         self.assertEqual(app.js("document.querySelector('[data-act=bulkRead]').textContent"), 'Review 1 dish')
         app.page.click('[data-act=bulkAdd]')
-        self.assertTrue(app.js("document.querySelectorAll('select[data-bq=lib]')[1].querySelector('option[value$=\":mash\"]').disabled"))   # not twice
-        app.page.select_option(f'.dq:nth-child(2) {self.LIB}', self.lib_value(app, 1, 'beans'))
+        self.assertEqual(app.js("document.querySelectorAll('.dq')[1].querySelector('.lp-o[data-v$=\":mash\"]').getAttribute('aria-disabled')"), 'true')   # not twice
+        self.lib_pick(app, 2, 'bean', 'beans')
+        self.assertEqual(app.js("document.querySelectorAll('[data-lp]')[1].value"), app.js("DEFAULT_PLAN.recipes.beans.name"))
         app.page.click('[data-act=bulkAdd]')    # a third dish, left empty: skipped
         self.assertEqual(app.js("document.querySelector('[data-act=bulkRead]').textContent"), 'Review 2 dishes')
         app.page.click('[data-act=bulkRead]')
@@ -321,17 +337,17 @@ class Accounts(AppTest):
         app = self.open(HOST, WEB, self.SECOND_EVENT + FAKE_READ + "localStorage.setItem('sc-me:ev3', JSON.stringify({key:'local-fig-bethany', name:'Bethany', role:'host'}));", hash='#/e/ev3')
         app.run(STUB)
         app.run("go('addDish');")
-        app.page.wait_for_selector(self.LIB + ' option[value$=":mash"]', state='attached')
+        app.page.wait_for_selector(self.LIB)
         app.page.fill('.dq [data-bq=url]', 'https://cooking.test/garlic-green-beans')
         app.page.click('[data-act=bulkAdd]')
-        app.page.select_option(f'.dq:nth-child(2) {self.LIB}', self.lib_value(app, 1, 'mash'))
+        self.lib_pick(app, 2, 'potato', 'mash')
         self.assertEqual(app.js("document.querySelector('[data-act=bulkRead]').textContent"), 'Add 2 dishes')
         app.page.click('[data-act=bulkRead]')
         app.page.wait_for_function("S.view === 'reading'")
         # the job reads one dish; the one made before rides along by name
         stored = app.js("window.__fakeGet('events/ev3/jobs/' + S.readingJob)")
         self.assertEqual((stored['n'], stored['lib']), (1, [{'e': 'ev1', 'k': 'mash', 'name': 'Garlic-buttermilk mashed potatoes'}]))
-        app.page.wait_for_function("document.getElementById('app').innerText.includes('Made before, no reading needed')")
+        app.page.wait_for_function("document.getElementById('app').innerText.includes('Made before, already has its steps')")
         app.page.wait_for_selector('[data-act=jobReview]', timeout=10000)
         self.assertIn('Review 2 dishes', app.js(APP_TEXT))
         app.page.click('[data-act=jobReview]')
@@ -341,6 +357,12 @@ class Accounts(AppTest):
         app.page.click('[data-act=rvAdd]')
         app.page.wait_for_timeout(200)
         self.assertEqual(len(app.stored('plan/current')['plan']['recipeOrder']), 2)
+
+    def test_the_day_switch_shows_only_when_there_is_more_than_one_day(self):
+        app = self.open(HOST, WEB)
+        self.assertGreater(app.js("document.querySelectorAll('.daypick button').length"), 1)
+        app.run("S.plan = blankPlan(S.plan.date, S.plan.dinner); S.view = 'dashboard'; render();")
+        self.assertEqual(app.js("[document.querySelectorAll('.daypick').length, document.getElementById('pl-h').closest('.card').querySelector('.card-h .sub').textContent.length > 0]"), [0, True])
 
     def test_cloning_an_event_starts_a_new_one_with_the_same_dishes_and_no_progress(self):
         app = self.open(NOONE, WEB, as_google('local-fig', 'Bethany Thiele', 'bethany@example.com'), hash='#/')

@@ -25,7 +25,7 @@ function renderAddDish(){
     ${A.mode === 'library' && canLib ? '' : `<div class="actionbar">
     ${A.error ? `<p class="formerr" role="alert">${esc(A.error)}</p>` : ''}
     ${A.busy ? `<div class="thinking" role="status"><span class="spinner" aria-hidden="true"></span><span>${esc(A.status || 'Reading the recipe…')}</span></div>` : ''}
-    <div class="btns">${A.busy ? `<button class="btn" data-act="stopRead">Stop</button>` : (A.mode === 'claude' ? `<button class="btn primary" data-act="importDish">Add Claude's answer to the plan</button>` : `<button class="btn primary" data-act="readRecipe">Analyze with the Assistant and add to the plan</button>`)}<button class="btn ghost" data-act="manualRecipe" ${A.busy?'disabled':''}>Manually add to the plan</button></div>
+    <div class="btns">${A.busy ? `<button class="btn" data-act="stopRead">Stop</button>` : (A.mode === 'claude' ? `<button class="btn primary" data-act="importDish">Add Claude's answer to the plan</button>` : `<button class="btn primary" data-act="readRecipe">Analyze with the Assistant and add to the plan</button>`)}</div>
     </div>`}
   </section></div>`;
 }
@@ -51,7 +51,7 @@ function renderImportDish(){
     ${isHost() ? '' : `<label class="check-field"><input type="checkbox" id="add-own" ${A.own?'checked':''}> I'm making this dish</label>`}
     <div class="actionbar">
     ${A.error ? `<p class="formerr" role="alert">${esc(A.error)}</p>` : ''}
-    <div class="btns"><button class="btn primary" data-act="importDish">Add Claude's answer to the plan</button><button class="btn ghost" data-act="manualRecipe">Manually add to the plan</button></div>
+    <div class="btns"><button class="btn primary" data-act="importDish">Add Claude's answer to the plan</button></div>
     </div>
   </section></div>`;
 }
@@ -209,7 +209,7 @@ async function readRecipe(){
   if(A.mode === 'link' && !/^https?:\/\/\S+\.\S+/i.test(link || '')){ A.error = 'Paste the full link, starting with https://'; render(); return; }
   if(!link && (photo ? !A.files.length : A.text.trim().length < 40)){ A.error = photo ? 'Add a photo of the recipe first.' : 'Paste the recipe, including its ingredients and instructions.'; render(); return; }
   const sample = await getSample();
-  if(!sample){ A.error = 'Automatic reading isn\'t available right now. Use the Claude copy-and-paste option, or enter the dish by hand.'; render(); return; }
+  if(!sample){ A.error = 'Automatic reading isn\'t available right now. Use the Claude copy-and-paste option instead.'; render(); return; }
   A.busy = true; A.status = 'Reading the recipe and fitting it into the day. This can take a minute.'; A.ctl = new AbortController(); render();
   try{
     const input = link ? `Open this web page and read the recipe on it: ${link}\nUse only what the page says; if you can't open it or it has no recipe, reply with the error JSON.` : A.text;
@@ -220,10 +220,10 @@ async function readRecipe(){
     S.add = null; S.openTask = null; S.view = 'editRecipe'; window.scrollTo(0,0);
   }catch(e){
     const c = e && e.code;
-    A.error = c === 'cancelled' ? '' : c === 'not_granted' || c === 'sampling_disabled' ? 'Automatic reading isn\'t allowed here. Use the Claude copy-and-paste option or enter it by hand.'
+    A.error = c === 'cancelled' ? '' : c === 'not_granted' || c === 'sampling_disabled' ? 'Automatic reading isn\'t allowed here. Use the Claude copy-and-paste option instead.'
       : c === 'ai_off' ? 'The Assistant isn\'t switched on in Firebase yet, or Google is still turning it on. Try again in a few minutes, or use the Claude copy-and-paste option.'
       : c === 'appcheck' ? 'Firebase App Check rejected the Assistant\'s request.'
-      : c === 'paused' ? 'The Assistant is paused because its budget is used up. You can still add the dish by hand.'
+      : c === 'paused' ? 'The Assistant is paused because its budget is used up. You can still use the Claude copy-and-paste option.'
       : c === 'daily_limit' ? dailyLimitText()
       : c === 'rate_limited' ? 'The Assistant is busy right now. Try again in a minute.'
       : c === 'image_rejected' ? 'That photo couldn\'t be used. Try a clearer JPEG or PNG.'
@@ -232,14 +232,6 @@ async function readRecipe(){
       : 'Something went wrong reading the recipe. Try again.';
     if(c && c !== 'cancelled' && S.aiErr) A.error += ' Details: ' + S.aiErr;
   }finally{ A.busy = false; render(); }
-}
-function manualRecipe(){
-  const k = rid('r-'), p = clone(S.plan);
-  p.recipes[k] = {name:'New dish', short:'New dish', meta:[], notes:[], ingredients:[{g:'Ingredients', items:[]}], steps:[]};
-  p.recipeOrder.push(k);
-  const own = S.add ? S.add.own : !isHost();
-  S.draft = {kind:'recipe', mode:'new', plan:p, base:clone(S.plan), recipeId:k, own: isHost() ? false : own, ownerKey: isHost() ? null : (own ? S.key : null)};
-  S.add = null; S.view = 'editRecipe'; render(); window.scrollTo(0,0);
 }
 /* ============ SAVE / SUBMIT A DRAFT ============ */
 function setOwner(rk, key){

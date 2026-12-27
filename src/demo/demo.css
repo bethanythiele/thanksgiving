@@ -2,5 +2,7 @@
 /* ============ DEMO ============ */
 .demobar{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;padding:8px max(16px, env(safe-area-inset-left));background:var(--ink);color:var(--cream);font-size:var(--fs-caption)}
 .db-tag{font-weight:700;text-transform:uppercase;letter-spacing:.08em;background:var(--yellow);color:var(--ink);border-radius:6px;padding:3px 8px;font-size:var(--fs-micro)}
+/* nothing that leads out of the demo: Claude copy-and-paste needs the visitor's own Claude account */
+.demo .dq-alt{display:none !important}
 /* nothing that leads out of the demo */
 .demo [data-act=signOut],.demo [data-act=signIn],.demo [data-act=askDeleteEvent],.demo [data-act=askLeave],.demo .rh-row{display:none !important}

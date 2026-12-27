@@ -953,6 +953,24 @@ h2 .opt{font-size:var(--fs-caption);font-weight:500;color:var(--muted);margin-le
 .dq-or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:var(--fs-caption);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
 .dq-or::before,.dq-or::after{content:'';flex:1;height:1px;background:var(--line)}
 .dq-lib .seg button[aria-pressed=false]{opacity:.85}
+/* the dish-made-before search: a box with a list that opens under it */
+.libpick{position:relative}
+.lp-box{position:relative;display:flex;align-items:center}
+.lp-box > svg{position:absolute;left:12px;width:18px;height:18px;color:var(--muted);pointer-events:none}
+.lp-box input{padding-left:38px;padding-right:44px;width:100%}
+.lp-x{position:absolute;right:4px;width:40px;height:40px;display:grid;place-items:center;border:0;background:none;color:var(--muted);border-radius:8px;cursor:pointer}
+.lp-x svg{width:18px;height:18px}
+.lp-x:hover{color:var(--ink);background:var(--bg)}
+.lp-list{list-style:none;margin:4px 0 0;padding:6px;max-height:280px;overflow-y:auto;border:1px solid var(--line);border-radius:12px;background:var(--white);box-shadow:0 8px 24px rgba(57,23,19,.12)}
+.lp-g{padding:8px 10px 4px;font-size:var(--fs-caption);font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.lp-o{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border-radius:8px;cursor:pointer;min-height:44px}
+.lp-o:hover,.lp-o.on{background:var(--ask-bg)}
+.lp-o[aria-selected=true]{font-weight:600}
+.lp-o[aria-disabled=true]{cursor:default;color:var(--muted)}
+.lp-o[aria-disabled=true]:hover{background:none}
+.lp-o .sub{font-size:var(--fs-caption);white-space:nowrap}
+.lp-none{padding:10px;color:var(--muted)}
+.lp-list [hidden],.lp-list[hidden]{display:none}
 .dq-err:empty{display:none}
 .dq-err{margin:0}
 .dq-alt{margin:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -1432,7 +1450,7 @@ const FIREBASE_CONFIG = {
 };
 
 const FB_SDK = 'https://www.gstatic.com/firebasejs/12.12.1/';
-const APP_VERSION = 'v78 · Dec 26';
+const APP_VERSION = 'v79 · Dec 27';
 (function(){ // record what App Check pass the AI requests carry (for troubleshooting)
   const f0 = window.fetch;
   if(!f0) return;
@@ -1589,6 +1607,7 @@ function daySelect(attrs, sel, plan){
 }
 /* The day switch for plan views: full weekday names, or short ones when there are more than three days */
 function dayPick(act, days, day){
+  if(days.length < 2) return '';   // one day: nothing to switch to (the card's heading already names it)
   const short = days.length > 3;
   return `<div class="seg daypick${short ? ' many' : ''}" role="group" aria-label="Day">${days.map(d => `<button data-act="${act}" data-v="${d}" aria-pressed="${d === day}">${esc(short ? DAY_SHORT[d] : DAY_NAME[d])}</button>`).join('')}</div>`;
 }
@@ -2171,6 +2190,7 @@ const IC = {
   plus2: svgI('<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>'),
   swap: svgI('<path d="M16 3l4 4l-4 4"/><path d="M10 7h10"/><path d="M8 13l-4 4l4 4"/><path d="M4 17h9"/>'),   // two arrows: switch user
   ask: svgI('<circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c0-3.6 2.9-6.5 6.5-6.5 1.4 0 2.7.4 3.7 1.2"/><path d="M18 14v6M15 17h6"/>'),
+  search: svgI('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>'),
   x: svgI('<path d="M6 6l12 12M18 6L6 18"/>'),
   copy: svgI('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>'),
   back: '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M7.96519 0.00464906C7.97907 0.0052505 7.99116 0.00601461 8.00131 0.00656111C8.01145 0.00603131 8.02355 0.00522804 8.03743 0.00464906C8.08128 0.00281961 8.14352 0.00108935 8.22196 0.000612498C8.37882 -0.000340105 8.60134 0.00401786 8.87251 0.0254692C9.41354 0.0682712 10.1561 0.179041 10.9614 0.45207C12.5804 1.00103 14.4643 2.21416 15.4376 4.83046L15.4384 4.8328C16.1872 6.87471 16.1872 9.12531 15.4384 11.1672L15.4376 11.1693C14.4644 13.7889 12.5805 15.0023 10.9611 15.5505C10.1558 15.8231 9.41298 15.9331 8.87189 15.9754C8.60069 15.9966 8.37821 16.001 8.22134 15.9998C8.14288 15.9993 8.08067 15.9973 8.0368 15.9954C8.02302 15.9948 8.011 15.994 8.00089 15.9935C7.99078 15.994 7.97877 15.9948 7.96498 15.9954C7.92111 15.9973 7.85891 15.9993 7.78045 15.9998C7.62351 16.001 7.40079 15.9966 7.12948 15.9754C6.58824 15.9331 5.84549 15.8231 5.04001 15.5505C3.42032 15.0023 1.53611 13.789 0.564028 11.1691L0.563406 11.1679C-0.187809 9.12604 -0.187795 6.8742 0.563406 4.83237L0.564028 4.83089C1.5361 2.21002 3.42022 0.996606 5.04001 0.448671C5.84557 0.176171 6.58841 0.0662783 7.12969 0.0241945C7.40101 0.00310091 7.62371 -0.00100676 7.78065 0.000187597C7.85911 0.00078569 7.92132 0.00274873 7.96519 0.00464906ZM7.77277 1.08793C7.6417 1.08694 7.44873 1.09042 7.21023 1.10897C6.73189 1.14616 6.07771 1.24321 5.37359 1.48139C3.97428 1.95474 2.3885 2.97735 1.55791 5.21542L1.55812 5.21564C0.897802 7.01039 0.897813 8.98963 1.55812 10.7844H1.55791C2.38845 13.0215 3.97412 14.0441 5.37359 14.5178C6.07778 14.7561 6.73207 14.8535 7.21044 14.8908C7.44887 14.9095 7.6417 14.913 7.77277 14.9121C7.83825 14.9116 7.8883 14.9101 7.92056 14.9087C7.93665 14.908 7.94842 14.9074 7.95543 14.907C7.95886 14.9068 7.96115 14.9064 7.96228 14.9064C7.98771 14.9045 8.01325 14.9045 8.03867 14.9064C8.03867 14.9064 8.0389 14.9063 8.03929 14.9064L8.03971 14.9066H8.0395C8.04064 14.9066 8.04307 14.9068 8.04656 14.907C8.05358 14.9074 8.06522 14.908 8.08123 14.9087C8.11346 14.9101 8.16337 14.9116 8.22881 14.9121C8.35982 14.913 8.55272 14.9095 8.79114 14.8908C9.26932 14.8535 9.92336 14.7561 10.6274 14.5178C12.0265 14.0441 13.6121 13.0215 14.4437 10.7844C15.1016 8.98988 15.1018 7.01218 14.4443 5.21755L14.4049 5.11366C13.5635 2.9507 12.0051 1.9518 10.6272 1.48458C9.923 1.24583 9.26876 1.14786 8.79052 1.11003C8.55208 1.09117 8.35922 1.08735 8.22819 1.08815C8.16275 1.08855 8.11284 1.0902 8.0806 1.09155C8.06452 1.09222 8.05274 1.09284 8.04573 1.09325C8.04233 1.09344 8.04002 1.09338 8.03888 1.09346C8.01324 1.09534 7.9875 1.0956 7.96187 1.09367V1.09346C7.96067 1.09338 7.95844 1.09344 7.95523 1.09325C7.94821 1.09283 7.93644 1.09203 7.92035 1.09133C7.88812 1.08994 7.8382 1.08843 7.77277 1.08793ZM5.77733 8.13492C5.77733 7.73401 5.8674 7.33851 6.04053 6.97897C6.2137 6.61937 6.46535 6.30538 6.77598 6.06119L6.7766 6.06055L8.80858 4.46823C9.04159 4.28562 9.37515 4.33087 9.55357 4.56936C9.73199 4.80785 9.68778 5.14924 9.45476 5.33185L7.42258 6.92437L7.42238 6.92416C7.24129 7.0667 7.09471 7.25005 6.99373 7.45975C6.89259 7.66978 6.84013 7.90084 6.84012 8.13492C6.84012 8.36899 6.89259 8.60004 6.99373 8.81009C7.09469 9.01975 7.24134 9.20293 7.42238 9.34546L9.45435 10.9357C9.68748 11.1181 9.73204 11.4595 9.55378 11.6981C9.37551 11.9367 9.04211 11.9821 8.80899 11.7997L6.77681 10.2095L6.77598 10.2089C6.46535 9.96467 6.2137 9.65046 6.04053 9.29086C5.86741 8.93133 5.77733 8.53584 5.77733 8.13492Z"/></svg>',
@@ -3302,7 +3322,7 @@ function renderAddDish(){
     ${A.mode === 'library' && canLib ? '' : `<div class="actionbar">
     ${A.error ? `<p class="formerr" role="alert">${esc(A.error)}</p>` : ''}
     ${A.busy ? `<div class="thinking" role="status"><span class="spinner" aria-hidden="true"></span><span>${esc(A.status || 'Reading the recipe…')}</span></div>` : ''}
-    <div class="btns">${A.busy ? `<button class="btn" data-act="stopRead">Stop</button>` : (A.mode === 'claude' ? `<button class="btn primary" data-act="importDish">Add Claude's answer to the plan</button>` : `<button class="btn primary" data-act="readRecipe">Analyze with the Assistant and add to the plan</button>`)}<button class="btn ghost" data-act="manualRecipe" ${A.busy?'disabled':''}>Manually add to the plan</button></div>
+    <div class="btns">${A.busy ? `<button class="btn" data-act="stopRead">Stop</button>` : (A.mode === 'claude' ? `<button class="btn primary" data-act="importDish">Add Claude's answer to the plan</button>` : `<button class="btn primary" data-act="readRecipe">Analyze with the Assistant and add to the plan</button>`)}</div>
     </div>`}
   </section></div>`;
 }
@@ -3328,7 +3348,7 @@ function renderImportDish(){
     ${isHost() ? '' : `<label class="check-field"><input type="checkbox" id="add-own" ${A.own?'checked':''}> I'm making this dish</label>`}
     <div class="actionbar">
     ${A.error ? `<p class="formerr" role="alert">${esc(A.error)}</p>` : ''}
-    <div class="btns"><button class="btn primary" data-act="importDish">Add Claude's answer to the plan</button><button class="btn ghost" data-act="manualRecipe">Manually add to the plan</button></div>
+    <div class="btns"><button class="btn primary" data-act="importDish">Add Claude's answer to the plan</button></div>
     </div>
   </section></div>`;
 }
@@ -3486,7 +3506,7 @@ async function readRecipe(){
   if(A.mode === 'link' && !/^https?:\/\/\S+\.\S+/i.test(link || '')){ A.error = 'Paste the full link, starting with https://'; render(); return; }
   if(!link && (photo ? !A.files.length : A.text.trim().length < 40)){ A.error = photo ? 'Add a photo of the recipe first.' : 'Paste the recipe, including its ingredients and instructions.'; render(); return; }
   const sample = await getSample();
-  if(!sample){ A.error = 'Automatic reading isn\'t available right now. Use the Claude copy-and-paste option, or enter the dish by hand.'; render(); return; }
+  if(!sample){ A.error = 'Automatic reading isn\'t available right now. Use the Claude copy-and-paste option instead.'; render(); return; }
   A.busy = true; A.status = 'Reading the recipe and fitting it into the day. This can take a minute.'; A.ctl = new AbortController(); render();
   try{
     const input = link ? `Open this web page and read the recipe on it: ${link}\nUse only what the page says; if you can't open it or it has no recipe, reply with the error JSON.` : A.text;
@@ -3497,10 +3517,10 @@ async function readRecipe(){
     S.add = null; S.openTask = null; S.view = 'editRecipe'; window.scrollTo(0,0);
   }catch(e){
     const c = e && e.code;
-    A.error = c === 'cancelled' ? '' : c === 'not_granted' || c === 'sampling_disabled' ? 'Automatic reading isn\'t allowed here. Use the Claude copy-and-paste option or enter it by hand.'
+    A.error = c === 'cancelled' ? '' : c === 'not_granted' || c === 'sampling_disabled' ? 'Automatic reading isn\'t allowed here. Use the Claude copy-and-paste option instead.'
       : c === 'ai_off' ? 'The Assistant isn\'t switched on in Firebase yet, or Google is still turning it on. Try again in a few minutes, or use the Claude copy-and-paste option.'
       : c === 'appcheck' ? 'Firebase App Check rejected the Assistant\'s request.'
-      : c === 'paused' ? 'The Assistant is paused because its budget is used up. You can still add the dish by hand.'
+      : c === 'paused' ? 'The Assistant is paused because its budget is used up. You can still use the Claude copy-and-paste option.'
       : c === 'daily_limit' ? dailyLimitText()
       : c === 'rate_limited' ? 'The Assistant is busy right now. Try again in a minute.'
       : c === 'image_rejected' ? 'That photo couldn\'t be used. Try a clearer JPEG or PNG.'
@@ -3509,14 +3529,6 @@ async function readRecipe(){
       : 'Something went wrong reading the recipe. Try again.';
     if(c && c !== 'cancelled' && S.aiErr) A.error += ' Details: ' + S.aiErr;
   }finally{ A.busy = false; render(); }
-}
-function manualRecipe(){
-  const k = rid('r-'), p = clone(S.plan);
-  p.recipes[k] = {name:'New dish', short:'New dish', meta:[], notes:[], ingredients:[{g:'Ingredients', items:[]}], steps:[]};
-  p.recipeOrder.push(k);
-  const own = S.add ? S.add.own : !isHost();
-  S.draft = {kind:'recipe', mode:'new', plan:p, base:clone(S.plan), recipeId:k, own: isHost() ? false : own, ownerKey: isHost() ? null : (own ? S.key : null)};
-  S.add = null; S.view = 'editRecipe'; render(); window.scrollTo(0,0);
 }
 /* ============ SAVE / SUBMIT A DRAFT ============ */
 function setOwner(rk, key){
@@ -4490,7 +4502,6 @@ document.addEventListener('click', e => {
       (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Copied. Paste it into Claude, then add your recipe.'), () => { if(S.add){ S.add.showPrompt = true; render(); } toast('Copy didn\'t work here. Select the prompt below and copy it.'); });
       break; }
     case 'stopRead': if(S.add && S.add.ctl) S.add.ctl.abort(); break;
-    case 'manualRecipe': manualRecipe(); break;
     case 'fixAI': aiPropose('fix'); break;
     case 'zoom': S.zoom = v; render(); break;
     case 'addOvenStep': { const t = {id: rid('x-'), r: S.draft.recipeId, day:0, t:'15:00', dur:30, who:'mm', title:'Bake', steps:[], uses:{}, oven:{temp:350, slots:1, min:30, max:35, check:''}}; S.draft.plan.tasks.push(t); render(); break; }
@@ -5366,7 +5377,7 @@ const ACCOUNT_ACTS = {
    (config/features.serverReading), Google's servers do it and the person can close the app. Otherwise, or if the
    server doesn't pick the job up, this page does it, and carries on where it left off whenever the app is open.
    The dashboard shows each job, and the review opens once the reading is done.
-   A dish can also be one the host made at another event ("lib"): it needs no reading, so it rides along on the job
+   A dish can also be one the host made at another event ("lib"): it already has its steps, so it rides along on the job
    (job.lib: which event and recipe) and joins the others in the review. If every dish is one of those, there's no
    job: the review opens right away. */
 const BULK_MAX = 12, PHOTO_MAX = 4, JOB_WAIT_SERVER = 45000, JOB_STALE_PAGE = 3 * 60000, JOB_STALE_SERVER = 15 * 60000;
@@ -5399,7 +5410,7 @@ function renderAddDishes(){
       ${B.error ? `<p class="formerr" role="alert">${esc(B.error)}</p>` : ''}
       ${B.busy ? `<div class="thinking" role="status"><span class="spinner" aria-hidden="true"></span><span>Sending ${count === 1 ? 'the recipe' : 'the recipes'}…</span></div>` : ''}
       <div class="btns"><button class="btn primary" data-act="bulkRead" ${B.busy ? 'disabled' : ''}>${label}</button></div>
-      <p class="sub dq-alt">Or <button class="btn link" data-act="manualRecipe" ${B.busy ? 'disabled' : ''}>add a dish by hand</button> · <button class="btn link" data-act="go" data-v="importDish" ${B.busy ? 'disabled' : ''}>use Claude instead</button></p>
+      <p class="sub dq-alt">Or <button class="btn link" data-act="go" data-v="importDish" ${B.busy ? 'disabled' : ''}>use Claude instead</button></p>
     </div>
   </section></div>`;
 }
@@ -5424,21 +5435,99 @@ function itemHtml(it, i, n){
     <p class="formerr dq-err" id="dq-err-${id}" role="alert">${esc(it.err || '')}</p>
   </li>`;
 }
-/* "A dish you've made before": dishes from the host's other events, one of the ways to add each dish */
+/* "A dish you've made before": dishes from the host's other events, one of the ways to add each dish. A search box
+   with a list under it (a combobox): type to narrow it by dish or event, arrows and Enter or a tap to pick. */
 function libPickHtml(it){
   if(!libOn()) return '';
-  const L = S.lib || {loading: true}, id = it.id;
-  if(L.loading) return `<label class="field">Pick a dish you've made before<select disabled><option>Looking through your other events…</option></select></label>`;
+  const L = S.lib || {loading: true}, id = it.id, lab = "Pick a dish you've made before";
+  if(L.loading) return `<label class="field">${lab}<input disabled placeholder="Looking through your other events…"></label>`;
   if(L.error || !L.items || !L.items.length) return '';
   // not one that's in the plan already, or picked for another dish here
   const have = new Set(Object.values(S.plan.recipes).map(r => String(r.name).toLowerCase()));
   const taken = new Set(bulkState().items.filter(x => x !== it && x.mode === 'lib' && x.lib).map(x => x.lib)), groups = {};
   L.items.forEach(x => { (groups[x.event] = groups[x.event] || []).push(x); });
-  const opt = x => { const v = x.eid + ':' + x.key, inPlan = have.has(String(x.name).toLowerCase()), off = inPlan || taken.has(v);
-    return `<option value="${esc(v)}" ${it.lib === v ? 'selected' : ''} ${off ? 'disabled' : ''}>${esc(x.name)}${inPlan ? ' (in this plan)' : taken.has(v) ? ' (added above)' : ''}</option>`; };
-  return `<label class="field">Pick a dish you've made before<select data-bq="lib" data-id="${id}" aria-describedby="dq-err-${id}"><option value="">${it.lib ? 'None' : 'Choose a dish'}</option>${Object.entries(groups).map(([ev, list]) => `<optgroup label="${esc(ev)}">${list.map(opt).join('')}</optgroup>`).join('')}</select></label>
-    ${it.mode === 'lib' && it.lib ? `<p class="sub" style="margin:0">It comes with its steps and prep jobs, timed for this dinner. No reading needed.</p>` : ''}`;
+  const chosen = it.mode === 'lib' && it.lib ? libItem(it.lib) : null;
+  let n = 0;
+  const opt = (x, ev) => { const v = x.eid + ':' + x.key, inPlan = have.has(String(x.name).toLowerCase()), off = inPlan || taken.has(v);
+    return `<li role="option" id="lpo-${id}-${n++}" class="lp-o" data-v="${esc(v)}" data-q="${esc((x.name + ' ' + ev).toLowerCase())}" aria-selected="${it.lib === v}" ${off ? 'aria-disabled="true"' : `data-act="libChoose" data-id="${id}"`}>
+      <span>${esc(x.name)}</span>${inPlan ? '<span class="sub">In this plan</span>' : taken.has(v) ? '<span class="sub">Added above</span>' : ''}</li>`; };
+  return `<div class="field libpick">
+    <label for="lp-${id}">${lab}</label>
+    <div class="lp-box">${IC.search}<input id="lp-${id}" data-lp="${id}" role="combobox" aria-expanded="false" aria-controls="lpl-${id}" aria-autocomplete="list" autocomplete="off"
+      placeholder="Search your dishes" value="${esc(chosen ? chosen.name : '')}" aria-describedby="dq-err-${id}">
+      ${chosen ? `<button class="lp-x" data-act="libClear" data-id="${id}" aria-label="Clear ${esc(chosen.name)}">${IC.x}</button>` : ''}</div>
+    <ul class="lp-list" id="lpl-${id}" role="listbox" aria-label="Dishes you've made before" hidden>
+      ${Object.entries(groups).map(([ev, list]) => `<li role="presentation" class="lp-g" data-g="${esc(ev)}">${esc(ev)}</li>${list.map(x => opt(x, ev)).join('')}`).join('')}
+      <li role="presentation" class="lp-none" hidden>No dishes match</li>
+    </ul>
+    ${chosen ? `<p class="sub" style="margin:0">From ${esc(chosen.event)}. It comes with its steps and prep jobs, timed for this dinner.</p>` : ''}
+  </div>`;
 }
+// Show the list, narrowed to what's typed (an empty box shows them all)
+function lpOpen(inp, filter){
+  const ul = document.getElementById('lpl-' + inp.dataset.lp); if(!ul) return;
+  const q = filter ? inp.value.trim().toLowerCase() : '';
+  let any = 0, group = null, inGroup = 0;
+  const close = () => { if(group) group.hidden = !inGroup; };
+  for(const li of ul.children){
+    if(li.classList.contains('lp-g')){ close(); group = li; inGroup = 0; continue; }
+    if(!li.classList.contains('lp-o')) continue;
+    const show = !q || li.dataset.q.includes(q); li.hidden = !show; if(show){ any++; inGroup++; }
+  }
+  close();
+  ul.querySelector('.lp-none').hidden = !!any;
+  ul.hidden = false; inp.setAttribute('aria-expanded', 'true');
+  lpActive(inp, null);
+}
+function lpClose(inp){
+  const ul = document.getElementById('lpl-' + inp.dataset.lp); if(ul) ul.hidden = true;
+  inp.setAttribute('aria-expanded', 'false'); inp.removeAttribute('aria-activedescendant');
+}
+function lpActive(inp, li){
+  const ul = document.getElementById('lpl-' + inp.dataset.lp); if(!ul) return;
+  for(const o of ul.querySelectorAll('.lp-o.on')) o.classList.remove('on');
+  if(li){ li.classList.add('on'); inp.setAttribute('aria-activedescendant', li.id); li.scrollIntoView({block: 'nearest'}); }
+  else inp.removeAttribute('aria-activedescendant');
+}
+function lpChoose(id, v){
+  const it = S.bulk && S.bulk.items.find(x => x.id === id); if(!it) return;
+  if(v){ if(it.mode !== 'lib') it.was = it.mode; it.mode = 'lib'; it.lib = v; }
+  else { it.mode = it.was || newItem().mode; it.lib = ''; }
+  it.err = ''; render();
+  const f = document.getElementById('lp-' + id); if(f) f.focus();
+}
+ACTS.libChoose = (el, id) => lpChoose(id, el.dataset.v);
+ACTS.libClear = (el, id) => lpChoose(id, '');
+document.addEventListener('input', e => { if(e.target.dataset && e.target.dataset.lp) lpOpen(e.target, true); });
+document.addEventListener('click', e => { const inp = e.target.closest && e.target.closest('[data-lp]'); if(inp && inp.getAttribute('aria-expanded') !== 'true') lpOpen(inp, false); });
+// tapping the list mustn't take focus from the box first, or it closes before the tap lands
+document.addEventListener('pointerdown', e => { if(e.target.closest && e.target.closest('.lp-list')) e.preventDefault(); });
+document.addEventListener('keydown', e => {
+  const inp = e.target; if(!inp.dataset || !inp.dataset.lp) return;
+  const ul = document.getElementById('lpl-' + inp.dataset.lp); if(!ul) return;
+  const opts = [...ul.querySelectorAll('.lp-o:not([hidden]):not([aria-disabled])')], cur = ul.querySelector('.lp-o.on'), i = opts.indexOf(cur);
+  if(e.key === 'ArrowDown' || e.key === 'ArrowUp'){
+    e.preventDefault();
+    if(ul.hidden){ lpOpen(inp, false); return; }
+    if(opts.length) lpActive(inp, opts[e.key === 'ArrowDown' ? (i + 1) % opts.length : (i <= 0 ? opts.length - 1 : i - 1)]);
+  } else if(e.key === 'Enter' && !ul.hidden){
+    e.preventDefault();
+    const pick = cur || (opts.length === 1 ? opts[0] : null); if(pick) lpChoose(inp.dataset.lp, pick.dataset.v);
+  } else if(e.key === 'Escape' && !ul.hidden){
+    e.preventDefault(); e.stopPropagation(); lpRestore(inp); lpClose(inp);
+  }
+});
+// Leaving the box: an emptied box clears the pick; anything else typed goes back to the dish picked
+function lpRestore(inp){
+  const it = S.bulk && S.bulk.items.find(x => x.id === inp.dataset.lp); if(!it) return;
+  const chosen = it.mode === 'lib' && it.lib ? libItem(it.lib) : null;
+  if(chosen && !inp.value.trim()) return lpChoose(it.id, '');
+  inp.value = chosen ? chosen.name : '';
+}
+document.addEventListener('focusout', e => {
+  const inp = e.target; if(!inp.dataset || !inp.dataset.lp) return;
+  setTimeout(() => { if(document.activeElement !== inp && document.body.contains(inp)){ lpClose(inp); lpRestore(inp); } }, 0);
+});
 document.addEventListener('input', e => {
   const el = e.target;
   if(el.dataset && el.dataset.bq && el.dataset.bq !== 'files' && S.bulk){
@@ -5454,14 +5543,6 @@ document.addEventListener('change', e => {
   if(el.dataset && el.dataset.bq === 'files' && S.bulk){
     const it = S.bulk.items.find(x => x.id === el.dataset.id); if(!it) return;
     it.files = [...el.files].slice(0, PHOTO_MAX); it.err = ''; render();
-  }
-  // picking a dish made before makes it this dish; clearing it goes back to the way it was being added
-  if(el.dataset && el.dataset.bq === 'lib' && S.bulk){
-    const it = S.bulk.items.find(x => x.id === el.dataset.id); if(!it) return;
-    if(el.value){ if(it.mode !== 'lib') it.was = it.mode; it.mode = 'lib'; it.lib = el.value; }
-    else { it.mode = it.was || newItem().mode; it.lib = ''; }
-    it.err = ''; render();
-    const f = document.querySelector(`select[data-bq="lib"][data-id="${it.id}"]`); if(f) f.focus();
   }
 });
 ACTS.bulkAdd = () => { const B = bulkState(); if(B.items.length < BULK_MAX){ B.items.push(newItem(B.items[B.items.length - 1].mode)); render(); const f = document.querySelectorAll('.dq')[B.items.length - 1]; if(f){ const x = f.querySelector('input,textarea'); if(x) x.focus(); } } };
@@ -5513,7 +5594,7 @@ async function bulkRead(){
   const libs = use.filter(it => it.mode === 'lib').map(it => libItem(it.lib)), items = use.filter(it => it.mode !== 'lib');
   // only dishes made before: nothing to read, so on to the review
   if(!items.length){ openLibReview(libs); return; }
-  if(!bulkOK()){ B.error = 'Reading isn\'t available right now. Use Claude instead, or add the dish by hand.'; render(); return; }
+  if(!bulkOK()){ B.error = 'Reading isn\'t available right now. Use Claude instead.'; render(); return; }
   B.busy = true; render();
   const jid = randomId(20), path = 'jobs/' + jid;
   try{
@@ -5563,7 +5644,7 @@ function jobDishList(j, only){
     const ico = d.s === 'done' ? `<span class="jd-ico good" aria-hidden="true">${I_CHECK}</span>` : d.s === 'failed' ? `<span class="jd-ico bad" aria-hidden="true">!</span>` : `<span class="spinner" aria-hidden="true"></span>`;
     const state = d.s === 'done' ? 'Read' : d.s === 'failed' ? jobErrText(d) : j.status === 'uploading' ? 'Sending' : 'Reading';
     return `<li>${ico}<span><b>${esc(name)}</b><span class="sub">${esc(state)}</span></span></li>`;
-  }).join('')}${only ? '' : jobLib(j).map(x => `<li><span class="jd-ico good" aria-hidden="true">${I_CHECK}</span><span><b>${esc(x.name || 'A dish you made before')}</b><span class="sub">Made before, no reading needed</span></span></li>`).join('')}</ul>`;
+  }).join('')}${only ? '' : jobLib(j).map(x => `<li><span class="jd-ico good" aria-hidden="true">${I_CHECK}</span><span><b>${esc(x.name || 'A dish you made before')}</b><span class="sub">Made before, already has its steps</span></span></li>`).join('')}</ul>`;
 }
 function jobErrText(d){
   const c = d && d.err;

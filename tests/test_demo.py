@@ -123,6 +123,9 @@ class Demo(unittest.TestCase):
         self.assertEqual(d.js("getComputedStyle(document.querySelector('.dish.taken')).paddingLeft"), '12px')
         d.land('Avery', 'owner', dish='brisket')
         self.assertEqual(d.js("[S.view, S.me.name, S.people[S.me.key].dishes]"), ['mine', 'Avery', ['brisket']])
+        # Add dishes has no way out to Claude in the demo
+        d.js("go('addDish')")
+        self.assertEqual(d.js("[S.view, !!document.querySelector('[data-act=bulkRead]'), [...document.querySelectorAll('.dq-alt, [data-v=importDish]')].some(b => b.offsetParent)]"), ['addDish', True, False])
 
     def test_the_pretend_assistant_answers_and_reads_dishes(self):
         d = self.open()
