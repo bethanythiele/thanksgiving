@@ -40,7 +40,7 @@ function renderHelper(){
       <p class="sub" style="margin:0">Someone's already on these, so you don't need to pick them up.</p>
       <ul class="taken">${taken.map(t => { const k = prog(t.id).assignee || offerOf(t).to; return `<li><span class="avatar sm" style="background:${colorFor(k)}" aria-hidden="true">${esc((personName(k)||'?').slice(0,1).toUpperCase())}</span><div><b>${esc(t.title)}</b><div class="sub">${prog(t.id).assignee ? who(prog(t.id).assignee) + ' is doing this' : esc(personName(offerOf(t).by)) + ' asked ' + who(offerOf(t).to) + ' · waiting'} · ${esc(dueLabel(plan,t))}</div></div></li>`; }).join('')}</ul></section>` : '';
   return `<div class="wrap">
-    ${offersCard()}
+    ${jobsCard()}${offersCard()}
     <section class="card" aria-labelledby="mine-h"><div class="card-h"><h2 id="mine-h">Your jobs</h2><span class="sub">${doing.length} to do · ${did.length} done</span></div>
       <p class="sub" style="margin:0">Pick a prep job, follow the steps, and tap Mark done when you finish. ${esc(hostFirst())} handles the oven and the seasoning.</p>
       ${doing.length ? doing.map(t=>jobCard(t,'mine')).join('') : '<p class="empty">You haven\'t picked a job yet. Choose one below.</p>'}</section>
@@ -145,6 +145,12 @@ function canEditRecipe(r){ return isHost() || myDishes().includes(r); }
 function myTask(t){ return myDishes().includes(t.r) || prog(t.id).assignee === S.key; }
 function mySubs(){ return Object.entries(S.subs).filter(([,x]) => x.by === S.key); }
 /* host · owner (owns at least one dish, or picked "dish owner") · helper */
+// Someone who joined to help, now making a dish too: from here on they get the dish maker's view (My tasks, Recipes, Help out)
+function becomeOwner(){
+  if(!S.me || roleOf(S.me) !== 'h') return;
+  S.me = Object.assign({}, S.me, {role: 'owner'}); lsSet(meStore(), S.me);
+  if(S.key) savePerson(S.key, {role: 'owner'});
+}
 function effRole(){
   const r = roleOf(S.me);
   if(r === 'host') return 'host';

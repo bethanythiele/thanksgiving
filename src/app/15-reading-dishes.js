@@ -240,6 +240,8 @@ async function bulkRead(){
     }
     await db.doc(path).update({status: 'queued', queuedAt: db.serverTime()});
     if(B.replaces) dropJob(B.replaces);
+    // a helper sending dishes they're making now makes dishes too: their home becomes My tasks, with a Recipes tab
+    if(!isHost() && B.own) becomeOwner();
     S.bulk = null; S.readingJob = jid; S.view = 'reading'; render(); window.scrollTo(0, 0);
     pumpJobs();
   }catch(e){

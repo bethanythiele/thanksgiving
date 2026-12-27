@@ -1,6 +1,6 @@
 /* ============ REVIEW NEW DISHES ============
    After a job is read, its dishes are added to a copy of the plan and timed together (fitDishes). Two steps:
-   1. Host or helper: every step of each dish, grouped by dish, with who does it filled in. Tap a step for its
+   1. Designate steps as host or helper: every step of each dish, grouped by dish, with who does it filled in. Tap a step for its
       details. Skipped when the host said nobody is helping (plan.helpers === false).
    2. Check the schedule: each dish once, grouped by when it's served, with every step it has for the cook and when
       each one starts. When a dish is ready (hot at dinner, the Assistant's pick, or a time of the cook's own) and
@@ -56,7 +56,7 @@ function renderBulkReview(){
   if(!keys.length) return `<div class="wrap"><section class="card"><h1 class="ed-h">No dishes left</h1><p class="sub" style="margin:0">You deleted every dish from this review.</p>
     <div class="btns"><button class="btn primary" data-act="rvDiscard">Done</button></div></section></div>`;
   const who = d.step === 'who' && two;
-  const title = who ? (isHost() ? 'Host or helper' : 'You or a helper') : 'Check the schedule';
+  const title = who ? (isHost() ? 'Designate steps as host or helper' : 'Designate steps as yours or a helper\'s') : 'Check the schedule';
   const sub = who ? (isHost() ? 'Helper jobs show up for your helpers to pick up, and you can still do them yourself. Host steps stay on your list only.'
       : 'Helper jobs show up for helpers to pick up, and you can still do them yourself. Your steps stay on your list only.')
     : `Each dish, with when it's ready and when ${isHost() ? 'each host step' : 'each of your steps'} starts. Tap a start time to change it, or tap when a dish is ready.`;
@@ -348,6 +348,7 @@ function commitBulk(){
       const id = rid('s-'), sub = {recipeId: k, recipe: d.plan.recipes[k], tasks: d.plan.tasks.filter(t => t.r === k), by: S.key, own: !!d.own, at: Date.now()};
       S.subs[id] = sub; persist('submissions/' + id, sub);
     }
+    if(d.own) becomeOwner();
     finishJob(d.jid); S.draft = null;
     toast(n === 1 ? 'Sent to the host. It joins the plan once they accept it.' : `Sent ${n} dishes to the host. They join the plan once the host accepts them.`);
     go(homeView(), true); return;

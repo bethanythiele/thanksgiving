@@ -292,7 +292,7 @@ function servingCard(plan){
       <label class="check-field"><input type="radio" name="dinner-helpers" data-dinner="1" value="yes" ${help ? 'checked' : ''}> Yes, I'll have helpers</label>
       <label class="check-field"><input type="radio" name="dinner-helpers" data-dinner="1" value="no" ${help ? '' : 'checked'}> No, I'm cooking on my own</label>
     </fieldset>
-    <p class="sub" style="margin:0">With no helpers, new dishes skip the "Host or helper" check.</p>
+    <p class="sub" style="margin:0">With no helpers, new dishes skip designating steps as host or helper.</p>
   </section>`;
 }
 /* Rehearse: a pretend clock on this device only. Progress you check off still saves for real. */

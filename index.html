@@ -1450,7 +1450,7 @@ const FIREBASE_CONFIG = {
 };
 
 const FB_SDK = 'https://www.gstatic.com/firebasejs/12.12.1/';
-const APP_VERSION = 'v79 · Dec 27';
+const APP_VERSION = 'v80 · Dec 27';
 (function(){ // record what App Check pass the AI requests carry (for troubleshooting)
   const f0 = window.fetch;
   if(!f0) return;
@@ -2421,10 +2421,10 @@ function renderLanding(){
     <form id="land-form" class="land-form" aria-labelledby="land-h">
       <label class="field" for="land-name">Your name<input id="land-name" type="text" maxlength="30" autocomplete="given-name" value="${esc(name)}" placeholder="First name"></label>
       <fieldset class="roles"><legend>How are you pitching in?</legend>
+        ${canHost ? `<label class="role${role==='host'?' on':''}"><input type="radio" name="role" value="host" ${role==='host'?'checked':''}><b>I'm the host</b><span>Run the whole dinner: every dish, the oven and the schedule.</span></label>` : ''}
+        <label class="role${role==='h'?' on':''}"><input type="radio" name="role" value="h" ${role==='h'?'checked':''}><b>I'm helping</b><span>Pick up prep jobs like chopping and setting up.</span></label>
         <label class="role${role==='owner'?' on':''}"><input type="radio" name="role" value="owner" ${role==='owner'?'checked':''}><b>I'm making a dish</b><span>Pick the dishes you own, or add one. You get a plan just for them.</span></label>
         ${role==='owner' ? dishList : ''}
-        <label class="role${role==='h'?' on':''}"><input type="radio" name="role" value="h" ${role==='h'?'checked':''}><b>I'm helping</b><span>Pick up prep jobs like chopping and setting up.</span></label>
-        ${canHost ? `<label class="role${role==='host'?' on':''}"><input type="radio" name="role" value="host" ${role==='host'?'checked':''}><b>I'm the host</b><span>Run the whole dinner: every dish, the oven and the schedule.</span></label>` : ''}
       </fieldset>
       <div class="submit-row"><p class="formerr" id="land-err" role="alert"></p><button class="btn primary big" type="button" data-act="landContinue">Continue</button></div>
     </form>
@@ -2436,9 +2436,12 @@ function renderLanding(){
 /* ============ MASTERMIND: RECIPES ============ */
 function renderRecipes(){
   const plan = S.plan;
-  const order = plan.recipeOrder.filter(k => plan.recipes[k]);
+  // the host sees every dish; someone making dishes sees only their own
+  const order = plan.recipeOrder.filter(k => plan.recipes[k] && (isHost() || myDishes().includes(k)));
   const top = `${isHost() ? reviewQueue() : ''}${!isHost() && mySubs().length ? `<section class="card"><h2>Waiting for the host</h2>${mySubs().map(([id,x]) => `<div class="sub">${esc(x.recipe.name)}: sent ${esc(fmtRel(x.at))}</div>`).join('')}</section>` : ''}`;
-  if(!order.length) return `<div class="wrap">${top}<section class="card"><h2>No recipes yet</h2><div class="btns"><button class="btn primary" data-act="go" data-v="addDish">Add a dish</button></div></section></div>`;
+  if(!order.length) return isHost() || !mySubs().length
+    ? `<div class="wrap">${top}<section class="card"><h2>${isHost() ? 'No recipes yet' : 'No dishes of yours yet'}</h2>${isHost() ? '' : `<p class="sub" style="margin:0">Add a dish you're making. Its recipe shows here once the host adds it to the plan.</p>`}<div class="btns"><button class="btn primary" data-act="go" data-v="addDish">Add a dish</button></div></section></div>`
+    : `<div class="wrap">${top}<div class="btns"><button class="btn small primary" data-act="go" data-v="addDish">${IC.plus2}Add another dish</button></div></div>`;
   const cur = order.includes(S.recipeTab) ? S.recipeTab : order[0];
   const r = plan.recipes[cur];
   const tasks = plan.tasks.filter(t => t.r === cur).sort(byListTime(plan));
@@ -2841,7 +2844,7 @@ function servingCard(plan){
       <label class="check-field"><input type="radio" name="dinner-helpers" data-dinner="1" value="yes" ${help ? 'checked' : ''}> Yes, I'll have helpers</label>
       <label class="check-field"><input type="radio" name="dinner-helpers" data-dinner="1" value="no" ${help ? '' : 'checked'}> No, I'm cooking on my own</label>
     </fieldset>
-    <p class="sub" style="margin:0">With no helpers, new dishes skip the "Host or helper" check.</p>
+    <p class="sub" style="margin:0">With no helpers, new dishes skip designating steps as host or helper.</p>
   </section>`;
 }
 /* Rehearse: a pretend clock on this device only. Progress you check off still saves for real. */
@@ -3003,7 +3006,7 @@ function renderHelper(){
       <p class="sub" style="margin:0">Someone's already on these, so you don't need to pick them up.</p>
       <ul class="taken">${taken.map(t => { const k = prog(t.id).assignee || offerOf(t).to; return `<li><span class="avatar sm" style="background:${colorFor(k)}" aria-hidden="true">${esc((personName(k)||'?').slice(0,1).toUpperCase())}</span><div><b>${esc(t.title)}</b><div class="sub">${prog(t.id).assignee ? who(prog(t.id).assignee) + ' is doing this' : esc(personName(offerOf(t).by)) + ' asked ' + who(offerOf(t).to) + ' · waiting'} · ${esc(dueLabel(plan,t))}</div></div></li>`; }).join('')}</ul></section>` : '';
   return `<div class="wrap">
-    ${offersCard()}
+    ${jobsCard()}${offersCard()}
     <section class="card" aria-labelledby="mine-h"><div class="card-h"><h2 id="mine-h">Your jobs</h2><span class="sub">${doing.length} to do · ${did.length} done</span></div>
       <p class="sub" style="margin:0">Pick a prep job, follow the steps, and tap Mark done when you finish. ${esc(hostFirst())} handles the oven and the seasoning.</p>
       ${doing.length ? doing.map(t=>jobCard(t,'mine')).join('') : '<p class="empty">You haven\'t picked a job yet. Choose one below.</p>'}</section>
@@ -3108,6 +3111,12 @@ function canEditRecipe(r){ return isHost() || myDishes().includes(r); }
 function myTask(t){ return myDishes().includes(t.r) || prog(t.id).assignee === S.key; }
 function mySubs(){ return Object.entries(S.subs).filter(([,x]) => x.by === S.key); }
 /* host · owner (owns at least one dish, or picked "dish owner") · helper */
+// Someone who joined to help, now making a dish too: from here on they get the dish maker's view (My tasks, Recipes, Help out)
+function becomeOwner(){
+  if(!S.me || roleOf(S.me) !== 'h') return;
+  S.me = Object.assign({}, S.me, {role: 'owner'}); lsSet(meStore(), S.me);
+  if(S.key) savePerson(S.key, {role: 'owner'});
+}
 function effRole(){
   const r = roleOf(S.me);
   if(r === 'host') return 'host';
@@ -3577,6 +3586,7 @@ function commitDraft(){
     const r = d.plan.recipes[d.recipeId], tasks = d.plan.tasks.filter(t => t.r === d.recipeId);
     const id = rid('s-'), sub = {recipeId:d.recipeId, recipe:r, tasks, by:S.key, own:!!d.own, at:Date.now()};
     S.subs[id] = sub; persist('submissions/' + id, sub);
+    if(sub.own) becomeOwner();
     S.draft = null; toast('Sent to the host. It joins the plan once they accept it.');
     return homeView();
   }
@@ -5609,6 +5619,8 @@ async function bulkRead(){
     }
     await db.doc(path).update({status: 'queued', queuedAt: db.serverTime()});
     if(B.replaces) dropJob(B.replaces);
+    // a helper sending dishes they're making now makes dishes too: their home becomes My tasks, with a Recipes tab
+    if(!isHost() && B.own) becomeOwner();
     S.bulk = null; S.readingJob = jid; S.view = 'reading'; render(); window.scrollTo(0, 0);
     pumpJobs();
   }catch(e){
@@ -5798,7 +5810,7 @@ async function runJob(jid){
 }
 /* ============ REVIEW NEW DISHES ============
    After a job is read, its dishes are added to a copy of the plan and timed together (fitDishes). Two steps:
-   1. Host or helper: every step of each dish, grouped by dish, with who does it filled in. Tap a step for its
+   1. Designate steps as host or helper: every step of each dish, grouped by dish, with who does it filled in. Tap a step for its
       details. Skipped when the host said nobody is helping (plan.helpers === false).
    2. Check the schedule: each dish once, grouped by when it's served, with every step it has for the cook and when
       each one starts. When a dish is ready (hot at dinner, the Assistant's pick, or a time of the cook's own) and
@@ -5854,7 +5866,7 @@ function renderBulkReview(){
   if(!keys.length) return `<div class="wrap"><section class="card"><h1 class="ed-h">No dishes left</h1><p class="sub" style="margin:0">You deleted every dish from this review.</p>
     <div class="btns"><button class="btn primary" data-act="rvDiscard">Done</button></div></section></div>`;
   const who = d.step === 'who' && two;
-  const title = who ? (isHost() ? 'Host or helper' : 'You or a helper') : 'Check the schedule';
+  const title = who ? (isHost() ? 'Designate steps as host or helper' : 'Designate steps as yours or a helper\'s') : 'Check the schedule';
   const sub = who ? (isHost() ? 'Helper jobs show up for your helpers to pick up, and you can still do them yourself. Host steps stay on your list only.'
       : 'Helper jobs show up for helpers to pick up, and you can still do them yourself. Your steps stay on your list only.')
     : `Each dish, with when it's ready and when ${isHost() ? 'each host step' : 'each of your steps'} starts. Tap a start time to change it, or tap when a dish is ready.`;
@@ -6146,6 +6158,7 @@ function commitBulk(){
       const id = rid('s-'), sub = {recipeId: k, recipe: d.plan.recipes[k], tasks: d.plan.tasks.filter(t => t.r === k), by: S.key, own: !!d.own, at: Date.now()};
       S.subs[id] = sub; persist('submissions/' + id, sub);
     }
+    if(d.own) becomeOwner();
     finishJob(d.jid); S.draft = null;
     toast(n === 1 ? 'Sent to the host. It joins the plan once they accept it.' : `Sent ${n} dishes to the host. They join the plan once the host accepts them.`);
     go(homeView(), true); return;

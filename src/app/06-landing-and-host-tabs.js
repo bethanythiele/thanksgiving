@@ -16,10 +16,10 @@ function renderLanding(){
     <form id="land-form" class="land-form" aria-labelledby="land-h">
       <label class="field" for="land-name">Your name<input id="land-name" type="text" maxlength="30" autocomplete="given-name" value="${esc(name)}" placeholder="First name"></label>
       <fieldset class="roles"><legend>How are you pitching in?</legend>
+        ${canHost ? `<label class="role${role==='host'?' on':''}"><input type="radio" name="role" value="host" ${role==='host'?'checked':''}><b>I'm the host</b><span>Run the whole dinner: every dish, the oven and the schedule.</span></label>` : ''}
+        <label class="role${role==='h'?' on':''}"><input type="radio" name="role" value="h" ${role==='h'?'checked':''}><b>I'm helping</b><span>Pick up prep jobs like chopping and setting up.</span></label>
         <label class="role${role==='owner'?' on':''}"><input type="radio" name="role" value="owner" ${role==='owner'?'checked':''}><b>I'm making a dish</b><span>Pick the dishes you own, or add one. You get a plan just for them.</span></label>
         ${role==='owner' ? dishList : ''}
-        <label class="role${role==='h'?' on':''}"><input type="radio" name="role" value="h" ${role==='h'?'checked':''}><b>I'm helping</b><span>Pick up prep jobs like chopping and setting up.</span></label>
-        ${canHost ? `<label class="role${role==='host'?' on':''}"><input type="radio" name="role" value="host" ${role==='host'?'checked':''}><b>I'm the host</b><span>Run the whole dinner: every dish, the oven and the schedule.</span></label>` : ''}
       </fieldset>
       <div class="submit-row"><p class="formerr" id="land-err" role="alert"></p><button class="btn primary big" type="button" data-act="landContinue">Continue</button></div>
     </form>
@@ -31,9 +31,12 @@ function renderLanding(){
 /* ============ MASTERMIND: RECIPES ============ */
 function renderRecipes(){
   const plan = S.plan;
-  const order = plan.recipeOrder.filter(k => plan.recipes[k]);
+  // the host sees every dish; someone making dishes sees only their own
+  const order = plan.recipeOrder.filter(k => plan.recipes[k] && (isHost() || myDishes().includes(k)));
   const top = `${isHost() ? reviewQueue() : ''}${!isHost() && mySubs().length ? `<section class="card"><h2>Waiting for the host</h2>${mySubs().map(([id,x]) => `<div class="sub">${esc(x.recipe.name)}: sent ${esc(fmtRel(x.at))}</div>`).join('')}</section>` : ''}`;
-  if(!order.length) return `<div class="wrap">${top}<section class="card"><h2>No recipes yet</h2><div class="btns"><button class="btn primary" data-act="go" data-v="addDish">Add a dish</button></div></section></div>`;
+  if(!order.length) return isHost() || !mySubs().length
+    ? `<div class="wrap">${top}<section class="card"><h2>${isHost() ? 'No recipes yet' : 'No dishes of yours yet'}</h2>${isHost() ? '' : `<p class="sub" style="margin:0">Add a dish you're making. Its recipe shows here once the host adds it to the plan.</p>`}<div class="btns"><button class="btn primary" data-act="go" data-v="addDish">Add a dish</button></div></section></div>`
+    : `<div class="wrap">${top}<div class="btns"><button class="btn small primary" data-act="go" data-v="addDish">${IC.plus2}Add another dish</button></div></div>`;
   const cur = order.includes(S.recipeTab) ? S.recipeTab : order[0];
   const r = plan.recipes[cur];
   const tasks = plan.tasks.filter(t => t.r === cur).sort(byListTime(plan));

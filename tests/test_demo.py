@@ -73,7 +73,7 @@ class Demo(unittest.TestCase):
     def test_it_opens_on_the_welcome_page_two_days_before_dinner(self):
         d = self.open()
         self.assertEqual(d.js("[S.eid, S.view, !!S.me]"), ['demo', 'landing', False])
-        self.assertEqual(d.js("[...document.querySelectorAll('input[name=role]')].map(x => x.value)"), ['owner', 'h', 'host'])
+        self.assertEqual(d.js("[...document.querySelectorAll('input[name=role]')].map(x => x.value)"), ['host', 'h', 'owner'])
         today = datetime.date.today()
         self.assertEqual(d.js("S.plan.date"), (today + datetime.timedelta(days=2)).isoformat())
         self.assertEqual(d.js("Math.round((dinnerAt(S.plan) - now()) / 3600000)"), 48)

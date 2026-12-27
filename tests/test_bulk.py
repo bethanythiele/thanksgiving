@@ -9,7 +9,7 @@ import struct
 import unittest
 import zlib
 
-from harness import HOST, OWNER, WEB, PHONE, AppTest, shutdown
+from harness import HELPER, HOST, OWNER, WEB, PHONE, AppTest, shutdown
 
 FAKE_READ = r"""
 window.__fakeRead = (whole) => {
@@ -88,7 +88,7 @@ class Bulk(AppTest):
         # step 1: host or helper, filled in
         self.assertEqual(app.js("S.draft.step"), 'who')
         text = app.js(APP_TEXT)
-        self.assertIn('Host or helper', text)
+        self.assertIn('Designate steps as host or helper', text)
         self.assertIn('Step 1 of 2', text)
         trim = self.ids(app, 'Trim beans')
         self.assertEqual(app.js(f"document.querySelector('[data-act=rvWho][data-id=\"{trim}\"][data-v=h]').getAttribute('aria-pressed')"), 'true')
@@ -207,7 +207,7 @@ class Bulk(AppTest):
         text = app.js(APP_TEXT)
         self.assertIn('Check the schedule', text)
         self.assertNotIn('Step 1 of 2', text)
-        self.assertNotIn('Host or helper', text)
+        self.assertNotIn('Designate steps', text)
 
     def test_each_dish_needs_something_to_read(self):
         app = self.start()
@@ -251,7 +251,7 @@ class Bulk(AppTest):
         app.run("go('mine');")
         app.page.click('.jobcard [data-act=jobReview]')
         app.page.wait_for_function("S.view === 'bulkReview'")
-        self.assertIn('You or a helper', app.js(APP_TEXT))
+        self.assertIn("Designate steps as yours or a helper's", app.js(APP_TEXT))
         app.page.click('[data-act=rvNext]')
         app.page.click('[data-act=rvAdd]')
         app.page.wait_for_timeout(150)
@@ -259,6 +259,56 @@ class Bulk(AppTest):
         self.assertEqual([(s['recipe']['name'], s['own']) for s in subs], [('Garlic green beans', True)])
         self.assertNotIn('Garlic green beans', [r['name'] for r in app.stored('plan/current')['plan']['recipes'].values()])
         self.assertFalse(app.js(f"window.__fakeHas('events/ev1/jobs/{jid}')"))
+
+    def test_a_helper_who_adds_a_dish_theyre_making_gets_the_dish_makers_view(self):
+        app = self.start(HELPER, PHONE)
+        self.assertEqual(app.js("[effRole(), S.view, !!document.querySelector('.tabbar, nav.tabs')]")[:2], ['h', 'helper'])
+        app.run("go('addDish');")
+        app.page.fill('.dq input[type=url]', 'https://cooking.test/garlic-green-beans')
+        self.assertTrue(app.js("document.getElementById('bulk-own').checked"))
+        self.read_all(app)
+        # they're making a dish now: My tasks, Recipes and Help out, kept for next time
+        self.assertEqual(app.js("[effRole(), S.me.role, JSON.parse(localStorage.getItem('sc-me:ev1')).role]"), ['owner', 'owner', 'owner'])
+        self.assertEqual(app.stored('people/h1-alex')['role'], 'owner')
+        app.run("go(homeView());")
+        self.assertEqual(app.js("S.view"), 'mine')
+        self.assertTrue(app.js("[...document.querySelectorAll('[data-act=go][data-v=recipes]')].some(b => b.offsetParent)"))
+        app.page.click('.jobcard [data-act=jobReview]')
+        app.page.wait_for_function("S.view === 'bulkReview'")
+        app.page.click('[data-act=rvNext]')
+        app.page.click('[data-act=rvAdd]')
+        app.page.wait_for_timeout(150)
+        # their Recipes tab: only their own dish, waiting for the host; nobody else's recipes
+        app.run("go('recipes');")
+        text = app.js(APP_TEXT)
+        self.assertIn('Waiting for the host', text)
+        self.assertIn('Garlic green beans', text)
+        self.assertEqual(app.js("document.querySelectorAll('.subtab').length"), 0)
+
+    def test_someone_making_dishes_sees_only_their_own_recipes(self):
+        app = self.start(OWNER, WEB)
+        mine = app.js("myDishes()")
+        self.assertTrue(mine)
+        app.run("go('recipes');")
+        self.assertEqual(app.js("[...document.querySelectorAll('.subtab')].map(b => b.dataset.v)"), mine)
+        # even if something points at another dish, it isn't shown
+        other = app.js("S.plan.recipeOrder.find(k => !myDishes().includes(k))")
+        app.run(f"S.recipeTab = '{other}'; render();")
+        self.assertNotIn(app.js(f"S.plan.recipes['{other}'].name"), app.js("document.querySelector('.rhead').innerText"))
+        host = self.start(HOST, WEB)
+        host.run("go('recipes');")
+        self.assertEqual(host.js("document.querySelectorAll('.subtab').length"), host.js("S.plan.recipeOrder.length"))
+
+    def test_a_helper_adding_a_dish_for_someone_else_stays_a_helper_and_can_still_review_it(self):
+        app = self.start(HELPER, PHONE)
+        app.run("go('addDish');")
+        app.page.fill('.dq input[type=url]', 'https://cooking.test/garlic-green-beans')
+        app.page.uncheck('#bulk-own')
+        self.read_all(app)
+        self.assertEqual(app.js("effRole()"), 'h')
+        app.run("go(homeView());")
+        self.assertEqual(app.js("S.view"), 'helper')
+        self.assertTrue(app.js("!!document.querySelector('.jobcard [data-act=jobReview]')"))
 
     def test_when_the_server_reads_dishes_the_app_waits_then_steps_in_if_it_doesnt(self):
         app = self.start()

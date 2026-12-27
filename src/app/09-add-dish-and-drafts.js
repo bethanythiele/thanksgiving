@@ -280,6 +280,7 @@ function commitDraft(){
     const r = d.plan.recipes[d.recipeId], tasks = d.plan.tasks.filter(t => t.r === d.recipeId);
     const id = rid('s-'), sub = {recipeId:d.recipeId, recipe:r, tasks, by:S.key, own:!!d.own, at:Date.now()};
     S.subs[id] = sub; persist('submissions/' + id, sub);
+    if(sub.own) becomeOwner();
     S.draft = null; toast('Sent to the host. It joins the plan once they accept it.');
     return homeView();
   }
