@@ -9,19 +9,43 @@ async function openJobReview(jid){
   const j = S.jobs && S.jobs[jid]; if(!j || S.loadingReview) return;
   S.loadingReview = jid; render();
   const results = [];
+  let libs = [];
   try{
     for(let i = 0; i < j.n; i++){
-      if((j['d' + i] || {}).s !== 'done') continue;
+      if((j['d' + i] || {}).s !== 'done' || j.reviewed) continue;
       const s = await db.doc(`jobs/${jid}/results/${i}`).get();
       if(s.exists){ try{ results.push(JSON.parse(s.data().json)); }catch(e){} }
     }
+    if(!j.reviewed) libs = await libSources(jobLib(j));
   }catch(e){ S.loadingReview = null; render(); toast('Couldn\'t open the dishes. Check your connection and try again.'); return; }
   S.loadingReview = null;
-  if(!results.length){ render(); toast('Those dishes couldn\'t be opened. Try reading them again.'); return; }
-  const p = clone(S.plan), keys = results.map(r => addDishFromAI(p, r));
-  fitDishes(p, keys);
-  S.draft = {kind: 'bulk', mode: 'new', plan: p, base: clone(S.plan), recipeIds: keys, jid, own: !!j.own, step: p.helpers === false ? 'when' : 'who', moved: {}, undo: null};
+  if(!results.length && !libs.length){ render(); toast('Those dishes couldn\'t be opened. Try reading them again.'); return; }
+  startBulkReview(results, libs, jid, !!j.own);
+}
+/* Dishes from the host's other events, with the plans they're in: from what Add dishes loaded, or fetched again */
+async function libSources(list){
+  const out = [];
+  for(const x of list){
+    const have = ((S.lib && S.lib.items) || []).find(y => y.eid === (x.e || x.eid) && y.key === (x.k || x.key));
+    if(have){ out.push(have); continue; }
+    try{
+      const s = await rootDb.doc(`events/${x.e}/plan/current`).get(), p = s.exists && s.data().plan;
+      if(p && validPlan(p) && p.recipes[x.k]) out.push({eid: x.e, key: x.k, name: p.recipes[x.k].name, plan: upgradeFormat(p) || p});
+    }catch(e){}
+  }
+  return out;
+}
+// Every dish this time is one made before: straight to the review
+function openLibReview(libs){ S.bulk = null; startBulkReview([], libs.filter(Boolean), null, false); }
+function startBulkReview(results, libs, jid, own){
+  let p = clone(S.plan);
+  const keys = [], tight = [];
+  for(const x of libs){ const c = copyRecipe(p, x.plan, x.key); p = c.plan; keys.push(c.recipeId); tight.push(...c.tight); }
+  const read = results.map(r => addDishFromAI(p, r));
+  fitDishes(p, read); keys.push(...read);
+  S.draft = {kind: 'bulk', mode: 'new', plan: p, base: clone(S.plan), recipeIds: keys, jid, own, step: p.helpers === false ? 'when' : 'who', moved: {}, undo: null};
   S.rv = null; closeModal(); S.view = 'bulkReview'; render(); window.scrollTo(0, 0);
+  if(tight.length) toast(tightText(tight));
 }
 const rvKeys = d => d.recipeIds.filter(k => d.plan.recipes[k]);
 const andList = a => a.length < 3 ? a.join(' and ') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];

@@ -266,6 +266,9 @@ test('a guest uploads dishes to read, queues them, and their own app reads them'
   await assertFails(setDoc(doc(db, j), Object.assign(newJob('sam'), {status: 'queued'})));       // has to start by uploading
   await assertFails(setDoc(doc(db, j), newJob('bethany')));                                        // only as themselves
   await assertFails(setDoc(doc(db, j), newJob('sam', 13)));                                        // at most 12
+  await assertFails(setDoc(doc(db, j), Object.assign(newJob('sam'), {lib: 'pie'})));               // dishes made before: a list
+  await assertFails(setDoc(doc(db, j), Object.assign(newJob('sam'), {lib: Array(13).fill({e: 'ev2', k: 'pie'})})));
+  await assertSucceeds(setDoc(doc(db, 'events/ev1/jobs/jl'), Object.assign(newJob('sam'), {lib: [{e: 'ev2', k: 'pie', name: 'Pie'}]})));
   await assertSucceeds(setDoc(doc(db, j), newJob('sam')));
   await assertSucceeds(setDoc(doc(db, j + '/inputs/0'), {kind: 'link', url: 'https://x.test/a', text: '', link: 'https://x.test/a', images: 0, prompt: 'p'}));
   await assertSucceeds(setDoc(doc(db, j + '/images/1-0'), {mime: 'image/jpeg', data: 'abc', name: 'a.jpg'}));

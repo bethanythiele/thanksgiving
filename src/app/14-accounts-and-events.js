@@ -412,7 +412,7 @@ function loadLibrary(){
       await Promise.all(evs.map(async e => {
         try{
           const s = await rootDb.doc(`events/${e.id}/plan/current`).get(), p = s.exists && s.data().plan;
-          if(p && validPlan(p)) for(const k of p.recipeOrder) if(p.recipes[k]) items.push({event: e.name || 'Untitled event', date: e.date || '', key: k, name: p.recipes[k].name, plan: upgradeFormat(p) || p});
+          if(p && validPlan(p)) for(const k of p.recipeOrder) if(p.recipes[k]) items.push({eid: e.id, event: e.name || 'Untitled event', date: e.date || '', key: k, name: p.recipes[k].name, plan: upgradeFormat(p) || p});
         }catch(err){}
       }));
       items.sort((a, b) => String(b.date).localeCompare(String(a.date)) || a.name.localeCompare(b.name));
@@ -431,35 +431,47 @@ function libraryHtml(){
     <div class="evlist">${L.items.map((it, i) => `<div class="evrow static"><span class="evrow-t"><b>${esc(it.name)}</b><span>${esc(it.event)}</span></span>${have.has(String(it.name).toLowerCase()) ? '<span class="sub">In this plan</span>' : `<button class="btn small secondary" data-act="addFromLib" data-v="${i}">Add</button>`}</div>`).join('')}</div>`;
 }
 /* One recipe and its steps from another plan, fitted into this one: new ids where they'd clash, links to steps
-   that didn't come along dropped, equipment this kitchen doesn't list left out (and named, so the host can add it),
-   and dinner day's afternoon moved if dinner is at a different time. */
+   that didn't come along dropped, equipment this kitchen doesn't list left out, and dinner day's afternoon moved if
+   dinner is at a different time. Of the equipment left out, it names only what's likely to be a real limit: a tool
+   (never a pot or pan) that two or more of the dish's steps use, so the host can add it if they have just one. */
+const COOKWARE = /\b(pans?|pots?|skillets?|saucepans?|trays?|dish(es)?|bowls?|sheets?|tins?|racks?|boards?|knives|knife|spoons?|whisks?|spatulas?|tongs)$/i;
+const APPLIANCE = /instant pot|pressure cooker|slow cooker|crock|rice cooker/i;
 function copyRecipe(plan, src, rk){
   const p = clone(plan), r = clone(src.recipes[rk]);
   let key = rk; while(p.recipes[key]) key = rid(rk + '-');
   const tasks = src.tasks.filter(t => t.r === rk && !t.final && !t.adhoc).map(t => clone(t));
   const taken = new Set(p.tasks.map(t => t.id)), idMap = {};
   for(const t of tasks){ let id = t.id; while(taken.has(id)) id = rid('c-'); taken.add(id); idMap[t.id] = id; }
-  const kitchen = new Set(equip(p).map(x => x.id)), names = {}, missing = new Set();
-  for(const x of equip(src)) names[x.id] = x.name;
+  const kitchen = new Set(equip(p).map(x => x.id)), from = toolMap(src), uses = {};
   for(const t of tasks){
     t.id = idMap[t.id]; t.r = key;
     if(Array.isArray(t.needs)) t.needs = t.needs.map(id => idMap[id]).filter(Boolean);
     if(t.after){ if(idMap[t.after.id]) t.after.id = idMap[t.after.id]; else delete t.after; }
     if(t.for){ if(idMap[t.for.id]) t.for.id = idMap[t.for.id]; else delete t.for; }
-    if(t.uses){ for(const k of Object.keys(t.uses)) if(!kitchen.has(k) && !isLegacyBurner(k) && names[k]) missing.add(names[k]); t.uses = normUses(p, t.uses); }
+    if(t.uses){ for(const [k, q] of Object.entries(t.uses)) if(q > 0 && !kitchen.has(k) && from[k]) uses[k] = (uses[k] || 0) + 1; t.uses = normUses(p, t.uses); }
   }
   const delta = toMin(p.dinner) - toMin(src.dinner || p.dinner);
   if(delta) shiftAfternoon(tasks, delta);
   p.recipes[key] = r; p.recipeOrder.push(key); p.tasks.push(...tasks);
   fitDish(p, key);
-  return {plan: p, recipeId: key, missing: [...missing]};
+  const tight = Object.entries(uses).filter(([k, n]) => n >= 2 && from[k].kind === 'tool' && (APPLIANCE.test(from[k].name) || !COOKWARE.test(String(from[k].name).trim())))
+    .map(([k, n]) => ({dish: r.short || r.name, name: str(from[k].name), n}));
+  return {plan: p, recipeId: key, tight};
+}
+// "an air fryer", "an Instant Pot"
+const aTool = name => { const x = /^[A-Z][a-z]*( [a-z]+)*$/.test(name) ? name.charAt(0).toLowerCase() + name.slice(1) : name; return (/^[aeiou]/i.test(x) ? 'an ' : 'a ') + x; };
+function tightText(list){
+  if(!list.length) return '';
+  if(list.length === 1){ const x = list[0]; return `${x.dish} uses ${aTool(x.name)} in ${x.n} steps. If you have just one, add it in Kitchen setup so those steps don't overlap.`; }
+  const names = [...new Set(list.map(x => aTool(x.name)))];
+  return `Some of these dishes use ${andList(names)} in several steps. If you have just one${names.length > 1 ? ' of each, add them' : ', add it'} in Kitchen setup so those steps don't overlap.`;
 }
 function addFromLib(i){
   const it = S.lib && S.lib.items && S.lib.items[+i]; if(!it) return;
   const c = copyRecipe(S.plan, it.plan, it.key);
   S.draft = {kind: 'recipe', mode: 'new', plan: c.plan, base: clone(S.plan), recipeId: c.recipeId, own: false, ownerKey: null};
   S.add = null; S.openTask = null; S.view = 'editRecipe'; render(); window.scrollTo(0, 0);
-  if(c.missing.length) toast(`This kitchen doesn't list ${c.missing.join(', ')}. If you have ${c.missing.length > 1 ? 'them' : 'it'}, add ${c.missing.length > 1 ? 'them' : 'it'} in Kitchen setup.`);
+  if(c.tight.length) toast(tightText(c.tight));
 }
 
 /* ---- clone: a new event from an earlier one's plan, with no progress, people or chat */
@@ -543,7 +555,7 @@ const ACCOUNT_ACTS = {
   hideLegacy: () => { lsSet('sc-legacy-hide', true); S.home.legacy = false; render(); },
   openInvite: () => { closeModal(); openInviteModal(); },
   copyInvite: () => copyInvite(),
-  hideSetup: () => setupDone('hidden'),
+  setupFold: () => { const k = setupKey(); S.closedCards.has(k) ? S.closedCards.delete(k) : S.closedCards.add(k); try{ localStorage.setItem('tg-cards', JSON.stringify([...S.closedCards])); }catch(e){} render(); },
   addFromLib: el => addFromLib(el.dataset.v),
   privacy: () => goRoute('#/privacy'),
   cloneEvent: el => openCloneModal(el.dataset.id),

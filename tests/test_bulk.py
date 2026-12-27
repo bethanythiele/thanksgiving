@@ -70,7 +70,7 @@ class Bulk(AppTest):
     def test_a_host_reads_two_dishes_reviews_them_and_adds_them(self):
         app = self.start()
         self.add_two(app)
-        self.assertIn('Read 2 dishes', app.js(APP_TEXT))
+        self.assertIn('Add 2 dishes', app.js(APP_TEXT))
         jid = self.read_all(app)
         # both read, each with its own request; the stored job has what was given
         self.assertEqual(len(app.js("window.__calls")), 2)
@@ -214,8 +214,14 @@ class Bulk(AppTest):
         app.page.click('.dq:nth-child(2) [data-act=bulkMode][data-v=text]')
         app.page.fill('.dq:nth-child(2) textarea', 'too short')
         app.page.click('[data-act=bulkRead]')
+        # dish 1 was left empty, so it's skipped; dish 2 needs the whole recipe
         errs = app.js("[...document.querySelectorAll('.dq-err')].map(e => e.textContent)")
-        self.assertEqual(errs, ['Paste a link to the recipe, or remove this dish.', 'Paste the whole recipe, with its ingredients and instructions.'])
+        self.assertEqual(errs, ['', 'Paste the whole recipe, with its ingredients and instructions.'])
+        # with nothing at all, the first dish says what it needs
+        app.page.fill('.dq:nth-child(2) textarea', '')
+        app.page.click('[data-act=bulkRead]')
+        errs = app.js("[...document.querySelectorAll('.dq-err')].map(e => e.textContent)")
+        self.assertEqual(errs, ['Paste a link to the recipe, or remove this dish.', 'Paste the recipe, or remove this dish.'])
         self.assertEqual(app.js("S.view"), 'addDish')
         self.assertIsNone(app.js("window.__calls || null"))
 

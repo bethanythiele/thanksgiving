@@ -259,12 +259,16 @@ function setupSteps(plan){
       p: 'Send helpers and dish owners a link. They don\'t need an account.'}
   ];
 }
+// Hide folds it down to its heading on this device; Show opens it again. It goes away once every step is done.
+const setupKey = () => 'setup:' + (S.eid || 'local');
 function setupCard(plan){
-  if(!plan.setup || plan.setup.hidden || !isHost()) return '';
+  if(!plan.setup || !isHost()) return '';
   const steps = setupSteps(plan), left = steps.filter(s => !s.done).length, next = steps.findIndex(s => !s.done);
   if(!left) return '';
-  return `<section class="card setup" aria-labelledby="su-h"><div class="card-h"><h2 id="su-h">Get your meal ready</h2><button class="btn link" data-act="hideSetup">Hide</button></div>
-    <ol class="setup-list">${steps.map((s, i) => `<li class="${s.done ? 'done' : ''}"><span class="su-n" aria-hidden="true">${s.done ? I_CHECK : i + 1}</span><div><b>${esc(s.h)}${s.done ? '<span class="sr-only"> (done)</span>' : ''}</b><p>${esc(s.p)}</p>${s.done && i ? '' : `<button class="btn small ${i === next ? 'primary' : 'secondary'}" data-act="${s.act}"${s.v ? ` data-v="${s.v}"` : ''}>${esc(s.btn)}</button>`}</div></li>`).join('')}</ol>
+  const closed = S.closedCards.has(setupKey()), done = steps.length - left;
+  return `<section class="card setup${closed ? ' folded' : ''}" aria-labelledby="su-h"><div class="card-h"><h2 id="su-h">Get your meal ready</h2><button class="btn link" data-act="setupFold" aria-expanded="${!closed}" aria-controls="su-list">${closed ? 'Show' : 'Hide'}</button></div>
+    <p class="sub su-count">${done} of ${steps.length} done</p>
+    ${closed ? '' : `    <ol class="setup-list" id="su-list">${steps.map((s, i) => `<li class="${s.done ? 'done' : ''}"><span class="su-n" aria-hidden="true">${s.done ? I_CHECK : i + 1}</span><div><b>${esc(s.h)}${s.done ? '<span class="sr-only"> (done)</span>' : ''}</b><p>${esc(s.p)}</p>${s.done && i ? '' : `<button class="btn small ${i === next ? 'primary' : 'secondary'}" data-act="${s.act}"${s.v ? ` data-v="${s.v}"` : ''}>${esc(s.btn)}</button>`}</div></li>`).join('')}</ol>`}
   </section>`;
 }
 function renderDashboard(){

@@ -318,6 +318,19 @@ class PlanLogic(unittest.TestCase):
         # a time that isn't one is ignored
         self.assertEqual(self.js("const p = __last.plan, k = __last.recipeId; setServe(p, k, {when: 'at', at: [0, '25:99']}); return serveOf(p, k).at;"), [-1, '15:30'])
 
+    def test_copying_a_dish_names_only_tools_its_steps_lean_on(self):
+        r = self.js("""const src = clone(DEFAULT_PLAN), here = () => blankPlan('2026-12-25', '17:30');
+            const ms = src.tasks.filter(t => t.r === 'mash' && t.who === 'mm' && !t.final);
+            for(const t of ms.slice(0, 2)) t.uses = Object.assign({}, t.uses, {airfryer: 1, bigPot: 1});    // two steps use the air fryer and the big pot
+            const twice = copyRecipe(here(), src, 'mash').tight;
+            const orig = clone(DEFAULT_PLAN), af = orig.tasks.find(t => (t.uses || {}).airfryer), once = copyRecipe(here(), orig, af.r).tight;    // the air fryer, once
+            src.kitchen.tools.find(x => x.id === 'airfryer').name = 'Sheet pan';                    // cookware listed as a tool
+            const pan = copyRecipe(here(), src, 'mash').tight;
+            return [twice, once, pan, tightText(twice)];""")
+        self.assertEqual(r[0], [{'dish': 'Mashed potatoes', 'name': 'Air fryer', 'n': 2}])   # not the big pot: pots and pans never
+        self.assertEqual(r[1:3], [[], []])
+        self.assertEqual(r[3], "Mashed potatoes uses an air fryer in 2 steps. If you have just one, add it in Kitchen setup so those steps don't overlap.")
+
     # --- key steps: the few per dish that keep it on time
     KEYS = """const p = S.plan, km = keyMap(p), per = {};
         for(const t of p.tasks.filter(t => t.who === 'mm' && !t.final && !t.optional)) (per[t.r] = per[t.r] || []).push(km[t.id]);"""

@@ -60,7 +60,7 @@ function cardScope(){
 function enhanceCards(){
   const scope = cardScope(); if(!scope) return;
   for(const card of document.querySelectorAll('#app .sheet-main section.card')){
-    if(card.classList.contains('hero') || card.classList.contains('jobcard')) continue;
+    if(card.classList.contains('hero') || card.classList.contains('jobcard') || card.classList.contains('setup')) continue;
     let h = card.querySelector(':scope > .card-h'); let h2 = h ? h.querySelector(':scope > h2') : card.querySelector(':scope > h2');
     if(!h2) continue;
     if(!h){ h = document.createElement('div'); h.className = 'card-h'; card.insertBefore(h, h2); h.appendChild(h2); }

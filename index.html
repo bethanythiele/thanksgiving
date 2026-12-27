@@ -930,6 +930,9 @@ h2 .opt{font-size:var(--fs-caption);font-weight:500;color:var(--muted);margin-le
 /* ---- getting a new event ready ---- */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .setup-list{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.setup .card-h{flex-wrap:nowrap}
+.setup .card-h h2{margin-right:auto;min-width:0}
+.su-count{margin:-6px 0 0}
 .setup-list li{display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;align-items:start}
 .setup-list li > div{display:grid;gap:6px;justify-items:start}
 .setup-list b{font-weight:600}
@@ -946,6 +949,10 @@ h2 .opt{font-size:var(--fs-caption);font-weight:500;color:var(--muted);margin-le
 .dq{border:1px solid var(--line);border-radius:16px;padding:14px;display:grid;gap:10px;background:var(--white)}
 .dq-h{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .dq .seg{justify-self:start}
+/* the other ways to add a dish: or pick one made before */
+.dq-or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:var(--fs-caption);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.dq-or::before,.dq-or::after{content:'';flex:1;height:1px;background:var(--line)}
+.dq-lib .seg button[aria-pressed=false]{opacity:.85}
 .dq-err:empty{display:none}
 .dq-err{margin:0}
 .dq-alt{margin:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -1007,6 +1014,9 @@ h2 .opt{font-size:var(--fs-caption);font-weight:500;color:var(--muted);margin-le
 #rvt-preview{display:grid;gap:8px}
 .toast-act{background:none;border:0;color:var(--yellow);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;margin-left:8px;padding:4px}
 .dq-more svg{width:18px;height:18px}
+/* Kitchen setup: the same short Add in each list's heading, so it sits beside the heading on phones too */
+.k-add{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px}
+.k-add svg{width:18px;height:18px}
 .rv-who.small button{padding:5px 11px}
 
 /* ---- the menu drawer: close, who you are (and switching), this event's tools, all events, sign out */
@@ -1422,7 +1432,7 @@ const FIREBASE_CONFIG = {
 };
 
 const FB_SDK = 'https://www.gstatic.com/firebasejs/12.12.1/';
-const APP_VERSION = 'v77 · Dec 24';
+const APP_VERSION = 'v78 · Dec 26';
 (function(){ // record what App Check pass the AI requests carry (for troubleshooting)
   const f0 = window.fetch;
   if(!f0) return;
@@ -2773,11 +2783,11 @@ function renderKitchen(){
     <section class="card" aria-labelledby="kst-h"><h2 id="kst-h">Stovetop</h2><div class="fgrid">
       <label class="field">Burners<input type="number" min="0" max="12" data-b="k.burners" data-type="num" value="${k.burners}"></label></div>
       <p class="sub" style="margin:0">How many pots and pans you can have on the heat at once. Only count burners that are useful for cooking.</p></section>
-    <section class="card" aria-labelledby="kpp-h"><div class="card-h"><h2 id="kpp-h">Pots and pans <span class="opt">Optional</span></h2><button class="btn small secondary" data-act="addEquip" data-v="pot">Add a pot or pan</button></div>
+    <section class="card" aria-labelledby="kpp-h"><div class="card-h"><h2 id="kpp-h">Pots and pans <span class="opt">Optional</span></h2><button class="btn small secondary k-add" data-act="addEquip" data-v="pot" aria-label="Add a pot or pan">${IC.plus2}Add</button></div>
       <p class="sub" style="margin:0">Only list the ones you could run short of, like your one big stock pot. Anything you leave off isn't tracked, so the plan assumes you have plenty.</p>
       ${pots.length ? `<div class="toolrows">${equipRows('pot', pots, plan)}</div>` : '<p class="empty">Nothing listed, so pots and pans won\'t limit the plan.</p>'}
     </section>
-    <section class="card" aria-labelledby="ktl-h"><div class="card-h"><h2 id="ktl-h">Tools <span class="opt">Optional</span></h2><button class="btn small secondary" data-act="addEquip" data-v="tool">Add a tool</button></div>
+    <section class="card" aria-labelledby="ktl-h"><div class="card-h"><h2 id="ktl-h">Tools <span class="opt">Optional</span></h2><button class="btn small secondary k-add" data-act="addEquip" data-v="tool" aria-label="Add a tool">${IC.plus2}Add</button></div>
       <p class="sub" style="margin:0">Appliances and tools you only have one or two of, like an Instant Pot, air fryer or stand mixer.</p>
       ${tools.length ? `<div class="toolrows">${equipRows('tool', tools, plan)}</div>` : '<p class="empty">Nothing listed, so tools won\'t limit the plan.</p>'}
     </section>`;
@@ -3192,12 +3202,16 @@ function setupSteps(plan){
       p: 'Send helpers and dish owners a link. They don\'t need an account.'}
   ];
 }
+// Hide folds it down to its heading on this device; Show opens it again. It goes away once every step is done.
+const setupKey = () => 'setup:' + (S.eid || 'local');
 function setupCard(plan){
-  if(!plan.setup || plan.setup.hidden || !isHost()) return '';
+  if(!plan.setup || !isHost()) return '';
   const steps = setupSteps(plan), left = steps.filter(s => !s.done).length, next = steps.findIndex(s => !s.done);
   if(!left) return '';
-  return `<section class="card setup" aria-labelledby="su-h"><div class="card-h"><h2 id="su-h">Get your meal ready</h2><button class="btn link" data-act="hideSetup">Hide</button></div>
-    <ol class="setup-list">${steps.map((s, i) => `<li class="${s.done ? 'done' : ''}"><span class="su-n" aria-hidden="true">${s.done ? I_CHECK : i + 1}</span><div><b>${esc(s.h)}${s.done ? '<span class="sr-only"> (done)</span>' : ''}</b><p>${esc(s.p)}</p>${s.done && i ? '' : `<button class="btn small ${i === next ? 'primary' : 'secondary'}" data-act="${s.act}"${s.v ? ` data-v="${s.v}"` : ''}>${esc(s.btn)}</button>`}</div></li>`).join('')}</ol>
+  const closed = S.closedCards.has(setupKey()), done = steps.length - left;
+  return `<section class="card setup${closed ? ' folded' : ''}" aria-labelledby="su-h"><div class="card-h"><h2 id="su-h">Get your meal ready</h2><button class="btn link" data-act="setupFold" aria-expanded="${!closed}" aria-controls="su-list">${closed ? 'Show' : 'Hide'}</button></div>
+    <p class="sub su-count">${done} of ${steps.length} done</p>
+    ${closed ? '' : `    <ol class="setup-list" id="su-list">${steps.map((s, i) => `<li class="${s.done ? 'done' : ''}"><span class="su-n" aria-hidden="true">${s.done ? I_CHECK : i + 1}</span><div><b>${esc(s.h)}${s.done ? '<span class="sr-only"> (done)</span>' : ''}</b><p>${esc(s.p)}</p>${s.done && i ? '' : `<button class="btn small ${i === next ? 'primary' : 'secondary'}" data-act="${s.act}"${s.v ? ` data-v="${s.v}"` : ''}>${esc(s.btn)}</button>`}</div></li>`).join('')}</ol>`}
   </section>`;
 }
 function renderDashboard(){
@@ -4159,7 +4173,7 @@ function cardScope(){
 function enhanceCards(){
   const scope = cardScope(); if(!scope) return;
   for(const card of document.querySelectorAll('#app .sheet-main section.card')){
-    if(card.classList.contains('hero') || card.classList.contains('jobcard')) continue;
+    if(card.classList.contains('hero') || card.classList.contains('jobcard') || card.classList.contains('setup')) continue;
     let h = card.querySelector(':scope > .card-h'); let h2 = h ? h.querySelector(':scope > h2') : card.querySelector(':scope > h2');
     if(!h2) continue;
     if(!h){ h = document.createElement('div'); h.className = 'card-h'; card.insertBefore(h, h2); h.appendChild(h2); }
@@ -5183,7 +5197,7 @@ function loadLibrary(){
       await Promise.all(evs.map(async e => {
         try{
           const s = await rootDb.doc(`events/${e.id}/plan/current`).get(), p = s.exists && s.data().plan;
-          if(p && validPlan(p)) for(const k of p.recipeOrder) if(p.recipes[k]) items.push({event: e.name || 'Untitled event', date: e.date || '', key: k, name: p.recipes[k].name, plan: upgradeFormat(p) || p});
+          if(p && validPlan(p)) for(const k of p.recipeOrder) if(p.recipes[k]) items.push({eid: e.id, event: e.name || 'Untitled event', date: e.date || '', key: k, name: p.recipes[k].name, plan: upgradeFormat(p) || p});
         }catch(err){}
       }));
       items.sort((a, b) => String(b.date).localeCompare(String(a.date)) || a.name.localeCompare(b.name));
@@ -5202,35 +5216,47 @@ function libraryHtml(){
     <div class="evlist">${L.items.map((it, i) => `<div class="evrow static"><span class="evrow-t"><b>${esc(it.name)}</b><span>${esc(it.event)}</span></span>${have.has(String(it.name).toLowerCase()) ? '<span class="sub">In this plan</span>' : `<button class="btn small secondary" data-act="addFromLib" data-v="${i}">Add</button>`}</div>`).join('')}</div>`;
 }
 /* One recipe and its steps from another plan, fitted into this one: new ids where they'd clash, links to steps
-   that didn't come along dropped, equipment this kitchen doesn't list left out (and named, so the host can add it),
-   and dinner day's afternoon moved if dinner is at a different time. */
+   that didn't come along dropped, equipment this kitchen doesn't list left out, and dinner day's afternoon moved if
+   dinner is at a different time. Of the equipment left out, it names only what's likely to be a real limit: a tool
+   (never a pot or pan) that two or more of the dish's steps use, so the host can add it if they have just one. */
+const COOKWARE = /\b(pans?|pots?|skillets?|saucepans?|trays?|dish(es)?|bowls?|sheets?|tins?|racks?|boards?|knives|knife|spoons?|whisks?|spatulas?|tongs)$/i;
+const APPLIANCE = /instant pot|pressure cooker|slow cooker|crock|rice cooker/i;
 function copyRecipe(plan, src, rk){
   const p = clone(plan), r = clone(src.recipes[rk]);
   let key = rk; while(p.recipes[key]) key = rid(rk + '-');
   const tasks = src.tasks.filter(t => t.r === rk && !t.final && !t.adhoc).map(t => clone(t));
   const taken = new Set(p.tasks.map(t => t.id)), idMap = {};
   for(const t of tasks){ let id = t.id; while(taken.has(id)) id = rid('c-'); taken.add(id); idMap[t.id] = id; }
-  const kitchen = new Set(equip(p).map(x => x.id)), names = {}, missing = new Set();
-  for(const x of equip(src)) names[x.id] = x.name;
+  const kitchen = new Set(equip(p).map(x => x.id)), from = toolMap(src), uses = {};
   for(const t of tasks){
     t.id = idMap[t.id]; t.r = key;
     if(Array.isArray(t.needs)) t.needs = t.needs.map(id => idMap[id]).filter(Boolean);
     if(t.after){ if(idMap[t.after.id]) t.after.id = idMap[t.after.id]; else delete t.after; }
     if(t.for){ if(idMap[t.for.id]) t.for.id = idMap[t.for.id]; else delete t.for; }
-    if(t.uses){ for(const k of Object.keys(t.uses)) if(!kitchen.has(k) && !isLegacyBurner(k) && names[k]) missing.add(names[k]); t.uses = normUses(p, t.uses); }
+    if(t.uses){ for(const [k, q] of Object.entries(t.uses)) if(q > 0 && !kitchen.has(k) && from[k]) uses[k] = (uses[k] || 0) + 1; t.uses = normUses(p, t.uses); }
   }
   const delta = toMin(p.dinner) - toMin(src.dinner || p.dinner);
   if(delta) shiftAfternoon(tasks, delta);
   p.recipes[key] = r; p.recipeOrder.push(key); p.tasks.push(...tasks);
   fitDish(p, key);
-  return {plan: p, recipeId: key, missing: [...missing]};
+  const tight = Object.entries(uses).filter(([k, n]) => n >= 2 && from[k].kind === 'tool' && (APPLIANCE.test(from[k].name) || !COOKWARE.test(String(from[k].name).trim())))
+    .map(([k, n]) => ({dish: r.short || r.name, name: str(from[k].name), n}));
+  return {plan: p, recipeId: key, tight};
+}
+// "an air fryer", "an Instant Pot"
+const aTool = name => { const x = /^[A-Z][a-z]*( [a-z]+)*$/.test(name) ? name.charAt(0).toLowerCase() + name.slice(1) : name; return (/^[aeiou]/i.test(x) ? 'an ' : 'a ') + x; };
+function tightText(list){
+  if(!list.length) return '';
+  if(list.length === 1){ const x = list[0]; return `${x.dish} uses ${aTool(x.name)} in ${x.n} steps. If you have just one, add it in Kitchen setup so those steps don't overlap.`; }
+  const names = [...new Set(list.map(x => aTool(x.name)))];
+  return `Some of these dishes use ${andList(names)} in several steps. If you have just one${names.length > 1 ? ' of each, add them' : ', add it'} in Kitchen setup so those steps don't overlap.`;
 }
 function addFromLib(i){
   const it = S.lib && S.lib.items && S.lib.items[+i]; if(!it) return;
   const c = copyRecipe(S.plan, it.plan, it.key);
   S.draft = {kind: 'recipe', mode: 'new', plan: c.plan, base: clone(S.plan), recipeId: c.recipeId, own: false, ownerKey: null};
   S.add = null; S.openTask = null; S.view = 'editRecipe'; render(); window.scrollTo(0, 0);
-  if(c.missing.length) toast(`This kitchen doesn't list ${c.missing.join(', ')}. If you have ${c.missing.length > 1 ? 'them' : 'it'}, add ${c.missing.length > 1 ? 'them' : 'it'} in Kitchen setup.`);
+  if(c.tight.length) toast(tightText(c.tight));
 }
 
 /* ---- clone: a new event from an earlier one's plan, with no progress, people or chat */
@@ -5314,7 +5340,7 @@ const ACCOUNT_ACTS = {
   hideLegacy: () => { lsSet('sc-legacy-hide', true); S.home.legacy = false; render(); },
   openInvite: () => { closeModal(); openInviteModal(); },
   copyInvite: () => copyInvite(),
-  hideSetup: () => setupDone('hidden'),
+  setupFold: () => { const k = setupKey(); S.closedCards.has(k) ? S.closedCards.delete(k) : S.closedCards.add(k); try{ localStorage.setItem('tg-cards', JSON.stringify([...S.closedCards])); }catch(e){} render(); },
   addFromLib: el => addFromLib(el.dataset.v),
   privacy: () => goRoute('#/privacy'),
   cloneEvent: el => openCloneModal(el.dataset.id),
@@ -5339,7 +5365,10 @@ const ACCOUNT_ACTS = {
    The Assistant reads every dish at the same time, one request each. When the server function is set up
    (config/features.serverReading), Google's servers do it and the person can close the app. Otherwise, or if the
    server doesn't pick the job up, this page does it, and carries on where it left off whenever the app is open.
-   The dashboard shows each job, and the review opens once the reading is done. */
+   The dashboard shows each job, and the review opens once the reading is done.
+   A dish can also be one the host made at another event ("lib"): it needs no reading, so it rides along on the job
+   (job.lib: which event and recipe) and joins the others in the review. If every dish is one of those, there's no
+   job: the review opens right away. */
 const BULK_MAX = 12, PHOTO_MAX = 4, JOB_WAIT_SERVER = 45000, JOB_STALE_PAGE = 3 * 60000, JOB_STALE_SERVER = 15 * 60000;
 const DEV_ID = (() => { try{ let d = sessionStorage.getItem('sc-dev'); if(!d){ d = Math.random().toString(36).slice(2, 10); sessionStorage.setItem('sc-dev', d); } return d; }catch(e){ return Math.random().toString(36).slice(2, 10); } })();
 const tms = v => !v ? 0 : v.toMillis ? v.toMillis() : Number(v) || 0;
@@ -5350,49 +5379,65 @@ const serverReading = () => !!(S.features && S.features.serverReading);
 function bulkOK(){ return !!(S.eid && db && db.query && S.uid && !S.jobsOff && (gemini || serverReading())); }
 
 /* ---- the Add dishes screen */
-const newItem = mode => ({id: rid('q'), mode: mode || (gemini || serverReading() ? 'link' : 'text'), url: '', text: '', files: [], err: ''});
+const newItem = mode => ({id: rid('q'), mode: mode && mode !== 'lib' ? mode : (gemini || serverReading() ? 'link' : 'text'), url: '', text: '', files: [], lib: '', err: ''});
+// Nothing given for it yet
+const blankItem = it => it.mode === 'link' ? !it.url.trim() : it.mode === 'photo' ? !it.files.length : it.mode === 'lib' ? !it.lib : !it.text.trim();
+const libOn = () => !!(S.eid && S.hostUser && isGoogle());
+// A dish from another event, by "eventId:recipeKey"
+const libItem = v => { const [e, k] = String(v).split(':'); return ((S.lib && S.lib.items) || []).find(x => x.eid === e && x.key === k) || null; };
 function bulkState(){ return S.bulk || (S.bulk = {items: [newItem()], own: !isHost(), error: '', busy: false}); }
 function renderAddDishes(){
-  const B = bulkState(), n = B.items.length;
+  const B = bulkState(), n = B.items.length, count = Math.max(1, B.items.filter(it => !blankItem(it)).length), label = bulkLabel();
+  if(libOn()) loadLibrary();
   return `<div class="wrap">${backLink('addDish')}<section class="card add-card">
     <div class="card-h pg-h"><h1 class="ed-h">Add dishes</h1></div>
-    <p class="sub" style="margin:0">The Assistant reads each recipe, splits it into steps, and times them all into one plan for the whole meal.</p>
-    ${libPickHtml()}
-    <ol class="dishq" aria-label="Dishes to read">${B.items.map((it, i) => itemHtml(it, i, n)).join('')}</ol>
-    ${n < BULK_MAX ? `<div class="btns"><button class="btn small secondary dq-more" data-act="bulkAdd" ${B.busy ? 'disabled' : ''}>${IC.plus2}Add another dish</button></div>` : `<p class="sub" style="margin:0">That's ${BULK_MAX}, the most at once. Read these, then add more.</p>`}
+    <p class="sub" style="margin:0">Add every dish you're making, then review them together. The Assistant reads each recipe, splits it into steps, and times them all into one plan for the whole meal.</p>
+    <ol class="dishq" aria-label="Dishes to add">${B.items.map((it, i) => itemHtml(it, i, n)).join('')}</ol>
+    ${n < BULK_MAX ? `<div class="btns"><button class="btn small secondary dq-more" data-act="bulkAdd" ${B.busy ? 'disabled' : ''}>${IC.plus2}Add another dish</button></div>` : `<p class="sub" style="margin:0">That's ${BULK_MAX}, the most at once. Add these, then add more.</p>`}
     ${isHost() ? '' : `<label class="check-field"><input type="checkbox" id="bulk-own" ${B.own ? 'checked' : ''}> I'm making ${n === 1 ? 'this dish' : 'these dishes'}</label>`}
     <div class="actionbar">
       ${B.error ? `<p class="formerr" role="alert">${esc(B.error)}</p>` : ''}
-      ${B.busy ? `<div class="thinking" role="status"><span class="spinner" aria-hidden="true"></span><span>Sending ${n === 1 ? 'the recipe' : 'the recipes'}…</span></div>` : ''}
-      <div class="btns"><button class="btn primary" data-act="bulkRead" ${B.busy ? 'disabled' : ''}>Read ${dishCount(n)}</button></div>
+      ${B.busy ? `<div class="thinking" role="status"><span class="spinner" aria-hidden="true"></span><span>Sending ${count === 1 ? 'the recipe' : 'the recipes'}…</span></div>` : ''}
+      <div class="btns"><button class="btn primary" data-act="bulkRead" ${B.busy ? 'disabled' : ''}>${label}</button></div>
       <p class="sub dq-alt">Or <button class="btn link" data-act="manualRecipe" ${B.busy ? 'disabled' : ''}>add a dish by hand</button> · <button class="btn link" data-act="go" data-v="importDish" ${B.busy ? 'disabled' : ''}>use Claude instead</button></p>
     </div>
   </section></div>`;
 }
+// The button says what happens next: reading, or straight to the review when every dish is one made before
+function bulkLabel(){
+  const given = bulkState().items.filter(it => !blankItem(it)), lib = given.filter(it => it.mode === 'lib').length, n = Math.max(1, given.length);
+  return lib && lib === given.length ? `Review ${dishCount(n)}` : `Add ${dishCount(n)}`;
+}
 function itemHtml(it, i, n){
-  const name = `dish ${i + 1}`, mode = it.mode, id = it.id;
+  const name = `dish ${i + 1}`, mode = it.mode, id = it.id, lib = mode === 'lib';
   const seg = ['link', 'photo', 'text'].map(m => `<button data-act="bulkMode" data-id="${id}" data-v="${m}" aria-pressed="${mode === m}">${m === 'link' ? 'Link' : m === 'photo' ? 'Photo' : 'Paste'}</button>`).join('');
-  const input = mode === 'link' ? `<label class="field">Recipe link<input type="url" inputmode="url" id="dq-${id}" data-bq="url" data-id="${id}" placeholder="https://…" value="${esc(it.url)}" aria-describedby="dq-err-${id}"></label>`
+  const input = lib ? '' : mode === 'link' ? `<label class="field">Recipe link<input type="url" inputmode="url" id="dq-${id}" data-bq="url" data-id="${id}" placeholder="https://…" value="${esc(it.url)}" aria-describedby="dq-err-${id}"></label>`
     : mode === 'photo' ? `<label class="field">Photos or screenshots (up to ${PHOTO_MAX})<input type="file" id="dq-${id}" data-bq="files" data-id="${id}" accept="image/jpeg,image/png,image/webp,image/gif" multiple aria-describedby="dq-err-${id}"></label>
         ${it.files.length ? `<p class="sub" style="margin:0">${plural(it.files.length, 'photo')} ready: ${it.files.map(f => esc(f.name || 'photo')).join(', ')}</p>` : ''}`
     : `<label class="field">Recipe text<textarea rows="6" id="dq-${id}" data-bq="text" data-id="${id}" placeholder="Paste the title, ingredients and instructions" aria-describedby="dq-err-${id}">${esc(it.text)}</textarea></label>`;
-  return `<li class="dq">
+  const pick = libPickHtml(it);
+  return `<li class="dq${lib ? ' dq-lib' : ''}">
     <div class="dq-h"><b>Dish ${i + 1}</b>${n > 1 ? `<button class="btn link small" data-act="bulkDrop" data-id="${id}" aria-label="Remove ${name}">Remove</button>` : ''}</div>
     <div class="seg small" role="group" aria-label="How to add ${name}">${seg}</div>
     ${input}
+    ${pick ? `<div class="dq-or" aria-hidden="true">or</div>${pick}` : ''}
     <p class="formerr dq-err" id="dq-err-${id}" role="alert">${esc(it.err || '')}</p>
   </li>`;
 }
-/* "Add one you've made before": dishes from the host's other events */
-function libPickHtml(){
-  if(!(S.eid && S.hostUser && isGoogle())) return '';
-  loadLibrary();
-  const L = S.lib || {loading: true};
-  if(L.loading) return `<label class="field">Add one you've made before<select disabled><option>Looking through your other events…</option></select></label>`;
+/* "A dish you've made before": dishes from the host's other events, one of the ways to add each dish */
+function libPickHtml(it){
+  if(!libOn()) return '';
+  const L = S.lib || {loading: true}, id = it.id;
+  if(L.loading) return `<label class="field">Pick a dish you've made before<select disabled><option>Looking through your other events…</option></select></label>`;
   if(L.error || !L.items || !L.items.length) return '';
-  const have = new Set(Object.values(S.plan.recipes).map(r => String(r.name).toLowerCase())), groups = {};
-  L.items.forEach((it, i) => { (groups[it.event] = groups[it.event] || []).push([it, i]); });
-  return `<label class="field" for="lib-pick">Add one you've made before<select id="lib-pick"><option value="">Pick a dish</option>${Object.entries(groups).map(([ev, list]) => `<optgroup label="${esc(ev)}">${list.map(([it, i]) => `<option value="${i}" ${have.has(String(it.name).toLowerCase()) ? 'disabled' : ''}>${esc(it.name)}${have.has(String(it.name).toLowerCase()) ? ' (in this plan)' : ''}</option>`).join('')}</optgroup>`).join('')}</select></label>`;
+  // not one that's in the plan already, or picked for another dish here
+  const have = new Set(Object.values(S.plan.recipes).map(r => String(r.name).toLowerCase()));
+  const taken = new Set(bulkState().items.filter(x => x !== it && x.mode === 'lib' && x.lib).map(x => x.lib)), groups = {};
+  L.items.forEach(x => { (groups[x.event] = groups[x.event] || []).push(x); });
+  const opt = x => { const v = x.eid + ':' + x.key, inPlan = have.has(String(x.name).toLowerCase()), off = inPlan || taken.has(v);
+    return `<option value="${esc(v)}" ${it.lib === v ? 'selected' : ''} ${off ? 'disabled' : ''}>${esc(x.name)}${inPlan ? ' (in this plan)' : taken.has(v) ? ' (added above)' : ''}</option>`; };
+  return `<label class="field">Pick a dish you've made before<select data-bq="lib" data-id="${id}" aria-describedby="dq-err-${id}"><option value="">${it.lib ? 'None' : 'Choose a dish'}</option>${Object.entries(groups).map(([ev, list]) => `<optgroup label="${esc(ev)}">${list.map(opt).join('')}</optgroup>`).join('')}</select></label>
+    ${it.mode === 'lib' && it.lib ? `<p class="sub" style="margin:0">It comes with its steps and prep jobs, timed for this dinner. No reading needed.</p>` : ''}`;
 }
 document.addEventListener('input', e => {
   const el = e.target;
@@ -5400,6 +5445,7 @@ document.addEventListener('input', e => {
     const it = S.bulk.items.find(x => x.id === el.dataset.id); if(!it) return;
     it[el.dataset.bq] = el.value;
     if(it.err){ it.err = ''; const er = document.getElementById('dq-err-' + it.id); if(er) er.textContent = ''; }
+    const b = document.querySelector('[data-act=bulkRead]'); if(b) b.textContent = bulkLabel();
   }
   if(el.id === 'bulk-own' && S.bulk) S.bulk.own = el.checked;
 });
@@ -5409,11 +5455,18 @@ document.addEventListener('change', e => {
     const it = S.bulk.items.find(x => x.id === el.dataset.id); if(!it) return;
     it.files = [...el.files].slice(0, PHOTO_MAX); it.err = ''; render();
   }
-  if(el.id === 'lib-pick' && el.value) addFromLib(el.value);
+  // picking a dish made before makes it this dish; clearing it goes back to the way it was being added
+  if(el.dataset && el.dataset.bq === 'lib' && S.bulk){
+    const it = S.bulk.items.find(x => x.id === el.dataset.id); if(!it) return;
+    if(el.value){ if(it.mode !== 'lib') it.was = it.mode; it.mode = 'lib'; it.lib = el.value; }
+    else { it.mode = it.was || newItem().mode; it.lib = ''; }
+    it.err = ''; render();
+    const f = document.querySelector(`select[data-bq="lib"][data-id="${it.id}"]`); if(f) f.focus();
+  }
 });
 ACTS.bulkAdd = () => { const B = bulkState(); if(B.items.length < BULK_MAX){ B.items.push(newItem(B.items[B.items.length - 1].mode)); render(); const f = document.querySelectorAll('.dq')[B.items.length - 1]; if(f){ const x = f.querySelector('input,textarea'); if(x) x.focus(); } } };
 ACTS.bulkDrop = (el, id) => { const B = bulkState(); B.items = B.items.filter(x => x.id !== id); if(!B.items.length) B.items.push(newItem()); render(); };
-ACTS.bulkMode = (el, id, v) => { const it = bulkState().items.find(x => x.id === id); if(it){ it.mode = v; it.err = ''; render(); } };
+ACTS.bulkMode = (el, id, v) => { const it = bulkState().items.find(x => x.id === id); if(it){ it.mode = v; it.lib = ''; it.err = ''; render(); const f = document.getElementById('dq-' + id); if(f && v !== 'photo') f.focus(); } };
 ACTS.bulkRead = () => bulkRead();
 
 /* What each dish is called until it's read: the page name in a link, the first line of pasted text, or the photo */
@@ -5444,20 +5497,28 @@ async function shrinkImage(f){
 async function bulkRead(){
   const B = bulkState(); if(B.busy) return;
   B.error = '';
+  // dishes left empty are skipped, as long as there's at least one to add
+  const use = B.items.some(it => !blankItem(it)) ? B.items.filter(it => !blankItem(it)) : B.items;
   let bad = 0;
-  for(const it of B.items){
+  for(const it of B.items) it.err = '';
+  for(const it of use){
     it.err = '';
+    if(it.mode === 'lib'){ if(!libItem(it.lib)) it.err = 'Choose a dish, or add it another way.'; if(it.err) bad++; continue; }
     if(it.mode === 'link' && !/^https?:\/\/\S+\.\S+/i.test(it.url.trim())) it.err = it.url.trim() ? 'Paste the full link, starting with https://' : 'Paste a link to the recipe, or remove this dish.';
     else if(it.mode === 'photo' && !it.files.length) it.err = 'Add a photo of the recipe, or remove this dish.';
     else if(it.mode === 'text' && !/^\s*https?:\/\/\S+\s*$/i.test(it.text) && it.text.trim().length < 40) it.err = it.text.trim() ? 'Paste the whole recipe, with its ingredients and instructions.' : 'Paste the recipe, or remove this dish.';
     if(it.err) bad++;
   }
   if(bad){ render(); const f = document.querySelector('.dq-err:not(:empty)'); if(f){ const x = f.closest('.dq').querySelector('input,textarea'); if(x) x.focus(); } return; }
+  const libs = use.filter(it => it.mode === 'lib').map(it => libItem(it.lib)), items = use.filter(it => it.mode !== 'lib');
+  // only dishes made before: nothing to read, so on to the review
+  if(!items.length){ openLibReview(libs); return; }
   if(!bulkOK()){ B.error = 'Reading isn\'t available right now. Use Claude instead, or add the dish by hand.'; render(); return; }
   B.busy = true; render();
-  const items = B.items.slice(), jid = randomId(20), path = 'jobs/' + jid;
+  const jid = randomId(20), path = 'jobs/' + jid;
   try{
-    await db.doc(path).set({by: S.uid, at: db.serverTime(), n: items.length, own: isHost() ? false : !!B.own, status: 'uploading', labels: items.map(dishLabel)});
+    await db.doc(path).set(Object.assign({by: S.uid, at: db.serverTime(), n: items.length, own: isHost() ? false : !!B.own, status: 'uploading', labels: items.map(dishLabel)},
+      libs.length ? {lib: libs.map(x => ({e: x.eid, k: x.key, name: str(x.name).slice(0, 80)}))} : {}));
     for(let i = 0; i < items.length; i++){
       const it = items[i], imgs = it.mode === 'photo' ? await Promise.all(it.files.slice(0, PHOTO_MAX).map(shrinkImage)) : [];
       for(let k = 0; k < imgs.length; k++) await db.doc(`${path}/images/${i}-${k}`).set(imgs[k]);
@@ -5486,9 +5547,10 @@ function renderReading(){
     ${jobDishList(j)}
     ${ready ? '' : `<p style="margin:0">${server ? 'This takes a few minutes. You can close Sous Crew and come back later.' : 'This takes a few minutes. You can minimize Sous Crew and come back later. If your phone pauses it, reading picks up where it left off when you come back.'}</p>
     <p class="sub" style="margin:0">Your dashboard shows when they're ready to review.</p>`}
-    <div class="btns">${ready ? `<button class="btn primary" data-act="jobReview" data-id="${jid}">Review ${dishCount(jobCounts(j).done)}</button>` : ''}<button class="btn ${ready ? 'ghost' : 'primary'}" data-act="go" data-v="${homeView()}">Go to dashboard</button></div>
+    <div class="btns">${ready ? `<button class="btn primary" data-act="jobReview" data-id="${jid}">Review ${dishCount(jobCounts(j).done + jobLib(j).length)}</button>` : ''}<button class="btn ${ready ? 'ghost' : 'primary'}" data-act="go" data-v="${homeView()}">Go to dashboard</button></div>
   </section></div>`;
 }
+const jobLib = j => Array.isArray(j.lib) ? j.lib.filter(x => x && x.e && x.k) : [];
 function jobCounts(j){
   const st = Array.from({length: j.n}, (_, i) => j['d' + i] || {});
   return {st, done: st.filter(d => d.s === 'done').length, failed: st.filter(d => d.s === 'failed').length};
@@ -5501,7 +5563,7 @@ function jobDishList(j, only){
     const ico = d.s === 'done' ? `<span class="jd-ico good" aria-hidden="true">${I_CHECK}</span>` : d.s === 'failed' ? `<span class="jd-ico bad" aria-hidden="true">!</span>` : `<span class="spinner" aria-hidden="true"></span>`;
     const state = d.s === 'done' ? 'Read' : d.s === 'failed' ? jobErrText(d) : j.status === 'uploading' ? 'Sending' : 'Reading';
     return `<li>${ico}<span><b>${esc(name)}</b><span class="sub">${esc(state)}</span></span></li>`;
-  }).join('')}</ul>`;
+  }).join('')}${only ? '' : jobLib(j).map(x => `<li><span class="jd-ico good" aria-hidden="true">${I_CHECK}</span><span><b>${esc(x.name || 'A dish you made before')}</b><span class="sub">Made before, no reading needed</span></span></li>`).join('')}</ul>`;
 }
 function jobErrText(d){
   const c = d && d.err;
@@ -5522,7 +5584,7 @@ function jobsCard(){
   return mine.map(([jid, j]) => jobCardHtml(jid, j)).join('');
 }
 function jobCardHtml(jid, j){
-  const {done, failed} = jobCounts(j), stale = j.status === 'uploading' && Date.now() - tms(j.at) > 10 * 60000;
+  const {done, failed} = jobCounts(j), lib = j.reviewed ? 0 : jobLib(j).length, stale = j.status === 'uploading' && Date.now() - tms(j.at) > 10 * 60000;
   const server = j.runner === 'server' || (serverReading() && j.runner !== 'page');
   let h, body = '', btns = '', busy = false;
   if(j.status === 'uploading' && !stale){ h = `Sending ${dishCount(j.n)}`; busy = true; }
@@ -5532,7 +5594,7 @@ function jobCardHtml(jid, j){
     body = `<p class="sub" style="margin:0">${done + failed} of ${j.n} read. ${server ? 'You can close Sous Crew; this updates when they\'re ready.' : 'Keep Sous Crew open, or come back later: reading picks up where it left off.'}</p>`;
   }
   else if(j.status === 'ready' && !j.reviewed){
-    h = done === 1 ? '1 dish is ready to review' : `${done} dishes are ready to review`;
+    h = done + lib === 1 ? '1 dish is ready to review' : `${done + lib} dishes are ready to review`;
     body = `<p class="sub" style="margin:0">${failed ? `${dishCount(failed)} couldn't be read. You can fix ${failed === 1 ? 'it' : 'them'} after this.` : 'Check who does each step and when, then add them to the plan.'}</p>`;
     btns = `<button class="btn small primary" data-act="jobReview" data-id="${jid}" ${S.loadingReview === jid ? 'disabled' : ''}>${S.loadingReview === jid ? 'Opening…' : 'Review'}</button>`;
   }
@@ -5540,6 +5602,9 @@ function jobCardHtml(jid, j){
     h = failed === 1 ? 'A dish couldn\'t be read' : `${failed} dishes couldn't be read`;
     body = jobDishList(j, 'failed');
     btns = `<button class="btn small primary" data-act="jobFix" data-id="${jid}">Fix it</button><button class="btn small ghost" data-act="jobDrop" data-id="${jid}">Remove</button>`;
+    // the dishes made before are still fine: review those now, or fix the rest first and review them all together
+    if(lib) body += `<p class="sub" style="margin:0">${lib === 1 ? 'The dish you made before is' : `The ${lib} dishes you made before are`} ready to review.</p>`,
+      btns += `<button class="btn small secondary" data-act="jobReview" data-id="${jid}" ${S.loadingReview === jid ? 'disabled' : ''}>Review ${dishCount(lib)}</button>`;
   }
   return `<section class="card jobcard" aria-labelledby="jh-${jid}" ${busy ? 'aria-busy="true"' : ''}>
     <div class="card-h"><h2 id="jh-${jid}">${esc(h)}</h2></div>
@@ -5565,6 +5630,8 @@ async function fixJob(jid){
       items.push(Object.assign(newItem(inp.kind), {url: inp.url || '', text: inp.text || '', files, err: d.err ? jobErrText(d) : ''}));
     }catch(e){}
   }
+  // dishes made before that haven't been reviewed come along again
+  if(!j.reviewed){ if(libOn()) loadLibrary(); for(const x of jobLib(j)) items.push(Object.assign(newItem(), {mode: 'lib', lib: x.e + ':' + x.k})); }
   S.bulk = {items: items.length ? items : [newItem()], own: !!j.own, error: '', busy: false, replaces: jid};
   closeModal(); S.draft = null; S.view = 'addDish'; render(); window.scrollTo(0, 0);
 }
@@ -5659,19 +5726,43 @@ async function openJobReview(jid){
   const j = S.jobs && S.jobs[jid]; if(!j || S.loadingReview) return;
   S.loadingReview = jid; render();
   const results = [];
+  let libs = [];
   try{
     for(let i = 0; i < j.n; i++){
-      if((j['d' + i] || {}).s !== 'done') continue;
+      if((j['d' + i] || {}).s !== 'done' || j.reviewed) continue;
       const s = await db.doc(`jobs/${jid}/results/${i}`).get();
       if(s.exists){ try{ results.push(JSON.parse(s.data().json)); }catch(e){} }
     }
+    if(!j.reviewed) libs = await libSources(jobLib(j));
   }catch(e){ S.loadingReview = null; render(); toast('Couldn\'t open the dishes. Check your connection and try again.'); return; }
   S.loadingReview = null;
-  if(!results.length){ render(); toast('Those dishes couldn\'t be opened. Try reading them again.'); return; }
-  const p = clone(S.plan), keys = results.map(r => addDishFromAI(p, r));
-  fitDishes(p, keys);
-  S.draft = {kind: 'bulk', mode: 'new', plan: p, base: clone(S.plan), recipeIds: keys, jid, own: !!j.own, step: p.helpers === false ? 'when' : 'who', moved: {}, undo: null};
+  if(!results.length && !libs.length){ render(); toast('Those dishes couldn\'t be opened. Try reading them again.'); return; }
+  startBulkReview(results, libs, jid, !!j.own);
+}
+/* Dishes from the host's other events, with the plans they're in: from what Add dishes loaded, or fetched again */
+async function libSources(list){
+  const out = [];
+  for(const x of list){
+    const have = ((S.lib && S.lib.items) || []).find(y => y.eid === (x.e || x.eid) && y.key === (x.k || x.key));
+    if(have){ out.push(have); continue; }
+    try{
+      const s = await rootDb.doc(`events/${x.e}/plan/current`).get(), p = s.exists && s.data().plan;
+      if(p && validPlan(p) && p.recipes[x.k]) out.push({eid: x.e, key: x.k, name: p.recipes[x.k].name, plan: upgradeFormat(p) || p});
+    }catch(e){}
+  }
+  return out;
+}
+// Every dish this time is one made before: straight to the review
+function openLibReview(libs){ S.bulk = null; startBulkReview([], libs.filter(Boolean), null, false); }
+function startBulkReview(results, libs, jid, own){
+  let p = clone(S.plan);
+  const keys = [], tight = [];
+  for(const x of libs){ const c = copyRecipe(p, x.plan, x.key); p = c.plan; keys.push(c.recipeId); tight.push(...c.tight); }
+  const read = results.map(r => addDishFromAI(p, r));
+  fitDishes(p, read); keys.push(...read);
+  S.draft = {kind: 'bulk', mode: 'new', plan: p, base: clone(S.plan), recipeIds: keys, jid, own, step: p.helpers === false ? 'when' : 'who', moved: {}, undo: null};
   S.rv = null; closeModal(); S.view = 'bulkReview'; render(); window.scrollTo(0, 0);
+  if(tight.length) toast(tightText(tight));
 }
 const rvKeys = d => d.recipeIds.filter(k => d.plan.recipes[k]);
 const andList = a => a.length < 3 ? a.join(' and ') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];

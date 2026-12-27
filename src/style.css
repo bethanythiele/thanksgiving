@@ -921,6 +921,9 @@ h2 .opt{font-size:var(--fs-caption);font-weight:500;color:var(--muted);margin-le
 /* ---- getting a new event ready ---- */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .setup-list{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.setup .card-h{flex-wrap:nowrap}
+.setup .card-h h2{margin-right:auto;min-width:0}
+.su-count{margin:-6px 0 0}
 .setup-list li{display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;align-items:start}
 .setup-list li > div{display:grid;gap:6px;justify-items:start}
 .setup-list b{font-weight:600}
@@ -937,6 +940,10 @@ h2 .opt{font-size:var(--fs-caption);font-weight:500;color:var(--muted);margin-le
 .dq{border:1px solid var(--line);border-radius:16px;padding:14px;display:grid;gap:10px;background:var(--white)}
 .dq-h{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .dq .seg{justify-self:start}
+/* the other ways to add a dish: or pick one made before */
+.dq-or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:var(--fs-caption);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.dq-or::before,.dq-or::after{content:'';flex:1;height:1px;background:var(--line)}
+.dq-lib .seg button[aria-pressed=false]{opacity:.85}
 .dq-err:empty{display:none}
 .dq-err{margin:0}
 .dq-alt{margin:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -998,6 +1005,9 @@ h2 .opt{font-size:var(--fs-caption);font-weight:500;color:var(--muted);margin-le
 #rvt-preview{display:grid;gap:8px}
 .toast-act{background:none;border:0;color:var(--yellow);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;margin-left:8px;padding:4px}
 .dq-more svg{width:18px;height:18px}
+/* Kitchen setup: the same short Add in each list's heading, so it sits beside the heading on phones too */
+.k-add{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px}
+.k-add svg{width:18px;height:18px}
 .rv-who.small button{padding:5px 11px}
 
 /* ---- the menu drawer: close, who you are (and switching), this event's tools, all events, sign out */

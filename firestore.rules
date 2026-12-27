@@ -43,11 +43,13 @@ service cloud.firestore {
     }
 
     function job(eid, jid) { return get(/databases/$(database)/documents/events/$(eid)/jobs/$(jid)).data; }
+    // lib: dishes from the host's other events that come along without reading ({e, k, name} each)
     function validJob(d) {
-      return d.keys().hasOnly(['by', 'at', 'n', 'own', 'status', 'labels'])
+      return d.keys().hasOnly(['by', 'at', 'n', 'own', 'status', 'labels', 'lib'])
         && d.by == uid() && d.status == 'uploading' && d.at == request.time
         && d.n is int && d.n >= 1 && d.n <= 12 && d.own is bool
-        && d.labels is list && d.labels.size() == d.n;
+        && d.labels is list && d.labels.size() == d.n
+        && (!('lib' in d) || (d.lib is list && d.lib.size() <= 12));
     }
     // How a job moves along, for the person who asked (the server function doesn't go through these rules):
     function jobStep(was, now) {

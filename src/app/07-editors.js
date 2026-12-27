@@ -254,11 +254,11 @@ function renderKitchen(){
     <section class="card" aria-labelledby="kst-h"><h2 id="kst-h">Stovetop</h2><div class="fgrid">
       <label class="field">Burners<input type="number" min="0" max="12" data-b="k.burners" data-type="num" value="${k.burners}"></label></div>
       <p class="sub" style="margin:0">How many pots and pans you can have on the heat at once. Only count burners that are useful for cooking.</p></section>
-    <section class="card" aria-labelledby="kpp-h"><div class="card-h"><h2 id="kpp-h">Pots and pans <span class="opt">Optional</span></h2><button class="btn small secondary" data-act="addEquip" data-v="pot">Add a pot or pan</button></div>
+    <section class="card" aria-labelledby="kpp-h"><div class="card-h"><h2 id="kpp-h">Pots and pans <span class="opt">Optional</span></h2><button class="btn small secondary k-add" data-act="addEquip" data-v="pot" aria-label="Add a pot or pan">${IC.plus2}Add</button></div>
       <p class="sub" style="margin:0">Only list the ones you could run short of, like your one big stock pot. Anything you leave off isn't tracked, so the plan assumes you have plenty.</p>
       ${pots.length ? `<div class="toolrows">${equipRows('pot', pots, plan)}</div>` : '<p class="empty">Nothing listed, so pots and pans won\'t limit the plan.</p>'}
     </section>
-    <section class="card" aria-labelledby="ktl-h"><div class="card-h"><h2 id="ktl-h">Tools <span class="opt">Optional</span></h2><button class="btn small secondary" data-act="addEquip" data-v="tool">Add a tool</button></div>
+    <section class="card" aria-labelledby="ktl-h"><div class="card-h"><h2 id="ktl-h">Tools <span class="opt">Optional</span></h2><button class="btn small secondary k-add" data-act="addEquip" data-v="tool" aria-label="Add a tool">${IC.plus2}Add</button></div>
       <p class="sub" style="margin:0">Appliances and tools you only have one or two of, like an Instant Pot, air fryer or stand mixer.</p>
       ${tools.length ? `<div class="toolrows">${equipRows('tool', tools, plan)}</div>` : '<p class="empty">Nothing listed, so tools won\'t limit the plan.</p>'}
     </section>`;
