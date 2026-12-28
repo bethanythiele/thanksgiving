@@ -70,6 +70,15 @@ class Demo(unittest.TestCase):
             self.assertEqual(p.errors, [])
             p.close()
 
+    def test_both_pages_use_the_app_icon(self):
+        root = pathlib.Path(__file__).resolve().parent.parent
+        for page, up in (('index.html', ''), ('demo/index.html', '../')):
+            head = (root / page).read_text().split('</head>')[0]
+            self.assertIn(f'<link rel="icon" href="{up}favicon.svg" type="image/svg+xml">', head, page)
+            self.assertIn(f'<link rel="apple-touch-icon" href="{up}apple-touch-icon.png">', head, page)
+        self.assertTrue((root / 'favicon.svg').read_text().startswith('<svg'))
+        self.assertEqual((root / 'apple-touch-icon.png').read_bytes()[:8], b'\x89PNG\r\n\x1a\n')
+
     def test_it_opens_on_the_welcome_page_two_days_before_dinner(self):
         d = self.open()
         self.assertEqual(d.js("[S.eid, S.view, !!S.me]"), ['demo', 'landing', False])

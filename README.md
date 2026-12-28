@@ -15,6 +15,8 @@ Live at https://bethanythiele.github.io/thanksgiving/
 - Shared data lives in Firebase (Firestore). The Assistant uses Gemini through
   Firebase AI Logic, with App Check (reCAPTCHA Enterprise) proving requests come
   from this site.
+- `favicon.svg` is the app icon (a chef's hat), and `apple-touch-icon.png` the
+  same hat at 180 px for iPhone home screens. Both pages link them.
 - `demo/index.html` is the portfolio demo, served at `/thanksgiving/demo/`. It's
   the same app built with `src/demo/`: a pretend database kept in the visitor's
   browser tab, seeded with Thanksgiving so dinner is always two days from today,
