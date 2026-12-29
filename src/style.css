@@ -1102,3 +1102,7 @@ h2 .opt{font-size:var(--fs-caption);font-weight:500;color:var(--muted);margin-le
   .rv-bar .btns{flex-direction:column-reverse;align-items:stretch;width:100%;margin-left:0}
   .rv-bar .btn{white-space:normal}
 }
+/* Co-hosts in the invite popup: two steps, add their email, then send the link yourself */
+.ch-step{display:grid;gap:8px}
+.ch-n{font-weight:600}
+.ch-step .formerr:empty{display:none}

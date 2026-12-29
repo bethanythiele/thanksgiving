@@ -1113,6 +1113,10 @@ h2 .opt{font-size:var(--fs-caption);font-weight:500;color:var(--muted);margin-le
   .rv-bar .btns{flex-direction:column-reverse;align-items:stretch;width:100%;margin-left:0}
   .rv-bar .btn{white-space:normal}
 }
+/* Co-hosts in the invite popup: two steps, add their email, then send the link yourself */
+.ch-step{display:grid;gap:8px}
+.ch-n{font-weight:600}
+.ch-step .formerr:empty{display:none}
 </style>
 </head>
 <body>
@@ -5181,7 +5185,8 @@ function inviteModalHtml(link, err, chErr){
   const body = err ? `<p class="formerr" role="alert">${esc(err)}</p>`
     : !link ? '<p class="sub">Making your link…</p>'
     : `<div class="linkbox"><input id="inv-link" type="text" readonly value="${esc(link)}" aria-label="Invite link for ${esc(inviteEvent())}"><button class="btn primary" data-act="copyInvite">Copy link</button></div>`;
-  return `<div class="card-h dlg-h"><h2 id="dlg-h">Invite people</h2>${xClose()}</div>
+  // focus starts on the X, not the co-host email box, so a phone's keyboard doesn't pop up on opening
+  return `<div class="card-h dlg-h"><h2 id="dlg-h">Invite people</h2>${xClose().replace('class="x-close"', 'class="x-close" data-autofocus')}</div>
     <section class="inv-sec" aria-labelledby="inv-h"><h3 id="inv-h">Helpers and dish owners</h3>
       <p style="margin:0">Send them this link and they can join ${esc(inviteEvent())}, no account needed.</p>
       ${body}
@@ -5198,9 +5203,9 @@ function refreshInvite(chErr, err){
   const dlg = document.querySelector('.dialog[data-kind="invite"]');
   if(dlg){ const keep = document.activeElement && document.activeElement.id; dlg.innerHTML = inviteModalHtml(S.inviteLink, err, chErr); const f = keep && document.getElementById(keep); if(f) f.focus(); }
 }
-async function copyInvite(){
-  const el = document.getElementById('inv-link'); if(!el) return;
-  try{ await navigator.clipboard.writeText(el.value); toast('Link copied.'); setupDone('invite'); }
+async function copyInvite(id = 'inv-link'){
+  const el = document.getElementById(id); if(!el) return;
+  try{ await navigator.clipboard.writeText(el.value); toast('Link copied.'); if(id === 'inv-link') setupDone('invite'); }
   catch(e){ el.select(); toast('Select the link and copy it.'); }
 }
 /* Ticks a step of the new-event checklist (see setupCard) */
@@ -5216,14 +5221,18 @@ function hostName(uid){
 function cohostHtml(err){
   const ev = S.event || {}, own = isOwner();
   const hosts = (ev.hostIds || []).filter(uid => uid !== S.uid).map(uid => `<div class="evrow static"><span class="evrow-t"><b>${esc(hostName(uid))}</b><span>${uid === ev.owner ? 'Owner' : 'Co-host'}</span></span>${own && uid !== ev.owner ? `<button class="btn small ghost" data-act="removeCohost" data-id="${esc(uid)}">Remove</button>` : ''}</div>`).join('');
-  const pending = (ev.cohostEmails || []).map(em => `<div class="evrow static"><span class="evrow-t"><b>${esc(em)}</b><span>Invited · waiting for them to sign in</span></span>${own ? `<button class="btn small ghost" data-act="cancelCohost" data-v="${esc(em)}">Cancel</button>` : ''}</div>`).join('');
+  const pending = (ev.cohostEmails || []).map(em => `<div class="evrow static"><span class="evrow-t"><b>${esc(em)}</b><span>Added · waiting for them to sign in</span></span>${own ? `<button class="btn small ghost" data-act="cancelCohost" data-v="${esc(em)}">Cancel</button>` : ''}</div>`).join('');
   return `<section class="inv-sec" aria-labelledby="ch-h"><h3 id="ch-h">Co-hosts</h3>
-    <p style="margin:0">Co-hosts run the event with you: every dish, the schedule and the Assistant. They sign in with Google.</p>
+    <p style="margin:0">Co-hosts run the event with you: They have access to every dish, the schedule and the Assistant. They sign in with Google.</p>
     ${hosts || pending ? `<div class="evlist">${hosts}${pending}</div>` : ''}
-    ${own ? `<label class="field">Their Google email<input id="ch-email" type="email" autocomplete="off" placeholder="name@gmail.com"></label>
-      <p class="formerr" id="ch-err" role="alert">${esc(err || '')}</p>
-      <div class="btns"><button class="btn secondary" data-act="addCohost">Invite co-host</button></div>
-      <p class="sub" style="margin:0">Then send them ${esc(siteUrl())}. When they sign in with that email, the invitation is waiting on their events page.</p>`
+    ${own ? `<div class="ch-step"><b class="ch-n" id="ch-1">1. Add their Google email</b>
+        <p class="sub" style="margin:0">This lets that email in as a co-host. It doesn't email them anything.</p>
+        <div class="field"><input id="ch-email" type="email" autocomplete="off" placeholder="name@gmail.com" aria-labelledby="ch-1"></div>
+        <p class="formerr" id="ch-err" role="alert">${esc(err || '')}</p>
+        <div class="btns"><button class="btn secondary" data-act="addCohost">Add co-host</button></div></div>
+      <div class="ch-step"><b class="ch-n">2. Send them this link yourself</b>
+        <div class="linkbox"><input id="ch-link" type="text" readonly value="${esc(siteUrl())}" aria-label="Sous Crew sign-in link for co-hosts"><button class="btn secondary" data-act="copyCohostLink">Copy link</button></div>
+        <p class="sub" style="margin:0">It's not the helper link above. When they sign in with that email, your event is waiting on their events page.</p></div>`
       : `<div class="btns"><button class="btn ghost" data-act="leaveCohost">Stop co-hosting this event</button></div>`}
   </section>`;
 }
@@ -5238,7 +5247,7 @@ async function addCohost(){
   const ev = S.event;
   if((ev.cohostEmails || []).includes(em)) return showCohosts('They\'re already invited.');
   if((ev.hostIds || []).length + (ev.cohostEmails || []).length >= 20) return showCohosts('An event can have up to 20 hosts.');
-  await saveEvent(Object.assign({}, ev, {cohostEmails: [...(ev.cohostEmails || []), em]}), 'Invited. Send them the link to Sous Crew.');
+  await saveEvent(Object.assign({}, ev, {cohostEmails: [...(ev.cohostEmails || []), em]}), 'Added. Now send them the link so they can sign in.');
 }
 async function acceptCohost(eid, btn){
   const h = (S.home && S.home.invited || []).find(e => e.id === eid); if(!h) return;
@@ -5437,6 +5446,7 @@ const ACCOUNT_ACTS = {
   hideLegacy: () => { lsSet('sc-legacy-hide', true); S.home.legacy = false; render(); },
   openInvite: () => { closeModal(); openInviteModal(); },
   copyInvite: () => copyInvite(),
+  copyCohostLink: () => copyInvite('ch-link'),
   setupFold: () => { const k = setupKey(); S.closedCards.has(k) ? S.closedCards.delete(k) : S.closedCards.add(k); try{ localStorage.setItem('tg-cards', JSON.stringify([...S.closedCards])); }catch(e){} render(); },
   addFromLib: el => addFromLib(el.dataset.v),
   privacy: () => goRoute('#/privacy'),
