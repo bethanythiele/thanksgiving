@@ -66,6 +66,7 @@ document.addEventListener('click', e => {
     case 'menu': openModal('menu'); break;
     case 'switch': closeModal(); S.view = 'landing'; S.draft = null; render(); window.scrollTo(0,0); break;
     case 'recipeTab': S.recipeTab = v; render(); break;
+    case 'openRecipe': S.recipeTab = v; go('recipe'); break;
     case 'planDay': S.planDay = v; render(); break;
     case 'taskModal': openModal('task', id); break;
     case 'hjFilter': S.hjFilter = v; render(); break;
@@ -100,7 +101,7 @@ document.addEventListener('click', e => {
     case 'editRecipe': openRecipeEditor(id); break;
     case 'addRecipe': go('addDish'); break;
     case 'askRemoveRecipe': openModal('removeRecipe', id); break;
-    case 'removeRecipe': { const p = clone(plan); delete p.recipes[id]; p.recipeOrder = p.recipeOrder.filter(k=>k!==id); p.tasks = p.tasks.filter(t=>t.r!==id); for(const t of p.tasks){ if(t.for && !findTask(p, t.for.id)){ const d = dueOf(plan, t); t.due = [dayOf(d), hm(d)]; delete t.for; } if(t.needs) t.needs = t.needs.filter(n => findTask(p, n)); } S.draft = null; savePlan(p); closeModal(); S.view = 'recipesAdmin'; render(); toast('Recipe removed.'); break; }
+    case 'removeRecipe': { const p = clone(plan); delete p.recipes[id]; p.recipeOrder = p.recipeOrder.filter(k=>k!==id); p.tasks = p.tasks.filter(t=>t.r!==id); for(const t of p.tasks){ if(t.for && !findTask(p, t.for.id)){ const d = dueOf(plan, t); t.due = [dayOf(d), hm(d)]; delete t.for; } if(t.needs) t.needs = t.needs.filter(n => findTask(p, n)); } S.draft = null; savePlan(p); closeModal(); S.view = 'recipes'; render(); toast('Recipe removed.'); break; }
     case 'openTask': S.openTask = S.openTask === id ? null : id; render(); break;
     case 'addTask': { const t = {id: rid('x-'), r: S.draft.recipeId, day:0, t:'12:00', dur:15, who:'mm', title:'New step', steps:[], uses:{}}; S.draft.plan.tasks.push(t); S.openTask = t.id; render(); break; }
     case 'delTask': S.draft.plan.tasks = S.draft.plan.tasks.filter(t => t.id !== id); render(); break;

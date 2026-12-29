@@ -203,7 +203,7 @@ function navModel(){
   const role = effRole(); if(role !== 'host' && role !== 'owner') return null;
   const items = role === 'host' ? [['dashboard','Dashboard',IC.home],['recipes','Recipes',IC.book],['helpers','Helpers',IC.people],['chat','Assistant',IC.chat]]
                      : [['mine','My tasks',IC.home],['recipes','Recipes',IC.book],['help','Help out',IC.people]];
-  const cur = items.some(([k]) => k === S.view) ? S.view : (['editRecipe','recipesAdmin','addDish'].includes(S.view) ? 'recipes' : role === 'host' && S.view === 'kitchen' ? 'recipes' : role === 'host' && ['dinner','schedule'].includes(S.view) ? 'dashboard' : null);
+  const cur = items.some(([k]) => k === S.view) ? S.view : (['editRecipe','recipesAdmin','recipe','addDish'].includes(S.view) ? 'recipes' : role === 'host' && S.view === 'kitchen' ? 'recipes' : role === 'host' && ['dinner','schedule'].includes(S.view) ? 'dashboard' : null);
   return {items, cur};
 }
 const navBtns = m => m.items.map(([k,l,i]) => `<button data-act="go" data-v="${k}" ${m.cur===k?'aria-current="page"':''}>${i}<span>${l}</span></button>`).join('');

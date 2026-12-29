@@ -52,7 +52,7 @@ class Bulk(AppTest):
         return app
 
     def add_two(self, app, link='https://cooking.test/garlic-green-beans'):
-        app.run("go('addDish');")
+        app.run("ACTS.addDishes();")    # several at once: the new-event checklist's Add dishes
         app.page.fill('.dq:nth-child(1) input[type=url]', link)
         app.page.click('[data-act=bulkAdd]')
         app.page.click('.dq:nth-child(2) [data-act=bulkMode][data-v=text]')
@@ -211,7 +211,7 @@ class Bulk(AppTest):
 
     def test_each_dish_needs_something_to_read(self):
         app = self.start()
-        app.run("go('addDish');")
+        app.run("ACTS.addDishes();")
         app.page.click('[data-act=bulkAdd]')
         app.page.click('.dq:nth-child(2) [data-act=bulkMode][data-v=text]')
         app.page.fill('.dq:nth-child(2) textarea', 'too short')
@@ -290,14 +290,17 @@ class Bulk(AppTest):
         mine = app.js("myDishes()")
         self.assertTrue(mine)
         app.run("go('recipes');")
+        self.assertEqual(app.js("[...document.querySelectorAll('.r-open')].map(b => b.dataset.v)"), mine)
+        self.assertEqual(app.js("document.querySelectorAll('[data-act=askRemoveRecipe]').length"), 0)
+        app.page.click('.r-open')
         self.assertEqual(app.js("[...document.querySelectorAll('.subtab')].map(b => b.dataset.v)"), mine)
         # even if something points at another dish, it isn't shown
         other = app.js("S.plan.recipeOrder.find(k => !myDishes().includes(k))")
         app.run(f"S.recipeTab = '{other}'; render();")
-        self.assertNotIn(app.js(f"S.plan.recipes['{other}'].name"), app.js("document.querySelector('.rhead').innerText"))
+        self.assertNotIn(app.js(f"S.plan.recipes['{other}'].name"), app.js(APP_TEXT))
         host = self.start(HOST, WEB)
         host.run("go('recipes');")
-        self.assertEqual(host.js("document.querySelectorAll('.subtab').length"), host.js("S.plan.recipeOrder.length"))
+        self.assertEqual(host.js("document.querySelectorAll('.r-open').length"), host.js("S.plan.recipeOrder.length") + 1)   # and the kitchen jobs
 
     def test_a_helper_adding_a_dish_for_someone_else_stays_a_helper_and_can_still_review_it(self):
         app = self.start(HELPER, PHONE)

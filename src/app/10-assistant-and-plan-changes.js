@@ -502,6 +502,6 @@ function aiApprove(){
   d.ai = null;
   if((d.mode || 'edit') !== 'edit'){ S.view = 'editRecipe'; toast(d.mode === 'review' ? 'Changes kept. Accept the dish when you\'re ready.' : 'Changes kept. Add the dish when you\'re ready.'); render(); window.scrollTo(0,0); return; }
   commitDraft(); S.draft = null; S.recipeTab = k;
-  S.view = isHost() ? 'recipes' : homeView(); render(); window.scrollTo(0,0);
+  S.view = recipeKeys().includes(k) || (k === 'general' && isHost()) ? 'recipe' : homeView(); render(); window.scrollTo(0,0);
 }
 

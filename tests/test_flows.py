@@ -24,20 +24,66 @@ class HelperFlows(AppTest):
         self.assertTrue(app.stored(f'tasks/{job}')['done'])
 
 
+    def test_a_helpers_job_card_reads_top_to_bottom_without_the_dish(self):
+        app = self.open(HELPER, PHONE)
+        card = "document.querySelector('.joblist .job')"
+        order = lambda: app.js(f"[...{card}.children].map(c => c.classList.contains('needby') ? 'needed' : c.classList.contains('startbadge') ? 'start' : c.classList.contains('vi') ? 'toggle' : c.tagName === 'OL' ? 'steps' : c.classList.contains('btns') ? 'button' : null).filter(Boolean)")
+        # a helper doesn't see which dish it's for, just how long it takes
+        self.assertEqual(app.js(f"[...{card}.querySelectorAll('.tmeta .chip')].map(c => c.textContent)")[-1:], [app.js(f"'about ' + findTask(S.plan, {card}.querySelector('[data-act=claim]').dataset.id).dur + ' min'")])
+        self.assertEqual(app.js(f"{card}.querySelectorAll('.tmeta .chip').length"), 1)
+        # when to start, when it's needed, then the instructions; open, the steps sit right under the toggle
+        self.assertEqual([x for x in order() if x != 'start'], ['needed', 'toggle', 'button'])
+        app.page.click('.joblist .job .vi')
+        self.assertEqual([x for x in order() if x != 'start'], ['needed', 'toggle', 'steps', 'button'])
+        # late isn't the button's orange
+        app.run("const t = findTask(S.plan, document.querySelector('.joblist [data-act=claim]').dataset.id); S.pretend = {at: dueOf(S.plan, t) + 3600000, setAt: Date.now()}; render();")
+        self.assertEqual(app.js("getComputedStyle(document.querySelector('.needby.late')).backgroundColor"), 'rgb(253, 224, 216)')
+        # someone making dishes still sees the dish
+        owner = self.open(OWNER, PHONE)
+        owner.run("go('help');")
+        self.assertEqual(owner.js("document.querySelector('.joblist .job').querySelectorAll('.tmeta .chip').length"), 2)
+
+
 class HostFlows(AppTest):
     def test_back_links_name_and_return_to_where_you_came_from(self):
         app = self.open(HOST, WEB)
         label = lambda: app.js("(() => { const b = document.querySelector('.backlink'); return b && b.textContent.trim(); })()")
         app.run("go('recipes')")
-        app.page.click('[data-act=editRecipe]')
+        app.page.click('.rrow [data-act=editRecipe]')
         self.assertEqual(label(), 'Back to Recipes')
-        app.run("go('dashboard'); go('recipesAdmin')")
-        self.assertEqual(label(), 'Back to Dashboard')
-        app.page.click('.ritem [data-act=editRecipe]')
-        self.assertEqual(label(), 'Back to Recipes & ingredients')
+        # a dish's page goes back to the list; its editor goes back to the dish
+        app.run("go('recipes')")
+        app.page.click('.r-open[data-v=mash]')
+        self.assertEqual(label(), 'Back to Recipes')
+        app.page.click('.rhead [data-act=editRecipe]')
+        self.assertEqual(label(), 'Back to ' + app.js("S.plan.recipes.mash.short"))
         app.page.click('.backlink')
-        self.assertEqual(app.js('S.view'), 'recipesAdmin')
-        self.assertEqual(label(), 'Back to Dashboard')
+        self.assertEqual([app.js('S.view'), label()], ['recipe', 'Back to Recipes'])
+        app.page.click('.backlink')
+        self.assertEqual([app.js('S.view'), label()], ['recipes', None])
+
+    def test_recipes_is_one_page_from_the_nav_or_the_menu(self):
+        app = self.open(HOST, WEB)
+        app.page.click('.tnav [data-act=go][data-v=recipes]')
+        nav = app.js("document.querySelector('.sheet-main').innerHTML")
+        app.run("go('dashboard'); openModal('menu');")
+        app.page.click('.menu-item[data-v=recipes]')
+        self.assertEqual(app.js("S.view"), 'recipes')
+        self.assertEqual(app.js("document.querySelector('.sheet-main').innerHTML"), nav)
+        # a list: nothing opens by itself, waiting dishes first, Add a dish inside the list's card
+        self.assertEqual(app.js("[document.querySelectorAll('.subtab, .rhead').length, document.querySelector('h1').textContent]"), [0, 'Recipes'])
+        self.assertTrue(app.js("!!document.querySelector('.card .team-btns [data-v=addDish]') && document.querySelector('.team-btns').closest('.card').querySelector('.rlist') !== null"))
+        rows = app.js("[...document.querySelectorAll('.r-open')].map(b => b.dataset.v)")
+        self.assertEqual(rows, app.js("S.plan.recipeOrder") + ['general'])
+        self.assertEqual(app.js("document.querySelectorAll('.rrow [data-act=askRemoveRecipe]').length"), len(rows) - 1)
+        # tapping a dish opens its read-only page, with a strip to hop to the others
+        app.page.click('.r-open[data-v=mash]')
+        self.assertEqual(app.js("[S.view, document.querySelector('.rhead h1').textContent, document.querySelector('.subtab[aria-current]').dataset.v]"),
+                         ['recipe', app.js("S.plan.recipes.mash.name"), 'mash'])
+        self.assertIn('Ingredients', app.js("document.getElementById('app').innerText"))
+        self.assertEqual(app.js("document.querySelector('[aria-current=page][data-v=recipes]') !== null"), True)   # still under Recipes
+        app.page.click('.subtab[data-v=general]')
+        self.assertEqual(app.js("document.querySelector('.rhead h1').textContent"), 'Kitchen jobs')
 
     def test_editing_a_step_and_saving_updates_the_shared_plan(self):
         app = self.open(HOST, WEB)

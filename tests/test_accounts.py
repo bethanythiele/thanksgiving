@@ -99,7 +99,7 @@ class Accounts(AppTest):
         app.page.reload(); app.ready()
         self.assertEqual(app.js("document.querySelectorAll('.setup-list').length"), 0)
         app.page.click('[data-act=setupFold]')
-        self.assertEqual(app.js("[...document.querySelectorAll('.setup-list .btn.primary')].map(b => b.textContent)"), ['Add a dish'])
+        self.assertEqual(app.js("[...document.querySelectorAll('.setup-list .btn.primary')].map(b => b.textContent)"), ['Add dishes'])
         app.run("go('kitchen');")
         app.page.wait_for_timeout(100)
         app.run("go('dashboard');")
@@ -169,6 +169,10 @@ class Accounts(AppTest):
         self.assertTrue(app.js("document.getElementById('inv-link').value").endswith(f'#/join/ev1/{INVITE}'))
         buttons = app.js("[...document.querySelectorAll('.dialog .inv-sec:first-of-type button')].map(b => b.textContent.trim()).filter(Boolean)")
         self.assertEqual(buttons, ['Copy link'])
+        dlg = app.js("document.querySelector('.dialog').innerText")
+        self.assertIn('Send them this link and they can join ' + app.js("inviteEvent()") + ', no account needed.', dlg)   # this event's link
+        self.assertNotIn('Owner', dlg)    # no read-only row for yourself
+        self.assertEqual(app.js("document.querySelectorAll('.dialog .evlist').length"), 0)
         self.assertIn('Co-hosts', app.js("document.querySelector('.dialog').innerText"))   # co-hosts are in the same popup
         app.run("closeModal(); openInviteModal();")
         app.page.wait_for_selector('#inv-link')
@@ -178,7 +182,7 @@ class Accounts(AppTest):
         app = self.open(HOST, WEB)
         app.run("openModal('menu');")
         items = app.js("[...document.querySelectorAll('.menu-item b')].map(b => b.textContent)")
-        self.assertEqual(items, ['Recipes & ingredients', 'Invite people', 'Schedule', 'Dinner time', 'Kitchen setup', 'Helper jobs', 'Clear all progress', 'All events'])
+        self.assertEqual(items, ['Recipes', 'Invite people', 'Schedule', 'Dinner time', 'Kitchen setup', 'Helper jobs', 'Clear all progress', 'All events'])
         self.assertEqual(app.js("document.querySelector('.menu-lbl').textContent"), 'Thanksgiving')
         self.assertEqual(app.js("document.querySelectorAll('.drawer-panel [data-act=switch], .drawer-panel [data-act=signOut]').length"), 2)
         self.assertEqual(app.js("document.querySelectorAll('.drawer-panel [data-act=privacy]').length"), 0)
@@ -286,7 +290,7 @@ class Accounts(AppTest):
 
     def test_a_host_adds_dishes_from_another_event_as_a_batch_timed_for_this_dinner(self):
         app = self.open(HOST, WEB, self.SECOND_EVENT + "localStorage.setItem('sc-me:ev3', JSON.stringify({key:'local-fig-bethany', name:'Bethany', role:'host'}));", hash='#/e/ev3')
-        app.run("go('addDish');")
+        app.run("ACTS.addDishes();")
         # a dish made before is one of the ways to add each dish: inside it, after "or"
         app.page.wait_for_selector(self.LIB)
         self.assertEqual(app.js("[...document.querySelector('.dq').children].map(c => c.className || c.tagName).filter(c => /seg|dq-or|field/.test(c))"), ['seg small', 'field', 'dq-or', 'field libpick'])
@@ -332,11 +336,30 @@ class Accounts(AppTest):
         self.assertTrue(17 * 60 + 20 <= max(ends) <= 17 * 60 + 30, max(ends))
         self.assertEqual(app.js("planIssues(S.plan).filter(i => i.ids.some(id => findTask(S.plan, id) && findTask(S.plan, id).r === 'mash')).length"), 0)
 
+    def test_add_a_dish_from_recipes_is_one_dish_with_the_same_choices(self):
+        app = self.open(HOST, WEB, self.SECOND_EVENT + "localStorage.setItem('sc-me:ev3', JSON.stringify({key:'local-fig-bethany', name:'Bethany', role:'host'}));", hash='#/e/ev3')
+        app.run("go('recipes');")
+        app.page.click('.team-btns [data-act=go][data-v=addDish]')
+        app.page.wait_for_selector(self.LIB)
+        self.assertEqual(app.js("document.querySelector('.add-card h1').textContent"), 'Add a dish')
+        self.assertEqual(app.js("document.querySelectorAll('[data-act=bulkAdd], .dq-h, .dishq').length"), 0)
+        self.assertEqual(app.js("[...document.querySelector('.dq').children].map(c => c.className || c.tagName).filter(c => /seg|dq-or|field/.test(c))"), ['seg small', 'field', 'dq-or', 'field libpick'])
+        self.assertEqual(app.js("document.querySelector('[data-act=bulkRead]').textContent"), 'Add dish')
+        app.page.click(self.LIB)
+        app.page.fill(self.LIB, 'mash')
+        app.page.keyboard.press('ArrowDown')
+        app.page.keyboard.press('Enter')
+        self.assertEqual(app.js("document.querySelector('[data-act=bulkRead]').textContent"), 'Review dish')
+        # with no dishes from other events yet, the choice still shows, and says where they'll come from
+        app.run("go('addDish'); S.lib = {items: []}; render();")
+        self.assertEqual(app.js("[!!document.querySelector('.dq-or'), document.querySelector('.libpick input').disabled]"), [True, True])
+        self.assertIn('Dishes from your other events show up here', app.js(APP_TEXT))
+
     def test_dishes_made_before_ride_along_with_ones_being_read(self):
         from test_bulk import FAKE_READ, STUB
         app = self.open(HOST, WEB, self.SECOND_EVENT + FAKE_READ + "localStorage.setItem('sc-me:ev3', JSON.stringify({key:'local-fig-bethany', name:'Bethany', role:'host'}));", hash='#/e/ev3')
         app.run(STUB)
-        app.run("go('addDish');")
+        app.run("ACTS.addDishes();")
         app.page.wait_for_selector(self.LIB)
         app.page.fill('.dq [data-bq=url]', 'https://cooking.test/garlic-green-beans')
         app.page.click('[data-act=bulkAdd]')

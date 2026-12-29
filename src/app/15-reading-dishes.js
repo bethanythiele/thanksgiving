@@ -28,14 +28,17 @@ const libOn = () => !!(S.eid && S.hostUser && isGoogle());
 // A dish from another event, by "eventId:recipeKey"
 const libItem = v => { const [e, k] = String(v).split(':'); return ((S.lib && S.lib.items) || []).find(x => x.eid === e && x.key === k) || null; };
 function bulkState(){ return S.bulk || (S.bulk = {items: [newItem()], own: !isHost(), error: '', busy: false}); }
+/* Several dishes at once only from the new-event checklist (bulk.multi); everywhere else it's one dish */
+const bulkMulti = () => { const B = bulkState(); return !!B.multi || B.items.length > 1; };
+ACTS.addDishes = () => { go('addDish'); bulkState().multi = true; render(); };
 function renderAddDishes(){
-  const B = bulkState(), n = B.items.length, count = Math.max(1, B.items.filter(it => !blankItem(it)).length), label = bulkLabel();
+  const B = bulkState(), n = B.items.length, multi = bulkMulti(), count = Math.max(1, B.items.filter(it => !blankItem(it)).length), label = bulkLabel();
   if(libOn()) loadLibrary();
   return `<div class="wrap">${backLink('addDish')}<section class="card add-card">
-    <div class="card-h pg-h"><h1 class="ed-h">Add dishes</h1></div>
-    <p class="sub" style="margin:0">Add every dish you're making, then review them together. The Assistant reads each recipe, splits it into steps, and times them all into one plan for the whole meal.</p>
-    <ol class="dishq" aria-label="Dishes to add">${B.items.map((it, i) => itemHtml(it, i, n)).join('')}</ol>
-    ${n < BULK_MAX ? `<div class="btns"><button class="btn small secondary dq-more" data-act="bulkAdd" ${B.busy ? 'disabled' : ''}>${IC.plus2}Add another dish</button></div>` : `<p class="sub" style="margin:0">That's ${BULK_MAX}, the most at once. Add these, then add more.</p>`}
+    <div class="card-h pg-h"><h1 class="ed-h">${multi ? 'Add dishes' : 'Add a dish'}</h1></div>
+    <p class="sub" style="margin:0">${multi ? 'Add every dish you\'re making, then review them together. The Assistant reads each recipe, splits it into steps, and times them all into one plan for the whole meal.' : 'Add a link, a photo or the recipe text. The Assistant splits it into timed steps and fits them into the plan for the whole meal.'}</p>
+    ${multi ? `<ol class="dishq" aria-label="Dishes to add">${B.items.map((it, i) => itemHtml(it, i, n)).join('')}</ol>` : itemHtml(B.items[0], 0, 1, true)}
+    ${!multi ? '' : n < BULK_MAX ? `<div class="btns"><button class="btn small secondary dq-more" data-act="bulkAdd" ${B.busy ? 'disabled' : ''}>${IC.plus2}Add another dish</button></div>` : `<p class="sub" style="margin:0">That's ${BULK_MAX}, the most at once. Add these, then add more.</p>`}
     ${isHost() ? '' : `<label class="check-field"><input type="checkbox" id="bulk-own" ${B.own ? 'checked' : ''}> I'm making ${n === 1 ? 'this dish' : 'these dishes'}</label>`}
     <div class="actionbar">
       ${B.error ? `<p class="formerr" role="alert">${esc(B.error)}</p>` : ''}
@@ -48,23 +51,25 @@ function renderAddDishes(){
 // The button says what happens next: reading, or straight to the review when every dish is one made before
 function bulkLabel(){
   const given = bulkState().items.filter(it => !blankItem(it)), lib = given.filter(it => it.mode === 'lib').length, n = Math.max(1, given.length);
+  if(!bulkMulti()) return lib && lib === given.length ? 'Review dish' : 'Add dish';
   return lib && lib === given.length ? `Review ${dishCount(n)}` : `Add ${dishCount(n)}`;
 }
-function itemHtml(it, i, n){
-  const name = `dish ${i + 1}`, mode = it.mode, id = it.id, lib = mode === 'lib';
+function itemHtml(it, i, n, single){
+  const name = single ? 'the dish' : `dish ${i + 1}`, mode = it.mode, id = it.id, lib = mode === 'lib';
   const seg = ['link', 'photo', 'text'].map(m => `<button data-act="bulkMode" data-id="${id}" data-v="${m}" aria-pressed="${mode === m}">${m === 'link' ? 'Link' : m === 'photo' ? 'Photo' : 'Paste'}</button>`).join('');
   const input = lib ? '' : mode === 'link' ? `<label class="field">Recipe link<input type="url" inputmode="url" id="dq-${id}" data-bq="url" data-id="${id}" placeholder="https://…" value="${esc(it.url)}" aria-describedby="dq-err-${id}"></label>`
     : mode === 'photo' ? `<label class="field">Photos or screenshots (up to ${PHOTO_MAX})<input type="file" id="dq-${id}" data-bq="files" data-id="${id}" accept="image/jpeg,image/png,image/webp,image/gif" multiple aria-describedby="dq-err-${id}"></label>
         ${it.files.length ? `<p class="sub" style="margin:0">${plural(it.files.length, 'photo')} ready: ${it.files.map(f => esc(f.name || 'photo')).join(', ')}</p>` : ''}`
     : `<label class="field">Recipe text<textarea rows="6" id="dq-${id}" data-bq="text" data-id="${id}" placeholder="Paste the title, ingredients and instructions" aria-describedby="dq-err-${id}">${esc(it.text)}</textarea></label>`;
   const pick = libPickHtml(it);
-  return `<li class="dq${lib ? ' dq-lib' : ''}">
-    <div class="dq-h"><b>Dish ${i + 1}</b>${n > 1 ? `<button class="btn link small" data-act="bulkDrop" data-id="${id}" aria-label="Remove ${name}">Remove</button>` : ''}</div>
+  const tag = single ? 'div' : 'li';
+  return `<${tag} class="dq${lib ? ' dq-lib' : ''}${single ? ' dq-single' : ''}">
+    ${single ? '' : `<div class="dq-h"><b>Dish ${i + 1}</b>${n > 1 ? `<button class="btn link small" data-act="bulkDrop" data-id="${id}" aria-label="Remove ${name}">Remove</button>` : ''}</div>`}
     <div class="seg small" role="group" aria-label="How to add ${name}">${seg}</div>
     ${input}
     ${pick ? `<div class="dq-or" aria-hidden="true">or</div>${pick}` : ''}
     <p class="formerr dq-err" id="dq-err-${id}" role="alert">${esc(it.err || '')}</p>
-  </li>`;
+  </${tag}>`;
 }
 /* "A dish you've made before": dishes from the host's other events, one of the ways to add each dish. A search box
    with a list under it (a combobox): type to narrow it by dish or event, arrows and Enter or a tap to pick. */
@@ -72,7 +77,10 @@ function libPickHtml(it){
   if(!libOn()) return '';
   const L = S.lib || {loading: true}, id = it.id, lab = "Pick a dish you've made before";
   if(L.loading) return `<label class="field">${lab}<input disabled placeholder="Looking through your other events…"></label>`;
-  if(L.error || !L.items || !L.items.length) return '';
+  if(L.error) return '';
+  // none yet: the box still shows, so the choice is the same everywhere, and says where they'll come from
+  if(!L.items || !L.items.length) return `<div class="field libpick"><label for="lp-${id}">${lab}</label><div class="lp-box">${IC.search}<input id="lp-${id}" disabled placeholder="None yet"></div>
+    <p class="sub" style="margin:0">Dishes from your other events show up here, so you can cook them again.</p></div>`;
   // not one that's in the plan already, or picked for another dish here
   const have = new Set(Object.values(S.plan.recipes).map(r => String(r.name).toLowerCase()));
   const taken = new Set(bulkState().items.filter(x => x !== it && x.mode === 'lib' && x.lib).map(x => x.lib)), groups = {};
@@ -346,7 +354,7 @@ async function fixJob(jid){
   }
   // dishes made before that haven't been reviewed come along again
   if(!j.reviewed){ if(libOn()) loadLibrary(); for(const x of jobLib(j)) items.push(Object.assign(newItem(), {mode: 'lib', lib: x.e + ':' + x.k})); }
-  S.bulk = {items: items.length ? items : [newItem()], own: !!j.own, error: '', busy: false, replaces: jid};
+  S.bulk = {items: items.length ? items : [newItem()], own: !!j.own, error: '', busy: false, replaces: jid, multi: items.length > 1};
   closeModal(); S.draft = null; S.view = 'addDish'; render(); window.scrollTo(0, 0);
 }
 async function dropJob(jid){

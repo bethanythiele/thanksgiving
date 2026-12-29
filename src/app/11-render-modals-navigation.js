@@ -10,14 +10,14 @@ function pageHtml(landing, role, nav){
   else if(S.view === 'bulkReview' && S.draft && S.draft.kind === 'bulk') body = renderBulkReview();
   else if(S.view === 'editRecipe' && S.draft) body = renderEditRecipe();
   else if(S.view === 'aiReview' && S.draft && S.draft.ai) body = renderAIReview();
-  else if(role === 'host') body = ({dashboard:renderDashboard, recipes:renderRecipes, helpers:renderHelpersAdmin, recipesAdmin:renderRecipesAdmin,
+  else if(role === 'host') body = ({dashboard:renderDashboard, recipes:renderRecipes, recipe:renderRecipe, helpers:renderHelpersAdmin, recipesAdmin:renderRecipes,
     kitchen:renderKitchen, dinner:renderDinner, schedule:renderSchedule, chat:renderChat}[S.view] || renderDashboard)();
-  else if(role === 'owner') body = ({mine:renderOwner, recipes:renderRecipes, help:renderHelper}[S.view] || renderOwner)();
+  else if(role === 'owner') body = ({mine:renderOwner, recipes:renderRecipes, recipe:renderRecipe, help:renderHelper}[S.view] || renderOwner)();
   else body = renderHelper();
   if(!S.ready) return `<div class="band"><h1 class="band-t">Hello!</h1></div><main class="sheet-main">${body}</main>`;
   if(landing) return rehearseBar() + body;
   // the privacy page, as small print at the bottom of the main pages
-  const foot = S.eid && ['dashboard', 'recipes', 'helpers', 'mine', 'help', 'helper', undefined, null, ''].includes(S.view) && !S.draft ? '<p class="pagefoot"><button class="btn link" data-act="privacy">Privacy</button></p>' : '';
+  const foot = S.eid && ['dashboard', 'recipes', 'recipe', 'helpers', 'mine', 'help', 'helper', undefined, null, ''].includes(S.view) && !S.draft ? '<p class="pagefoot"><button class="btn link" data-act="privacy">Privacy</button></p>' : '';
   return rehearseBar() + header() + `<main class="sheet-main">${banner()}${body}${foot}</main>` + (nav ? bottomNav() : '');
 }
 function crashHtml(){
@@ -54,7 +54,7 @@ function render(){
 function cardScope(){
   const role = S.ready && S.me && S.view !== 'landing' ? effRole() : null;
   if(role === 'host') return (!S.view || S.view === 'dashboard') ? 'dashboard' : null;
-  if(role === 'owner') return S.view === 'help' ? 'help' : (S.view === 'recipes' ? null : 'mine');
+  if(role === 'owner') return S.view === 'help' ? 'help' : (['recipes', 'recipe'].includes(S.view) ? null : 'mine');
   return role ? 'helper' : null;
 }
 function enhanceCards(){
@@ -89,7 +89,7 @@ function openModal(kind, id){
     const role = effRole(), mm = role === 'host';
     const mi = (act, v, icon, label, sub) => `<button class="menu-item" data-act="${act}" ${v?`data-v="${v}"`:''}><span class="mi-ico">${icon}</span><span><b>${label}</b>${sub?`<span>${sub}</span>`:''}</span></button>`;
     const items = mm ? [
-      mi('go','recipesAdmin',IC.book,'Recipes & ingredients','Edit, review or remove recipes'),
+      mi('go','recipes',IC.book,'Recipes','Edit, review or remove recipes'),
       ...(S.eid && S.hostUser ? [mi('openInvite','',IC.people,'Invite people','Share a link for helpers or add a co-host')] : []),
       mi('go','schedule',IC.cal,'Schedule','Drag steps to new times'),
       mi('go','dinner',IC.clock,'Dinner time','Change your goal'),

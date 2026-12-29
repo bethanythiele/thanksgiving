@@ -294,14 +294,16 @@ async function inviteLink(){
   S.inviteToken = token;
   return siteUrl() + '#/join/' + S.eid + '/' + token;
 }
-/* Invite people: the link for helpers and dish owners, and (for hosts) co-hosts, who sign in with Google */
+/* Invite people: the link for helpers and dish owners, and (for hosts) co-hosts, who sign in with Google.
+   The link is for this one event, and the text names it. */
+const inviteEvent = () => (S.plan && S.plan.name) || (S.event && S.event.name) || 'this event';
 function inviteModalHtml(link, err, chErr){
   const body = err ? `<p class="formerr" role="alert">${esc(err)}</p>`
     : !link ? '<p class="sub">Making your link…</p>'
-    : `<div class="linkbox"><input id="inv-link" type="text" readonly value="${esc(link)}" aria-label="Invite link"><button class="btn primary" data-act="copyInvite">Copy link</button></div>`;
+    : `<div class="linkbox"><input id="inv-link" type="text" readonly value="${esc(link)}" aria-label="Invite link for ${esc(inviteEvent())}"><button class="btn primary" data-act="copyInvite">Copy link</button></div>`;
   return `<div class="card-h dlg-h"><h2 id="dlg-h">Invite people</h2>${xClose()}</div>
     <section class="inv-sec" aria-labelledby="inv-h"><h3 id="inv-h">Helpers and dish owners</h3>
-      <p style="margin:0">Send them this link. They open it, type their name, and they're in. No account needed.</p>
+      <p style="margin:0">Send them this link and they can join ${esc(inviteEvent())}, no account needed.</p>
       ${body}
       <p class="sub" style="margin:0">Anyone with the link can join and change the plan, so share it only with people you're cooking with.</p></section>
     ${S.eid && S.hostUser ? cohostHtml(chErr) : ''}`;
@@ -333,11 +335,11 @@ function hostName(uid){
 }
 function cohostHtml(err){
   const ev = S.event || {}, own = isOwner();
-  const hosts = (ev.hostIds || []).map(uid => `<div class="evrow static"><span class="evrow-t"><b>${esc(hostName(uid))}</b><span>${uid === ev.owner ? 'Owner' : 'Co-host'}</span></span>${own && uid !== ev.owner ? `<button class="btn small ghost" data-act="removeCohost" data-id="${esc(uid)}">Remove</button>` : ''}</div>`).join('');
+  const hosts = (ev.hostIds || []).filter(uid => uid !== S.uid).map(uid => `<div class="evrow static"><span class="evrow-t"><b>${esc(hostName(uid))}</b><span>${uid === ev.owner ? 'Owner' : 'Co-host'}</span></span>${own && uid !== ev.owner ? `<button class="btn small ghost" data-act="removeCohost" data-id="${esc(uid)}">Remove</button>` : ''}</div>`).join('');
   const pending = (ev.cohostEmails || []).map(em => `<div class="evrow static"><span class="evrow-t"><b>${esc(em)}</b><span>Invited · waiting for them to sign in</span></span>${own ? `<button class="btn small ghost" data-act="cancelCohost" data-v="${esc(em)}">Cancel</button>` : ''}</div>`).join('');
   return `<section class="inv-sec" aria-labelledby="ch-h"><h3 id="ch-h">Co-hosts</h3>
     <p style="margin:0">Co-hosts run the event with you: every dish, the schedule and the Assistant. They sign in with Google.</p>
-    <div class="evlist">${hosts}${pending}</div>
+    ${hosts || pending ? `<div class="evlist">${hosts}${pending}</div>` : ''}
     ${own ? `<label class="field">Their Google email<input id="ch-email" type="email" autocomplete="off" placeholder="name@gmail.com"></label>
       <p class="formerr" id="ch-err" role="alert">${esc(err || '')}</p>
       <div class="btns"><button class="btn secondary" data-act="addCohost">Invite co-host</button></div>

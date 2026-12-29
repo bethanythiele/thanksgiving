@@ -8,6 +8,9 @@ function startBadge(plan, t, mode){
   if(fromOf(plan, t) <= now()) return `<div class="startbadge">${I_CLOCK}<b>Ready now</b><span> · suggested start ${esc(fmtTime(q.start))}</span></div>`;
   return '';
 }
+/* A helper doesn't need to know which dish a prep job is for; someone making dishes does */
+const jobDish = t => effRole() === 'h' ? '' : `<span class="chip" style="--h:${hueOf(S.plan,t.r)}">${esc(recipeOf(S.plan,t.r).short)}</span>`;
+/* Card order: what it is, when to start, when it's needed, then the instructions toggle with the steps right under it */
 function jobCard(t, mode){
   const plan = S.plan, s = prog(t.id), due = dueOf(plan,t), from = fromOf(plan,t), nowMs = now();
   const open = mode === 'mine' ? !S.collapsed.has(t.id) : S.expanded.has(t.id);
@@ -16,11 +19,11 @@ function jobCard(t, mode){
   else if(mode === 'done') btns = `<button class="btn small ghost" data-act="toggle" data-id="${t.id}">Undo</button>`;
   else btns = `<button class="btn primary" data-act="claim" data-id="${t.id}">I'll do it</button>`;
   return `<div class="job${mode==='mine'?' mine':''}${mode==='done'?' done':''}">
-    <div class="trow"><div class="tmeta"><span class="chip" style="--h:${hueOf(plan,t.r)}">${esc(recipeOf(plan,t.r).short)}</span><span class="chip">about ${t.dur} min</span></div>${mode === 'mine' ? moreMenu([['ghost', 'release', 'Give it back', IC.giveBack]], t.id) : ''}</div>
+    <div class="trow"><div class="tmeta">${jobDish(t)}<span class="chip">about ${t.dur} min</span></div>${mode === 'mine' ? moreMenu([['ghost', 'release', 'Give it back', IC.giveBack]], t.id) : ''}</div>
     <h3>${esc(t.title)}</h3>
     ${mode==='done' ? '' : startBadge(plan, t, mode)}
-    ${mode==='done' ? '' : viLink(t.id, open, mode==='mine')}
     ${mode==='done' ? `<div class="sub">Done ${s.doneAt ? esc(fmtRel(s.doneAt)) : ''}</div>` : neededBy(due, false)}
+    ${mode==='done' ? '' : viLink(t.id, open, mode==='mine')}
     ${open && mode!=='done' ? `${prepBlock(plan, t)}<ol>${t.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>${prepForNote(plan, t)}${t.notes&&t.notes.length?`<div class="note"><ul>${t.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></div>`:''}` : ''}
     <div class="btns">${btns}</div>
   </div>`;
@@ -68,7 +71,7 @@ function offersCard(){
   if(!mine.length) return '';
   return `<section class="card asked" aria-labelledby="ask-h"><div class="card-h"><h2 id="ask-h">${mine.length > 1 ? 'You\'ve been asked to help' : 'You\'ve been asked to help'}</h2><span class="sub">${mine.length}</span></div>
     ${mine.map(t => { const o = offerOf(t), open = S.expanded.has(t.id); return `<div class="job ask">
-      <div class="trow"><div class="tmeta"><span class="chip" style="--h:${hueOf(plan,t.r)}">${esc(recipeOf(plan,t.r).short)}</span><span class="chip">about ${t.dur||5} min</span></div></div>
+      <div class="trow"><div class="tmeta">${jobDish(t)}<span class="chip">about ${t.dur||5} min</span></div></div>
       <p class="ask-who"><b>${esc(personName(o.by))}</b> asked you to do this</p>
       <h3>${esc(t.title)}</h3>
       ${neededBy(dueOf(plan, t), false)}
@@ -157,17 +160,19 @@ function effRole(){
   if(r === 'owner' || myDishes().length || mySubs().some(([,x]) => x.own)) return 'owner';
   return 'h';
 }
-const SUBVIEWS = ['recipesAdmin','editRecipe','addDish','kitchen','dinner','schedule','aiReview'];
-const BACK_LABEL = {dashboard:'Dashboard', recipes:'Recipes', helpers:'Helpers', chat:'Assistant', recipesAdmin:'Recipes & ingredients', mine:'My tasks', help:'Help out', helper:'your jobs'};
-const ROLE_VIEWS = {host:['dashboard','recipes','helpers','chat','recipesAdmin'], owner:['mine','recipes','help']};
+const SUBVIEWS = ['recipe','editRecipe','addDish','kitchen','dinner','schedule','aiReview'];
+const BACK_LABEL = {dashboard:'Dashboard', recipes:'Recipes', helpers:'Helpers', chat:'Assistant', mine:'My tasks', help:'Help out', helper:'your jobs'};
+const ROLE_VIEWS = {host:['dashboard','recipes','helpers','chat','recipe'], owner:['mine','recipes','help','recipe']};
 function noteBack(from, to){
   if(!from || from === to || !SUBVIEWS.includes(to) || to === 'aiReview' || from === 'aiReview') return;
-  const t = SUBVIEWS.includes(from) && from !== 'recipesAdmin' ? S.backOf[from] : from;
+  const t = SUBVIEWS.includes(from) && from !== 'recipe' ? S.backOf[from] : from;
   if(t && t !== to) S.backOf[to] = t;
 }
 function backTarget(view){ const t = S.backOf[view], ok = ROLE_VIEWS[effRole()] || ['helper']; return t && ok.includes(t) ? t : homeView(); }
 const backRow = (act, label, v) => `<div class="backrow"><button class="btn link backlink" data-act="${act}"${v ? ` data-v="${v}"` : ''}>${IC.back}<span>${esc(label)}</span></button></div>`;
-const backLink = view => { const t = backTarget(view); return backRow('go', 'Back to ' + BACK_LABEL[t], t); };
+// back to one dish's page says the dish's name
+const backName = t => t === 'recipe' ? (S.recipeTab === 'general' ? 'Kitchen jobs' : ((S.plan.recipes[S.recipeTab] || {}).short || 'the recipe')) : BACK_LABEL[t];
+const backLink = view => { const t = backTarget(view); return backRow('go', 'Back to ' + backName(t), t); };
 const xClose = () => `<button class="x-close" data-act="close" aria-label="Close">${IC.x}</button>`;
 function homeView(){ const r = effRole(); return r === 'host' ? 'dashboard' : r === 'owner' ? 'mine' : 'helper'; }
 
@@ -257,7 +262,7 @@ function setupSteps(plan){
   const n = plan.recipeOrder.filter(k => plan.recipes[k]).length, st = plan.setup || {};
   const guests = Object.values(S.people).some(p => roleOf(p) !== 'host');
   return [
-    {done: n > 0, act: 'go', v: 'addDish', btn: 'Add a dish', h: 'Add your dishes',
+    {done: n > 0, act: 'addDishes', v: '', btn: 'Add dishes', h: 'Add your dishes',
       p: n ? `${n} dish${n > 1 ? 'es' : ''} so far. Add more any time.` : 'Paste a recipe, a link or a photo. The Assistant turns it into timed steps and prep jobs.'},
     {done: !!st.kitchen, act: 'go', v: 'kitchen', btn: 'Check the kitchen', h: 'Check your kitchen',
       p: 'Oven space, burners, and the pots and tools you have, so steps don\'t clash.'},

@@ -28,24 +28,43 @@ function renderLanding(){
 
 /* ============ MASTERMIND: DASHBOARD ============ */
 
-/* ============ MASTERMIND: RECIPES ============ */
+/* ============ RECIPES ============
+   One page, from the nav bar or the menu: the list of dishes (the host sees every dish and the kitchen jobs; someone
+   making dishes sees only their own). Nothing opens by itself. Tapping a dish opens its read-only page (view 'recipe'):
+   oven times, progress, its steps in the plan, ingredients and method, with a strip to hop between dishes. */
+const recipeKeys = () => S.plan.recipeOrder.filter(k => S.plan.recipes[k] && (isHost() || myDishes().includes(k)));
+const ingCount = r => (r.ingredients || []).reduce((a, g) => a + g.items.length, 0);
+const kitchenTasks = plan => plan.tasks.filter(t => !plan.recipes[t.r]);
+const tileOf = name => esc((name || '?').slice(0, 1).toUpperCase());
 function renderRecipes(){
-  const plan = S.plan;
-  // the host sees every dish; someone making dishes sees only their own
-  const order = plan.recipeOrder.filter(k => plan.recipes[k] && (isHost() || myDishes().includes(k)));
-  const top = `${isHost() ? reviewQueue() : ''}${!isHost() && mySubs().length ? `<section class="card"><h2>Waiting for the host</h2>${mySubs().map(([id,x]) => `<div class="sub">${esc(x.recipe.name)}: sent ${esc(fmtRel(x.at))}</div>`).join('')}</section>` : ''}`;
-  if(!order.length) return isHost() || !mySubs().length
-    ? `<div class="wrap">${top}<section class="card"><h2>${isHost() ? 'No recipes yet' : 'No dishes of yours yet'}</h2>${isHost() ? '' : `<p class="sub" style="margin:0">Add a dish you're making. Its recipe shows here once the host adds it to the plan.</p>`}<div class="btns"><button class="btn primary" data-act="go" data-v="addDish">Add a dish</button></div></section></div>`
-    : `<div class="wrap">${top}<div class="btns"><button class="btn small primary" data-act="go" data-v="addDish">${IC.plus2}Add another dish</button></div></div>`;
-  const cur = order.includes(S.recipeTab) ? S.recipeTab : order[0];
-  const r = plan.recipes[cur];
-  const tasks = plan.tasks.filter(t => t.r === cur).sort(byListTime(plan));
-  const p = progress(t => t.r === cur);
-  const sub = `<nav class="subtabs" aria-label="Recipes">${order.map(k=>`<button class="subtab" data-act="recipeTab" data-v="${k}" ${k===cur?'aria-current="page"':''}><span class="tile" aria-hidden="true">${esc((plan.recipes[k].short||'?').slice(0,1).toUpperCase())}</span><span class="lbl">${esc(plan.recipes[k].short)}</span></button>`).join('')}</nav>`;
-  const ovenSteps = tasks.filter(t => t.oven);
-  return `<div class="wrap" style="padding-bottom:0">${top}<div class="btns team-btns rtab-add"><button class="btn small primary" data-act="go" data-v="addDish">${IC.plus2}Add a dish</button></div></div>${sub}<div class="wrap">
+  const plan = S.plan, order = recipeKeys(), host = isHost(), waiting = !host ? mySubs() : [];
+  const top = `${host ? reviewQueue() : ''}${waiting.length ? `<section class="card"><h2>Waiting for the host</h2>${waiting.map(([id,x]) => `<div class="sub">${esc(x.recipe.name)}: sent ${esc(fmtRel(x.at))}</div>`).join('')}</section>` : ''}`;
+  const row = k => { const r = plan.recipes[k], n = plan.tasks.filter(t => t.r === k).length, by = host ? ownerOf(k) : null;
+    return `<div class="ritem rrow"><button class="r-open" data-act="openRecipe" data-v="${k}"><span class="tile" aria-hidden="true">${tileOf(r.short || r.name)}</span><span class="r-t"><b>${esc(r.name)}</b><span class="sub">${by ? 'Made by ' + esc(personName(by)) + ' · ' : ''}${plural(n, 'plan step')} · ${plural(ingCount(r), 'ingredient')}</span></span></button>
+      <div class="btns">${canEditRecipe(k) ? `<button class="btn small secondary" data-act="editRecipe" data-id="${k}">Edit</button>` : ''}${host ? `<button class="btn small ghost" data-act="askRemoveRecipe" data-id="${k}">Remove</button>` : ''}</div></div>`; };
+  const kitchen = host ? (n => `<div class="ritem rrow"><button class="r-open" data-act="openRecipe" data-v="general"><span class="tile" aria-hidden="true">K</span><span class="r-t"><b>Kitchen jobs</b><span class="sub">${plural(n, 'step')} not tied to a recipe, like dishes</span></span></button><div class="btns"><button class="btn small secondary" data-act="editRecipe" data-id="general">Edit</button></div></div>`)(kitchenTasks(plan).length) : '';
+  const empty = order.length ? '' : `<p class="empty">${host ? 'No dishes yet. Add one and the Assistant turns it into timed steps.' : waiting.length ? 'Your dishes show here once the host adds them to the plan.' : 'Add a dish you\'re making. Its recipe shows here once the host adds it to the plan.'}</p>`;
+  return `<div class="wrap">${top}<section class="card" aria-labelledby="rl-h">
+    <div class="card-h"><h1 id="rl-h" class="ed-h">${host ? 'Recipes' : 'Your recipes'}</h1>${order.length ? `<span class="sub">${dishCount(order.length)}</span>` : ''}</div>
+    <div class="btns team-btns"><button class="btn small primary" data-act="go" data-v="addDish">${IC.plus2}Add a dish</button></div>
+    ${empty}<div class="rlist">${order.map(row).join('')}${kitchen}</div>
+  </section></div>`;
+}
+function renderRecipe(){
+  const plan = S.plan, order = recipeKeys(), host = isHost();
+  const cur = S.recipeTab === 'general' && host ? 'general' : order.includes(S.recipeTab) ? S.recipeTab : null;
+  if(!cur) return renderRecipes();
+  const isGen = cur === 'general';
+  const strip = `<nav class="subtabs" aria-label="Recipes">${order.map(k => `<button class="subtab" data-act="recipeTab" data-v="${k}" ${k === cur ? 'aria-current="page"' : ''}><span class="tile" aria-hidden="true">${tileOf(plan.recipes[k].short)}</span><span class="lbl">${esc(plan.recipes[k].short)}</span></button>`).join('')}${host ? `<button class="subtab" data-act="recipeTab" data-v="general" ${isGen ? 'aria-current="page"' : ''}><span class="tile" aria-hidden="true">K</span><span class="lbl">Kitchen jobs</span></button>` : ''}</nav>`;
+  const tasks = (isGen ? kitchenTasks(plan) : plan.tasks.filter(t => t.r === cur)).sort(byListTime(plan));
+  const stepsCard = `<section class="card"><h2>In the plan</h2><div class="tasks">${tasks.length ? tasks.map(t => taskRow(t, {showRecipe: false, withDay: true})).join('') : `<p class="empty">No steps scheduled yet. Edit ${isGen ? 'the kitchen jobs' : 'the recipe'} to add some.</p>`}</div></section>`;
+  const edit = canEditRecipe(cur) ? `<button class="btn small secondary" data-act="editRecipe" data-id="${cur}">${isGen ? 'Edit jobs' : 'Edit recipe'}</button>` : '';
+  const head = `<div class="wrap" style="padding-bottom:0">${backRow('go', 'Back to Recipes', 'recipes')}</div>${strip}`;
+  if(isGen) return `${head}<div class="wrap"><section class="card rhead"><div class="card-h"><h1>Kitchen jobs</h1>${edit}</div><div class="sub">Jobs that aren't tied to one recipe, like dishes and setting out serving bowls.</div></section>${stepsCard}</div>`;
+  const r = plan.recipes[cur], p = progress(t => t.r === cur), ovenSteps = tasks.filter(t => t.oven);
+  return `${head}<div class="wrap">
     <section class="card rhead">
-      <div class="card-h"><h1>${esc(r.name)}</h1>${canEditRecipe(cur) ? `<button class="btn small secondary" data-act="editRecipe" data-id="${cur}">Edit recipe</button>` : ''}</div>
+      <div class="card-h"><h1>${esc(r.name)}</h1>${edit}</div>
       ${ownerOf(cur) ? `<div class="sub">Made by ${esc(personName(ownerOf(cur)))}</div>` : ''}
       ${ovenSteps.length ? `<div class="ovenfacts">${ovenSteps.map(t => `<div class="ovenfact"><b>${t.oven.temp}°F</b><span>${esc(rangeDur(t.oven.min, t.oven.max))} · ${esc(DAY_SHORT[t.day])} ${esc(fmtTime(sched(plan,t,true)))}</span><span class="sub">${esc(t.title)}</span></div>`).join('')}</div>` : ''}
       <div class="chips">${(r.meta||[]).map(m=>`<span class="pill neutral">${esc(m)}</span>`).join('')}</div>
@@ -53,7 +72,7 @@ function renderRecipes(){
       <div class="sub">${p.nd} of ${p.n} steps done</div>
       ${r.notes && r.notes.length ? `<div class="note"><ul>${r.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}
     </section>
-    <section class="card"><h2>In the plan</h2><div class="tasks">${tasks.length ? tasks.map(t=>taskRow(t,{showRecipe:false, withDay:true})).join('') : '<p class="empty">No steps scheduled yet. Edit the recipe to add some.</p>'}</div></section>
+    ${stepsCard}
     <div class="rgrid">
       <section class="card ing"><h2>Ingredients</h2>${(r.ingredients||[]).map(g=>`<div><h3>${esc(g.g)}</h3><ul>${g.items.map(i=>`<li>${esc(i)}</li>`).join('')}</ul></div>`).join('')}</section>
       <section class="card"><h2>Method</h2><ol class="steps">${(r.steps||[]).map(s=>`<li><b>${esc(s.h)}</b>${esc(s.x)}</li>`).join('')}</ol></section>
@@ -129,9 +148,8 @@ function renderHelpersAdmin(){
         <div class="trow"><div class="tmeta">${chipR(t)}<span class="chip">about ${t.dur} min</span></div>${moreMenu([offerOf(t) ? ['ghost', 'cancelOffer', 'Cancel request', IC.x] : ['ghost', 'ask', 'Ask someone', IC.ask], ['ghost', 'toMM', 'Make host-only task', IC.user], ['ghost', 'taskTime', 'Change time', IC.clock], ['ghost', 'editTask', 'Edit job', IC.edit]], t.id)}</div>
         <div class="ttitle">${esc(t.title)}</div>
         ${startBadge(plan, t)}
-        ${o ? '' : viLink(t.id, o)}
         ${neededBy(dueOf(plan,t), false)}
-        ${o ? detail(t, viLink(t.id, o)) : ''}
+        ${o ? detail(t, viLink(t.id, o)) : viLink(t.id, o)}
         ${offerOf(t) ? claimBar(t, prog(t.id), false) : ''}
         <div class="btns"><button class="btn small" data-act="claim" data-id="${t.id}">I'm doing this</button></div>
       </div></div>`;
