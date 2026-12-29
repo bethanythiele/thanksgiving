@@ -1992,12 +1992,18 @@ const startsNow = ms => ms <= now() + 2*60000;
 // Sort by the time each row shows; at the same time, the nearer deadline first
 const byListTime = plan => (a,b) => listTime(plan,a) - listTime(plan,b) || (a.who==='h' ? dueOf(plan,a) : sched(plan,a,true)) - (b.who==='h' ? dueOf(plan,b) : sched(plan,b,true));
 /* Where a step sits in every list, and the time it shows: start time for cook steps; for open helper jobs, their
-   suggested start; for helper jobs that are claimed or done, their deadline */
+   suggested start. Claiming a job only says who's doing it, so it keeps the start it had when it was claimed
+   (startAt, kept between when it can start and its deadline). Done ones, and ones claimed before startAt was kept,
+   sit at their deadline. */
 function listTime(plan, t){
   if(t.who !== 'h') return sched(plan, t, true);
-  const q = !isDone(t) && !prog(t.id).assignee ? helperQueue(plan)[t.id] : null;
+  const s = prog(t.id);
+  if(!isDone(t) && s.assignee) return s.startAt ? Math.min(Math.max(s.startAt, fromOf(plan, t)), dueOf(plan, t) - 1) : dueOf(plan, t) - 1;
+  const q = !isDone(t) ? helperQueue(plan)[t.id] : null;
   return q ? q.start : dueOf(plan, t) - 1;
 }
+// What to keep on a job when someone takes it: where it sits now
+const claimFields = (plan, id) => { const t = findTask(plan, id); return {assignee: S.key, claimedAt: Date.now(), offer: null, startAt: t ? listTime(plan, t) : null}; };
 function displayTime(plan, t){ return listTime(plan, t); }
 function dueLabel(plan, t){ const d = dueOf(plan, t); return 'by ' + (dayOf(d) !== dayNum(t.day) ? fmtDT(d) : fmtTime(d)); }
 const isDone = t => !!prog(t.id).done;
@@ -2502,7 +2508,7 @@ function detail(t, head){
 /* Time shown on a helper job: open ones lead with when to start; claimed or done ones show their deadline */
 function helperTime(plan, t, viewDay){
   const due = dueOf(plan, t), dueTxt = (viewDay && dayOf(due) === viewDay) || dayOf(due) === dayOf(now()) ? fmtTime(due) : fmtDT(due);
-  const q = !isDone(t) && !prog(t.id).assignee ? helperQueue(plan)[t.id] : null;
+  const s = prog(t.id), q = isDone(t) ? null : !s.assignee ? helperQueue(plan)[t.id] : s.startAt ? {start: listTime(plan, t)} : null;
   if(!q) return `<span class="time">${esc('by ' + dueTxt)}</span>`;
   const st = startsNow(q.start) ? 'Start now' : 'Start ' + (dayOf(q.start) === dayOf(now()) || dayOf(q.start) === viewDay ? fmtTime(q.start) : fmtDT(q.start));
   return `<span class="time${startsNow(q.start) ? ' go' : ''}">${esc(st)}</span><span class="sub">due ${esc(dueTxt)}</span>`;
@@ -2602,7 +2608,9 @@ function navModel(){
   const role = effRole(); if(role !== 'host' && role !== 'owner') return null;
   const items = role === 'host' ? [['dashboard','Dashboard',IC.home],['recipes','Recipes',IC.book],['helpers','Helpers',IC.people],['chat','Assistant',IC.chat]]
                      : [['mine','My tasks',IC.home],['recipes','Recipes',IC.book],['help','Help out',IC.people]];
-  const cur = items.some(([k]) => k === S.view) ? S.view : (['editRecipe','recipesAdmin','recipe','addDish'].includes(S.view) ? 'recipes' : role === 'host' && S.view === 'kitchen' ? 'recipes' : role === 'host' && ['dinner','schedule'].includes(S.view) ? 'dashboard' : null);
+  // a tab lights up on its own pages and the pages inside it (a dish, its editor, adding one); pages from the menu
+  // like Schedule, Dinner time and Kitchen setup aren't inside any tab, so none is lit
+  const cur = items.some(([k]) => k === S.view) ? S.view : (['editRecipe','recipesAdmin','recipe','addDish','importDish','aiReview'].includes(S.view) ? 'recipes' : null);
   return {items, cur};
 }
 const navBtns = m => m.items.map(([k,l,i]) => `<button data-act="go" data-v="${k}" ${m.cur===k?'aria-current="page"':''}>${i}<span>${l}</span></button>`).join('');
@@ -3382,6 +3390,10 @@ const backRow = (act, label, v) => `<div class="backrow"><button class="btn link
 const backName = t => t === 'recipe' ? (S.recipeTab === 'general' ? 'Kitchen jobs' : ((S.plan.recipes[S.recipeTab] || {}).short || 'the recipe')) : BACK_LABEL[t];
 const backLink = view => { const t = backTarget(view); return backRow('go', 'Back to ' + backName(t), t); };
 const xClose = () => `<button class="x-close" data-act="close" aria-label="Close">${IC.x}</button>`;
+/* Every popup's heading, with the X in its top right corner: the X is how you back out, so no popup needs a third button for it */
+// Where focus starts when a popup opens: a field to fill in, or else its first action. The X is only a fallback.
+const dlgFocus = root => { const f = root.querySelector('[data-autofocus]') || root.querySelector('input:not([type=hidden]):not([readonly]),select,textarea,.menu-item') || root.querySelector('button:not(.x-close)') || root.querySelector('button'); if(f) f.focus(); };
+const dlgHead = h => `<div class="card-h dlg-h"><h2 id="dlg-h">${h}</h2>${xClose()}</div>`;
 function homeView(){ const r = effRole(); return r === 'host' ? 'dashboard' : r === 'owner' ? 'mine' : 'helper'; }
 
 /* ============ SHARED CARDS ============ */
@@ -3448,7 +3460,7 @@ function fmtShort(ms){ const p = zoneParts(ms), h = p.h, m = p.mi; return (h%12|
 function kindOf(t){ return t.oven ? 'oven' : (t.who !== 'h' && Object.values(t.uses||{}).some(q=>q>0)) ? 'stove' : 'prep'; }
 /* ============ HOST DASHBOARD ============ */
 /* Up next: never hides a step until it's checked off. Everything that should already have started (or is under way or in the oven) always shows, however many there are; then the next few after that. */
-function upNextKey(plan, t){ return t.who === 'h' && (isDone(t) || prog(t.id).assignee) ? dueOf(plan, t) - (t.dur||5)*60000 : listTime(plan, t); }
+function upNextKey(plan, t){ return t.who === 'h' && (isDone(t) || (prog(t.id).assignee && !prog(t.id).startAt)) ? dueOf(plan, t) - (t.dur||5)*60000 : listTime(plan, t); }
 function upNextList(tasks, more){
   const plan = S.plan, nowMs = now(), key = t => upNextKey(plan, t);
   const open = tasks.filter(t => !isDone(t) && !t.final).sort((a,b) => key(a) - key(b));
@@ -4476,7 +4488,7 @@ function openModal(kind, id){
       mi('go','schedule',IC.cal,'Schedule','Drag steps to new times'),
       mi('go','dinner',IC.clock,'Dinner time','Change your goal'),
       mi('go','kitchen',IC.pot,'Kitchen setup','Oven space, burners and tools'),
-      mi('go','helpers',IC.clip,'Helper jobs','Progress and who does what'),
+      mi('go','helpers',IC.clip,'Helpers','Progress and who does what'),
       mi('askReset','',IC.trash,'Clear all progress','Uncheck everything for everyone')
     ].join('') : role === 'owner' ? '' : [mi('go','addDish',IC.plus2,'Add a dish','Paste a recipe or add a photo')].join('');
     const lower = [S.eid ? mi('goHome','',IC.home,'All events', isGoogle() ? 'View, manage and create events' : 'Your other events') : '',
@@ -4507,17 +4519,17 @@ function openModal(kind, id){
     return;
   } else if(kind === 'ovenTime'){
     const t = findTask(S.plan, id), s = prog(id);
-    inner = `<h2 id="dlg-h">${esc(t.title)}</h2>
+    inner = `${dlgHead(esc(t.title))}
       <label class="field" for="oven-time">What time did it go in?<input id="oven-time" type="time" value="${hm(s.inOvenAt || now())}"></label>
       <div class="sub">Oven at ${t.oven.temp}°F. Ready in ${rangeDur(t.oven.min, t.oven.max)}.</div>
       <div class="btns"><button class="btn heat" data-act="saveOven" data-id="${id}">Save</button><button class="btn ghost" data-act="close">Cancel</button></div>`;
   } else if(kind === 'pretend'){
     const ms = S.pretend ? now() : at(0, '15:20'), p = zoneParts(ms);
     const val = `${ymdStr([p.y, p.mo, p.d])}T${hm(ms)}`;
-    inner = `<h2 id="dlg-h">Pretend it's…</h2>
+    inner = `${dlgHead('Pretend it\'s…')}
       <label class="field" for="pretend-time">Date and time<input id="pretend-time" type="datetime-local" value="${val}" min="${pretendRange()[0]}" max="${pretendRange()[1]}"></label>
       <div class="sub">The clock keeps running from there. Only this device sees it.</div>
-      <div class="btns"><button class="btn primary" data-act="savePretend">Use this time</button>${S.pretend?'<button class="btn" data-act="realtime">Back to real time</button>':''}<button class="btn ghost" data-act="close">Cancel</button></div>`;
+      <div class="btns"><button class="btn primary" data-act="savePretend">Use this time</button>${S.pretend ? '<button class="btn" data-act="realtime">Back to real time</button>' : '<button class="btn ghost" data-act="close">Cancel</button>'}</div>`;
   } else if(kind === 'ask'){ inner = askModalHtml(id);
   } else if(kind === 'askPerson'){ inner = askPersonModalHtml(id);
   } else if(kind === 'newJob'){ inner = newJobModalHtml(id);
@@ -4526,28 +4538,28 @@ function openModal(kind, id){
   } else if(kind === 'deleteEvent'){ const ev = eventById(id); inner = confirmModalHtml(`Delete ${(ev && ev.name) || 'this event'}?`, 'This deletes the plan, the recipes, everyone\'s progress and names, and the invite link, for everyone. It can\'t be undone.', 'deleteEvent', 'Delete event', id);
   } else if(kind === 'leaveEvent'){ inner = confirmModalHtml(`Leave ${(S.event && S.event.name) || 'this event'}?`, 'Your name comes off the plan. Steps you finished stay finished. To come back, you\'ll need the invite link again.', 'leaveEvent', 'Leave event');
   } else if(kind === 'chatNew'){
-    inner = `<h2 id="dlg-h">Start a new chat?</h2><p style="margin:0">This clears the conversation. Your plan stays as it is${S.draft && S.draft.kind === 'chat' && dirty() ? ', and changes you haven\'t applied are dropped' : ''}.</p>
+    inner = `${dlgHead('Start a new chat?')}<p style="margin:0">This clears the conversation. Your plan stays as it is${S.draft && S.draft.kind === 'chat' && dirty() ? ', and changes you haven\'t applied are dropped' : ''}.</p>
       <div class="btns"><button class="btn primary" data-act="doChatNew">Start new chat</button><button class="btn ghost" data-act="close">Keep this one</button></div>`;
   } else if(kind === 'reset'){
-    inner = `<h2 id="dlg-h">Clear all progress?</h2><p style="margin:0">This unchecks every step, clears oven times and releases every helper job, for everyone. Your recipes and schedule stay.</p>
+    inner = `${dlgHead('Clear all progress?')}<p style="margin:0">This unchecks every step, clears oven times and releases every helper job, for everyone. Your recipes and schedule stay.</p>
       <div class="btns"><button class="btn primary" data-act="doReset">Clear everything</button><button class="btn ghost" data-act="close">Keep it</button></div>`;
   } else if(kind === 'removeRecipe'){
     const r = S.plan.recipes[id] || (S.draft && S.draft.plan.recipes[id]);
-    inner = `<h2 id="dlg-h">Remove ${esc(r ? r.name : 'this recipe')}?</h2><p style="margin:0">Its ingredients, method and every plan step for it are removed for everyone.</p>
+    inner = `${dlgHead(`Remove ${esc(r ? r.name : 'this recipe')}?`)}<p style="margin:0">Its ingredients, method and every plan step for it are removed for everyone.</p>
       <div class="btns"><button class="btn primary" data-act="removeRecipe" data-id="${id}">Remove recipe</button><button class="btn ghost" data-act="close">Keep it</button></div>`;
   } else if(kind === 'leave'){
-    inner = `<h2 id="dlg-h">Discard your changes?</h2><p style="margin:0">You have edits you haven't saved.</p>
-      <div class="btns"><button class="btn primary" data-act="saveAndGo" data-v="${id}">Save and continue</button><button class="btn" data-act="discardAndGo" data-v="${id}">Discard</button><button class="btn ghost" data-act="close">Keep editing</button></div>`;
+    inner = `${dlgHead('Discard your changes?')}<p style="margin:0">You have edits you haven't saved.</p>
+      <div class="btns"><button class="btn primary" data-act="saveAndGo" data-v="${id}">Save and continue</button><button class="btn" data-act="discardAndGo" data-v="${id}">Discard</button></div>`;
   } else if(kind === 'editTime'){
     const t = findTask(S.draft.plan, id);
-    inner = `<h2 id="dlg-h">${esc(t.title)}</h2>
+    inner = `${dlgHead(esc(t.title))}
       <div class="fgrid"><label class="field">Day${daySelect('id="et-day"', t.day, S.draft ? S.draft.plan : S.plan)}</label>
       <label class="field">Start time<input id="et-time" type="time" value="${esc(t.t)}"></label>
       ${t.oven ? '' : `<label class="field">Minutes<input id="et-dur" type="number" min="0" max="600" value="${t.dur||0}"></label>`}</div>
       <div class="btns"><button class="btn primary" data-act="applyTime" data-id="${id}">Apply</button><button class="btn ghost" data-act="close">Cancel</button></div>`;
   }
   m.innerHTML = `<div class="scrim" data-act="scrim"><div class="dialog${kind==='menu'?' sheet':''}" role="dialog" aria-modal="true" aria-labelledby="dlg-h" data-kind="${kind}">${inner}</div></div>`;
-  const f = m.querySelector('[data-autofocus]') || m.querySelector('input,select,.menu-item,button'); if(f) f.focus();
+  dlgFocus(m);
 }
 function closeModal(){ document.getElementById('modal').innerHTML = ''; S.modalTask = null; }
 function taskModalHtml(id){
@@ -4710,10 +4722,10 @@ document.addEventListener('click', e => {
     case 'saveNewJob': saveNewJob(); break;
     case 'doAsk': { const t = findTask(plan, id); if(!t) break; const a = prog(id).assignee; if(a){ toast(`${personName(a)} already has that one.`); closeModal(); break; } saveTask(id, {offer:{to:v, by:S.key, at:Date.now()}, declined:null}); closeModal(); toast(`Asked ${personName(v)}. It's theirs once they accept.`); break; }
     case 'cancelOffer': saveTask(id, {offer:null}); toast('Request cancelled.'); break;
-    case 'acceptOffer': { const o = offerOf(findTask(plan, id) || {id}); if(!o || o.to !== S.key){ toast('That request was withdrawn or someone else took it.'); render(); break; } saveTask(id, {assignee:S.key, claimedAt:Date.now(), offer:null}); toast('It\'s yours. The steps are under "Your jobs".'); break; }
+    case 'acceptOffer': { const o = offerOf(findTask(plan, id) || {id}); if(!o || o.to !== S.key){ toast('That request was withdrawn or someone else took it.'); render(); break; } saveTask(id, claimFields(plan, id)); toast('It\'s yours. The steps are under "Your jobs".'); break; }
     case 'declineOffer': { const by = (prog(id).offer||{}).by; saveTask(id, {offer:null, declined:{by:S.key, at:Date.now()}}); toast(`No problem. ${by ? personName(by) : 'The host'} will see you said no.`); break; }
-    case 'claim': { const a = prog(id).assignee; if(a && a !== S.key){ toast(`${personName(a)} already took that one.`); break; } saveTask(id, {assignee:S.key, claimedAt:Date.now(), offer:null}); toast(effRole() === 'h' ? 'It\'s yours. The steps are under "Your jobs".' : 'Marked as yours. Helpers can see you\'re doing it.'); break; }
-    case 'release': saveTask(id, {assignee:null, claimedAt:null}); if(effRole() !== 'h') toast('Back on the open helper list.'); break;
+    case 'claim': { const a = prog(id).assignee; if(a && a !== S.key){ toast(`${personName(a)} already took that one.`); break; } saveTask(id, claimFields(plan, id)); toast(effRole() === 'h' ? 'It\'s yours. The steps are under "Your jobs".' : 'Marked as yours. Helpers can see you\'re doing it.'); break; }
+    case 'release': saveTask(id, {assignee:null, claimedAt:null, startAt:null}); if(effRole() !== 'h') toast('Back on the open helper list.'); break;
     case 'toMM': { const p = clone(plan), t = findTask(p, id); if(!t) break; makeHostTask(p, t); savePlan(p); if(prog(id).assignee) saveTask(id, {assignee:null}); toast(ownerOf(t.r) && ownerOf(t.r) !== S.key ? `Now ${personName(ownerOf(t.r))}'s task (it's their dish).` : 'Now a host-only task.'); break; }
     case 'toHelper': { const p = clone(plan), t0 = findTask(plan, id), t = findTask(p, id); if(!t) break; const hadTools = !t.wasHelper && Object.values(t.uses||{}).some(q => q > 0); makeHelperJob(p, t); savePlan(p); if(prog(id).startedAt) saveTask(id, {startedAt:null}); toast(hadTools ? 'Now a helper job. Helpers can claim it. Pots and burners for helper jobs aren\'t tracked, so keep an eye on the stove.' : 'Now a helper job. Helpers can claim it.'); break; }
     case 'editTask': { const t = findTask(plan, id); if(t){ openRecipeEditor(plan.recipes[t.r] ? t.r : 'general'); if(S.view === 'editRecipe'){ S.openTask = id; render(); } } break; }
@@ -5229,7 +5241,7 @@ function blankPlan(date, dinner){
 function newEventModalHtml(fromId){
   const d = new Date(Date.now() + 7 * 864e5), def = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
   const from = fromId && S.cloneFrom && S.cloneFrom.id === fromId ? S.cloneFrom : null;
-  return `<h2 id="dlg-h">${from ? 'Clone ' + esc(from.name || 'this event') : 'New event'}</h2>
+  return `${dlgHead(from ? 'Clone ' + esc(from.name || 'this event') : 'New event')}
     ${from ? `<input type="hidden" id="ne-from" value="${esc(fromId)}">` : ''}
     <label class="field">Name<input id="ne-name" type="text" maxlength="60" placeholder="Christmas dinner" autocomplete="off" value="${esc(from ? againName(from.name) : '')}"></label>
     <div class="fgrid"><label class="field">Dinner date<input id="ne-date" type="date" value="${def}" aria-describedby="ne-when"></label><label class="field">Dinner time<input id="ne-time" type="time" value="${esc(from ? from.dinner : '18:00')}" aria-describedby="ne-when"></label></div>
@@ -5590,7 +5602,7 @@ async function leaveEventData(eid, uid){
 }
 function forgetEvent(eid){ const all = lsGet('sc-events') || {}; delete all[eid]; lsSet('sc-events', all); lsSet('sc-me:' + eid, null); }
 function confirmModalHtml(h, p, act, label, id){
-  return `<h2 id="dlg-h">${esc(h)}</h2><p style="margin:0">${p}</p><p class="formerr" id="cf-err" role="alert"></p>
+  return `${dlgHead(esc(h))}<p style="margin:0">${p}</p><p class="formerr" id="cf-err" role="alert"></p>
     <div class="btns"><button class="btn primary danger" data-act="${act}"${id ? ` data-id="${esc(id)}"` : ''}>${esc(label)}</button><button class="btn ghost" data-act="close" data-autofocus>Cancel</button></div>`;
 }
 async function busy(btn, work, failMsg){
@@ -6186,7 +6198,7 @@ function stepSheet(id){
 function openSheet(kind, html){
   const m = document.getElementById('modal');
   m.innerHTML = `<div class="scrim" data-act="scrim"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-h" data-kind="${kind}">${html}</div></div>`;
-  const f = m.querySelector('[data-autofocus]') || m.querySelector('input,select,textarea,button'); if(f) f.focus();
+  dlgFocus(m);
 }
 function refreshSheet(kind, html){ const dlg = document.querySelector(`.dialog[data-kind="${kind}"]`); if(dlg){ dlg.innerHTML = html; const f = dlg.querySelector('[data-autofocus]'); if(f) f.focus(); } }
 const sheetOpen = kind => !!document.querySelector(`.dialog[data-kind="${kind}"]`);

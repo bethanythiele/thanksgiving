@@ -174,6 +174,10 @@ const backRow = (act, label, v) => `<div class="backrow"><button class="btn link
 const backName = t => t === 'recipe' ? (S.recipeTab === 'general' ? 'Kitchen jobs' : ((S.plan.recipes[S.recipeTab] || {}).short || 'the recipe')) : BACK_LABEL[t];
 const backLink = view => { const t = backTarget(view); return backRow('go', 'Back to ' + backName(t), t); };
 const xClose = () => `<button class="x-close" data-act="close" aria-label="Close">${IC.x}</button>`;
+/* Every popup's heading, with the X in its top right corner: the X is how you back out, so no popup needs a third button for it */
+// Where focus starts when a popup opens: a field to fill in, or else its first action. The X is only a fallback.
+const dlgFocus = root => { const f = root.querySelector('[data-autofocus]') || root.querySelector('input:not([type=hidden]):not([readonly]),select,textarea,.menu-item') || root.querySelector('button:not(.x-close)') || root.querySelector('button'); if(f) f.focus(); };
+const dlgHead = h => `<div class="card-h dlg-h"><h2 id="dlg-h">${h}</h2>${xClose()}</div>`;
 function homeView(){ const r = effRole(); return r === 'host' ? 'dashboard' : r === 'owner' ? 'mine' : 'helper'; }
 
 /* ============ SHARED CARDS ============ */
@@ -240,7 +244,7 @@ function fmtShort(ms){ const p = zoneParts(ms), h = p.h, m = p.mi; return (h%12|
 function kindOf(t){ return t.oven ? 'oven' : (t.who !== 'h' && Object.values(t.uses||{}).some(q=>q>0)) ? 'stove' : 'prep'; }
 /* ============ HOST DASHBOARD ============ */
 /* Up next: never hides a step until it's checked off. Everything that should already have started (or is under way or in the oven) always shows, however many there are; then the next few after that. */
-function upNextKey(plan, t){ return t.who === 'h' && (isDone(t) || prog(t.id).assignee) ? dueOf(plan, t) - (t.dur||5)*60000 : listTime(plan, t); }
+function upNextKey(plan, t){ return t.who === 'h' && (isDone(t) || (prog(t.id).assignee && !prog(t.id).startAt)) ? dueOf(plan, t) - (t.dur||5)*60000 : listTime(plan, t); }
 function upNextList(tasks, more){
   const plan = S.plan, nowMs = now(), key = t => upNextKey(plan, t);
   const open = tasks.filter(t => !isDone(t) && !t.final).sort((a,b) => key(a) - key(b));

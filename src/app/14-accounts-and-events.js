@@ -175,7 +175,7 @@ function blankPlan(date, dinner){
 function newEventModalHtml(fromId){
   const d = new Date(Date.now() + 7 * 864e5), def = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
   const from = fromId && S.cloneFrom && S.cloneFrom.id === fromId ? S.cloneFrom : null;
-  return `<h2 id="dlg-h">${from ? 'Clone ' + esc(from.name || 'this event') : 'New event'}</h2>
+  return `${dlgHead(from ? 'Clone ' + esc(from.name || 'this event') : 'New event')}
     ${from ? `<input type="hidden" id="ne-from" value="${esc(fromId)}">` : ''}
     <label class="field">Name<input id="ne-name" type="text" maxlength="60" placeholder="Christmas dinner" autocomplete="off" value="${esc(from ? againName(from.name) : '')}"></label>
     <div class="fgrid"><label class="field">Dinner date<input id="ne-date" type="date" value="${def}" aria-describedby="ne-when"></label><label class="field">Dinner time<input id="ne-time" type="time" value="${esc(from ? from.dinner : '18:00')}" aria-describedby="ne-when"></label></div>
@@ -536,7 +536,7 @@ async function leaveEventData(eid, uid){
 }
 function forgetEvent(eid){ const all = lsGet('sc-events') || {}; delete all[eid]; lsSet('sc-events', all); lsSet('sc-me:' + eid, null); }
 function confirmModalHtml(h, p, act, label, id){
-  return `<h2 id="dlg-h">${esc(h)}</h2><p style="margin:0">${p}</p><p class="formerr" id="cf-err" role="alert"></p>
+  return `${dlgHead(esc(h))}<p style="margin:0">${p}</p><p class="formerr" id="cf-err" role="alert"></p>
     <div class="btns"><button class="btn primary danger" data-act="${act}"${id ? ` data-id="${esc(id)}"` : ''}>${esc(label)}</button><button class="btn ghost" data-act="close" data-autofocus>Cancel</button></div>`;
 }
 async function busy(btn, work, failMsg){

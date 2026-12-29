@@ -75,6 +75,12 @@ SCREENS = [
   ('m-rvTime', HOST, REVIEW + " S.draft.step = 'when'; render(); const t = S.draft.plan.tasks.find(t => t.r === k && t.who === 'mm'); ACTS.rvTime(null, t.id); S.rv.t = '16:55'; refreshSheet('rvTime', timeSheet(t.id));"),
   ('editRecipeServe', HOST, "openRecipeEditor('mash');"),
   ('m-newEvent', HOST, "S.view='dashboard'; render(); openModal('newEvent');"),
+  ('m-ovenTime', HOST, "S.view='dashboard'; render(); openModal('ovenTime', S.plan.tasks.find(t => t.oven).id);"),
+  ('m-invite', HOST, "S.view='helpers'; render(); openInviteModal();"),
+  ('m-deleteEvent', HOST, "S.view='dashboard'; render(); openModal('deleteEvent','ev1');"),
+  ('m-leaveEvent', HELPER, "render(); openModal('leaveEvent');"),
+  ('m-chatNew', HOST, "go('chat'); openModal('chatNew');"),
+  ('m-editTime', HOST, "openRecipeEditor('mash'); openModal('editTime','t-potatoes');"),
   ('fourDays', HOST, "const p = clone(S.plan); findTask(p,'w-rub').day = -3; findTask(p,'w-aromatics').day = -2; S.plan = p; S.view='dashboard';"),
   ('emptyDashboard', HOST, EMPTY + "S.view='dashboard';"),
   ('emptyRecipes', HOST, EMPTY + "S.view='recipes';"),
@@ -92,6 +98,12 @@ class Screens(AppTest):
         app.run(setup + "; if(!document.querySelector('.dialog')) render();")
         app.page.wait_for_timeout(150)
         shown = app.js("(document.querySelector('.dialog') || document.getElementById('app')).innerText.trim().length")
+        if app.js("!!document.querySelector('[role=dialog]')"):
+            # every popup closes with one X in its top corner, so no button row needs a third button just to close
+            self.assertEqual(app.js("document.querySelectorAll('[role=dialog] .x-close, [role=dialog] .drawer-close').length"), 1, 'popup needs one X')
+            self.assertEqual(app.js("[...document.querySelectorAll('[role=dialog] .btns')].filter(r => r.querySelectorAll(':scope > .btn').length > 2 && r.querySelector(':scope > [data-act=close]')).length"), 0, 'a third button only closes')
+            top = app.js("(() => { const d = document.querySelector('[role=dialog]'), x = d.querySelector('.x-close, .drawer-close'); return x.getBoundingClientRect().top - d.getBoundingClientRect().top; })()")
+            self.assertLess(top, 60, 'the X sits at the top')
         self.assertGreater(shown, 40, 'screen is empty')
         sideways = app.js("document.documentElement.scrollWidth - document.documentElement.clientWidth")
         self.assertLessEqual(sideways, 1, f'page scrolls sideways by {sideways}px')

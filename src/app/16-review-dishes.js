@@ -118,7 +118,7 @@ function stepSheet(id){
 function openSheet(kind, html){
   const m = document.getElementById('modal');
   m.innerHTML = `<div class="scrim" data-act="scrim"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-h" data-kind="${kind}">${html}</div></div>`;
-  const f = m.querySelector('[data-autofocus]') || m.querySelector('input,select,textarea,button'); if(f) f.focus();
+  dlgFocus(m);
 }
 function refreshSheet(kind, html){ const dlg = document.querySelector(`.dialog[data-kind="${kind}"]`); if(dlg){ dlg.innerHTML = html; const f = dlg.querySelector('[data-autofocus]'); if(f) f.focus(); } }
 const sheetOpen = kind => !!document.querySelector(`.dialog[data-kind="${kind}"]`);

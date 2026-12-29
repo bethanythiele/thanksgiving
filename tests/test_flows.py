@@ -62,6 +62,36 @@ class HostFlows(AppTest):
         app.page.click('.backlink')
         self.assertEqual([app.js('S.view'), label()], ['recipes', None])
 
+    def test_a_tab_is_lit_only_on_its_own_pages(self):
+        app = self.open(HOST, WEB)
+        lit = lambda: app.js("(() => { const b = document.querySelector('.tnav [aria-current=page]'); return b ? b.dataset.v : null; })()")
+        for v in ['schedule', 'dinner', 'kitchen']:
+            app.run(f"go('dashboard'); go('{v}');")
+            self.assertIsNone(lit(), v)
+        app.run("go('dashboard'); go('recipes');")
+        app.page.click('.r-open[data-v=mash]')
+        self.assertEqual(lit(), 'recipes')
+        app.page.click('.rhead [data-act=editRecipe]')
+        self.assertEqual(lit(), 'recipes')
+
+    def test_claiming_a_helper_job_leaves_it_where_it_was(self):
+        app = self.open(HOST, WEB)
+        app.run("go('dashboard');")
+        order = lambda: app.js("[...document.querySelectorAll('#nx-h ~ .tasks .task, [aria-labelledby=nx-h] .task')].map(r => (r.querySelector('[data-id]') || {}).dataset.id)")
+        before = order()
+        job = app.js("(() => { const b = document.querySelector('[aria-labelledby=nx-h] [data-act=claim]'); return b && b.dataset.id; })()")
+        self.assertTrue(job, 'a helper job to claim in Up next')
+        app.page.click(f'[aria-labelledby=nx-h] [data-act=claim][data-id="{job}"]')
+        app.page.wait_for_timeout(150)
+        self.assertEqual(app.js(f"prog('{job}').assignee"), 'local-fig-bethany')
+        # still in Up next, in the same place, showing the same start (other open jobs can move up: one fewer is waiting)
+        self.assertEqual(order().index(job), before.index(job))
+        app.run(f"document.body.insertAdjacentHTML('beforeend', '<button id=rel data-act=release data-id={job}></button>');")   # Give it back
+        app.page.click('#rel')
+        app.page.wait_for_timeout(150)
+        self.assertIsNone(app.js(f"prog('{job}').assignee"))
+        self.assertIn(job, order())
+
     def test_recipes_is_one_page_from_the_nav_or_the_menu(self):
         app = self.open(HOST, WEB)
         app.page.click('.tnav [data-act=go][data-v=recipes]')

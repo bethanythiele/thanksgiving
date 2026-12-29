@@ -182,7 +182,7 @@ class Accounts(AppTest):
         app = self.open(HOST, WEB)
         app.run("openModal('menu');")
         items = app.js("[...document.querySelectorAll('.menu-item b')].map(b => b.textContent)")
-        self.assertEqual(items, ['Recipes', 'Invite people', 'Schedule', 'Dinner time', 'Kitchen setup', 'Helper jobs', 'Clear all progress', 'All events'])
+        self.assertEqual(items, ['Recipes', 'Invite people', 'Schedule', 'Dinner time', 'Kitchen setup', 'Helpers', 'Clear all progress', 'All events'])
         self.assertEqual(app.js("document.querySelector('.menu-lbl').textContent"), 'Thanksgiving')
         self.assertEqual(app.js("document.querySelectorAll('.drawer-panel [data-act=switch], .drawer-panel [data-act=signOut]').length"), 2)
         self.assertEqual(app.js("document.querySelectorAll('.drawer-panel [data-act=privacy]').length"), 0)

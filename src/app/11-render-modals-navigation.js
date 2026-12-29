@@ -94,7 +94,7 @@ function openModal(kind, id){
       mi('go','schedule',IC.cal,'Schedule','Drag steps to new times'),
       mi('go','dinner',IC.clock,'Dinner time','Change your goal'),
       mi('go','kitchen',IC.pot,'Kitchen setup','Oven space, burners and tools'),
-      mi('go','helpers',IC.clip,'Helper jobs','Progress and who does what'),
+      mi('go','helpers',IC.clip,'Helpers','Progress and who does what'),
       mi('askReset','',IC.trash,'Clear all progress','Uncheck everything for everyone')
     ].join('') : role === 'owner' ? '' : [mi('go','addDish',IC.plus2,'Add a dish','Paste a recipe or add a photo')].join('');
     const lower = [S.eid ? mi('goHome','',IC.home,'All events', isGoogle() ? 'View, manage and create events' : 'Your other events') : '',
@@ -125,17 +125,17 @@ function openModal(kind, id){
     return;
   } else if(kind === 'ovenTime'){
     const t = findTask(S.plan, id), s = prog(id);
-    inner = `<h2 id="dlg-h">${esc(t.title)}</h2>
+    inner = `${dlgHead(esc(t.title))}
       <label class="field" for="oven-time">What time did it go in?<input id="oven-time" type="time" value="${hm(s.inOvenAt || now())}"></label>
       <div class="sub">Oven at ${t.oven.temp}°F. Ready in ${rangeDur(t.oven.min, t.oven.max)}.</div>
       <div class="btns"><button class="btn heat" data-act="saveOven" data-id="${id}">Save</button><button class="btn ghost" data-act="close">Cancel</button></div>`;
   } else if(kind === 'pretend'){
     const ms = S.pretend ? now() : at(0, '15:20'), p = zoneParts(ms);
     const val = `${ymdStr([p.y, p.mo, p.d])}T${hm(ms)}`;
-    inner = `<h2 id="dlg-h">Pretend it's…</h2>
+    inner = `${dlgHead('Pretend it\'s…')}
       <label class="field" for="pretend-time">Date and time<input id="pretend-time" type="datetime-local" value="${val}" min="${pretendRange()[0]}" max="${pretendRange()[1]}"></label>
       <div class="sub">The clock keeps running from there. Only this device sees it.</div>
-      <div class="btns"><button class="btn primary" data-act="savePretend">Use this time</button>${S.pretend?'<button class="btn" data-act="realtime">Back to real time</button>':''}<button class="btn ghost" data-act="close">Cancel</button></div>`;
+      <div class="btns"><button class="btn primary" data-act="savePretend">Use this time</button>${S.pretend ? '<button class="btn" data-act="realtime">Back to real time</button>' : '<button class="btn ghost" data-act="close">Cancel</button>'}</div>`;
   } else if(kind === 'ask'){ inner = askModalHtml(id);
   } else if(kind === 'askPerson'){ inner = askPersonModalHtml(id);
   } else if(kind === 'newJob'){ inner = newJobModalHtml(id);
@@ -144,28 +144,28 @@ function openModal(kind, id){
   } else if(kind === 'deleteEvent'){ const ev = eventById(id); inner = confirmModalHtml(`Delete ${(ev && ev.name) || 'this event'}?`, 'This deletes the plan, the recipes, everyone\'s progress and names, and the invite link, for everyone. It can\'t be undone.', 'deleteEvent', 'Delete event', id);
   } else if(kind === 'leaveEvent'){ inner = confirmModalHtml(`Leave ${(S.event && S.event.name) || 'this event'}?`, 'Your name comes off the plan. Steps you finished stay finished. To come back, you\'ll need the invite link again.', 'leaveEvent', 'Leave event');
   } else if(kind === 'chatNew'){
-    inner = `<h2 id="dlg-h">Start a new chat?</h2><p style="margin:0">This clears the conversation. Your plan stays as it is${S.draft && S.draft.kind === 'chat' && dirty() ? ', and changes you haven\'t applied are dropped' : ''}.</p>
+    inner = `${dlgHead('Start a new chat?')}<p style="margin:0">This clears the conversation. Your plan stays as it is${S.draft && S.draft.kind === 'chat' && dirty() ? ', and changes you haven\'t applied are dropped' : ''}.</p>
       <div class="btns"><button class="btn primary" data-act="doChatNew">Start new chat</button><button class="btn ghost" data-act="close">Keep this one</button></div>`;
   } else if(kind === 'reset'){
-    inner = `<h2 id="dlg-h">Clear all progress?</h2><p style="margin:0">This unchecks every step, clears oven times and releases every helper job, for everyone. Your recipes and schedule stay.</p>
+    inner = `${dlgHead('Clear all progress?')}<p style="margin:0">This unchecks every step, clears oven times and releases every helper job, for everyone. Your recipes and schedule stay.</p>
       <div class="btns"><button class="btn primary" data-act="doReset">Clear everything</button><button class="btn ghost" data-act="close">Keep it</button></div>`;
   } else if(kind === 'removeRecipe'){
     const r = S.plan.recipes[id] || (S.draft && S.draft.plan.recipes[id]);
-    inner = `<h2 id="dlg-h">Remove ${esc(r ? r.name : 'this recipe')}?</h2><p style="margin:0">Its ingredients, method and every plan step for it are removed for everyone.</p>
+    inner = `${dlgHead(`Remove ${esc(r ? r.name : 'this recipe')}?`)}<p style="margin:0">Its ingredients, method and every plan step for it are removed for everyone.</p>
       <div class="btns"><button class="btn primary" data-act="removeRecipe" data-id="${id}">Remove recipe</button><button class="btn ghost" data-act="close">Keep it</button></div>`;
   } else if(kind === 'leave'){
-    inner = `<h2 id="dlg-h">Discard your changes?</h2><p style="margin:0">You have edits you haven't saved.</p>
-      <div class="btns"><button class="btn primary" data-act="saveAndGo" data-v="${id}">Save and continue</button><button class="btn" data-act="discardAndGo" data-v="${id}">Discard</button><button class="btn ghost" data-act="close">Keep editing</button></div>`;
+    inner = `${dlgHead('Discard your changes?')}<p style="margin:0">You have edits you haven't saved.</p>
+      <div class="btns"><button class="btn primary" data-act="saveAndGo" data-v="${id}">Save and continue</button><button class="btn" data-act="discardAndGo" data-v="${id}">Discard</button></div>`;
   } else if(kind === 'editTime'){
     const t = findTask(S.draft.plan, id);
-    inner = `<h2 id="dlg-h">${esc(t.title)}</h2>
+    inner = `${dlgHead(esc(t.title))}
       <div class="fgrid"><label class="field">Day${daySelect('id="et-day"', t.day, S.draft ? S.draft.plan : S.plan)}</label>
       <label class="field">Start time<input id="et-time" type="time" value="${esc(t.t)}"></label>
       ${t.oven ? '' : `<label class="field">Minutes<input id="et-dur" type="number" min="0" max="600" value="${t.dur||0}"></label>`}</div>
       <div class="btns"><button class="btn primary" data-act="applyTime" data-id="${id}">Apply</button><button class="btn ghost" data-act="close">Cancel</button></div>`;
   }
   m.innerHTML = `<div class="scrim" data-act="scrim"><div class="dialog${kind==='menu'?' sheet':''}" role="dialog" aria-modal="true" aria-labelledby="dlg-h" data-kind="${kind}">${inner}</div></div>`;
-  const f = m.querySelector('[data-autofocus]') || m.querySelector('input,select,.menu-item,button'); if(f) f.focus();
+  dlgFocus(m);
 }
 function closeModal(){ document.getElementById('modal').innerHTML = ''; S.modalTask = null; }
 function taskModalHtml(id){

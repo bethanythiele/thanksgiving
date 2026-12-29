@@ -105,12 +105,18 @@ const startsNow = ms => ms <= now() + 2*60000;
 // Sort by the time each row shows; at the same time, the nearer deadline first
 const byListTime = plan => (a,b) => listTime(plan,a) - listTime(plan,b) || (a.who==='h' ? dueOf(plan,a) : sched(plan,a,true)) - (b.who==='h' ? dueOf(plan,b) : sched(plan,b,true));
 /* Where a step sits in every list, and the time it shows: start time for cook steps; for open helper jobs, their
-   suggested start; for helper jobs that are claimed or done, their deadline */
+   suggested start. Claiming a job only says who's doing it, so it keeps the start it had when it was claimed
+   (startAt, kept between when it can start and its deadline). Done ones, and ones claimed before startAt was kept,
+   sit at their deadline. */
 function listTime(plan, t){
   if(t.who !== 'h') return sched(plan, t, true);
-  const q = !isDone(t) && !prog(t.id).assignee ? helperQueue(plan)[t.id] : null;
+  const s = prog(t.id);
+  if(!isDone(t) && s.assignee) return s.startAt ? Math.min(Math.max(s.startAt, fromOf(plan, t)), dueOf(plan, t) - 1) : dueOf(plan, t) - 1;
+  const q = !isDone(t) ? helperQueue(plan)[t.id] : null;
   return q ? q.start : dueOf(plan, t) - 1;
 }
+// What to keep on a job when someone takes it: where it sits now
+const claimFields = (plan, id) => { const t = findTask(plan, id); return {assignee: S.key, claimedAt: Date.now(), offer: null, startAt: t ? listTime(plan, t) : null}; };
 function displayTime(plan, t){ return listTime(plan, t); }
 function dueLabel(plan, t){ const d = dueOf(plan, t); return 'by ' + (dayOf(d) !== dayNum(t.day) ? fmtDT(d) : fmtTime(d)); }
 const isDone = t => !!prog(t.id).done;

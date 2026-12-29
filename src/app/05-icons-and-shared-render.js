@@ -103,7 +103,7 @@ function detail(t, head){
 /* Time shown on a helper job: open ones lead with when to start; claimed or done ones show their deadline */
 function helperTime(plan, t, viewDay){
   const due = dueOf(plan, t), dueTxt = (viewDay && dayOf(due) === viewDay) || dayOf(due) === dayOf(now()) ? fmtTime(due) : fmtDT(due);
-  const q = !isDone(t) && !prog(t.id).assignee ? helperQueue(plan)[t.id] : null;
+  const s = prog(t.id), q = isDone(t) ? null : !s.assignee ? helperQueue(plan)[t.id] : s.startAt ? {start: listTime(plan, t)} : null;
   if(!q) return `<span class="time">${esc('by ' + dueTxt)}</span>`;
   const st = startsNow(q.start) ? 'Start now' : 'Start ' + (dayOf(q.start) === dayOf(now()) || dayOf(q.start) === viewDay ? fmtTime(q.start) : fmtDT(q.start));
   return `<span class="time${startsNow(q.start) ? ' go' : ''}">${esc(st)}</span><span class="sub">due ${esc(dueTxt)}</span>`;
@@ -203,7 +203,9 @@ function navModel(){
   const role = effRole(); if(role !== 'host' && role !== 'owner') return null;
   const items = role === 'host' ? [['dashboard','Dashboard',IC.home],['recipes','Recipes',IC.book],['helpers','Helpers',IC.people],['chat','Assistant',IC.chat]]
                      : [['mine','My tasks',IC.home],['recipes','Recipes',IC.book],['help','Help out',IC.people]];
-  const cur = items.some(([k]) => k === S.view) ? S.view : (['editRecipe','recipesAdmin','recipe','addDish'].includes(S.view) ? 'recipes' : role === 'host' && S.view === 'kitchen' ? 'recipes' : role === 'host' && ['dinner','schedule'].includes(S.view) ? 'dashboard' : null);
+  // a tab lights up on its own pages and the pages inside it (a dish, its editor, adding one); pages from the menu
+  // like Schedule, Dinner time and Kitchen setup aren't inside any tab, so none is lit
+  const cur = items.some(([k]) => k === S.view) ? S.view : (['editRecipe','recipesAdmin','recipe','addDish','importDish','aiReview'].includes(S.view) ? 'recipes' : null);
   return {items, cur};
 }
 const navBtns = m => m.items.map(([k,l,i]) => `<button data-act="go" data-v="${k}" ${m.cur===k?'aria-current="page"':''}>${i}<span>${l}</span></button>`).join('');
