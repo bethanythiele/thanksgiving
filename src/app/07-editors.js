@@ -36,8 +36,7 @@ function saveBar(){
   else if(mode === 'review'){ label = 'Accept this dish into the plan?'; btns = `<button class="btn ghost" data-act="declineSub">Decline</button><button class="btn primary" data-act="saveDraft">Accept</button>`; }
   else if(d.kind === 'kitchen' && d.matching){ label = 'Finding the steps that use your new equipment…'; btns = `<button class="btn" data-act="stopMatch">Stop</button>`; }
   else if(d.kind === 'kitchen' && !S.noAI && equipToMatch(d).length){ label = d.matchErr || 'Find the recipe steps that use your new equipment?'; btns = `<button class="btn ghost" data-act="discard">Discard</button><button class="btn" data-act="saveDraft">Save as is</button><button class="btn primary" data-act="matchEquip">Match with the Assistant</button>`; }
-  else if(recipeChanged(d) && !S.noAI){ label = 'You changed the recipe. Update the plan steps to match?'; btns = `<button class="btn ghost" data-act="discard">Discard</button><button class="btn" data-act="saveDraft">Save as is</button><button class="btn primary" data-act="aiUpdate">Update steps with the Assistant</button>`; }
-  else { if(!dt) label = 'No unsaved changes'; btns = `<button class="btn ghost" data-act="discard" ${dt?'':'disabled'}>Discard</button><button class="btn primary" data-act="saveDraft" ${dt?'':'disabled'}>Save changes</button>`; }
+  else { if(!dt) label = 'No unsaved changes'; else if(saveNeedsReview()) label = 'You changed the recipe. When you save, you\'ll check the step updates first.'; btns = `<button class="btn ghost" data-act="discard" ${dt?'':'disabled'}>Discard</button><button class="btn primary" data-act="saveDraft" ${dt?'':'disabled'}>Save changes</button>`; }
   return `<div class="savebar" role="region" aria-label="Save changes"><div class="savebar-in"><span>${d && d.matching ? '<span class="spinner" aria-hidden="true"></span> ' : ''}${esc(label)}</span><div class="btns">${btns}</div></div></div>`;
 }
 function editorPage(title, sub, body){

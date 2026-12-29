@@ -1097,3 +1097,8 @@ h2 .opt{font-size:var(--fs-caption);font-weight:500;color:var(--muted);margin-le
 .inv-sec h3{margin:0;font-size:var(--fs-body);font-weight:600}
 .drawer-panel:focus{outline:none}
 .inv-sec .formerr:empty{display:none}
+/* On a phone, the review's Save bar stacks: the main action on top, the other choice under it */
+@media (max-width:719px){
+  .rv-bar .btns{flex-direction:column-reverse;align-items:stretch;width:100%;margin-left:0}
+  .rv-bar .btn{white-space:normal}
+}

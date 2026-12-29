@@ -117,8 +117,10 @@ document.addEventListener('click', e => {
     case 'editTime': openModal('editTime', id); break;
     case 'applyTime': { const t = findTask(S.draft.plan, id); t.day = dayNum(document.getElementById('et-day').value); const tv = document.getElementById('et-time').value; if(tv) t.t = tv; const du = document.getElementById('et-dur'); if(du) t.dur = Math.max(0, Number(du.value)||0); closeModal(); if(t.day !== S.schedDay) toast(`Moved to ${DAY_NAME[t.day]}.`); render(); break; }
     case 'discard': if(S.draft){ if(S.draft.mode === 'new'){ S.draft = null; go(isHost() ? 'recipes' : homeView(), true); toast('Dish not added.'); break; } S.draft.plan = clone(S.draft.base); if(S.draft.kind==='dinner') S.draft.shift = true; render(); toast('Changes discarded.'); } break;
-    case 'saveDraft': { if(!S.draft) break; const nv = commitDraft(); if(nv){ S.view = nv; window.scrollTo(0,0); } render(); break; }
-    case 'saveAndGo': if(S.draft && S.draft.kind === 'chat') chatSettle('applied'); if(S.draft && (dirty() || S.draft.mode === 'new')) commitDraft(); S.draft = null; afterLeave(v); break;
+    case 'saveDraft': { if(!S.draft) break; if(saveNeedsReview()){ aiPropose('update', {save: true}); break; } const nv = commitDraft(); if(nv){ S.view = nv; window.scrollTo(0,0); } render(); break; }
+    case 'saveAndGo': if(S.draft && S.draft.ai && S.draft.ai.save && !S.draft.ai.busy){ closeModal(); S.draft.ai.after = v; saveReviewed(false); break; }
+      if(saveNeedsReview()){ closeModal(); aiPropose('update', {save: true, after: v}); break; }
+      if(S.draft && S.draft.kind === 'chat') chatSettle('applied'); if(S.draft && (dirty() || S.draft.mode === 'new')) commitDraft(); S.draft = null; afterLeave(v); break;
     case 'declineSub': if(S.draft && S.draft.subId){ removeSub(S.draft.subId); S.draft = null; toast('Declined. It won\'t be added.'); go('recipes', true); } break;
     case 'reviewSub': openReview(id); break;
     case 'addMode': if(S.add){ const ta = document.getElementById('add-text'); if(ta) S.add.text = ta.value; const ic = document.getElementById('import-code'); if(ic) S.add.code = ic.value; const u = document.getElementById('add-url'); if(u) S.add.url = u.value; S.add.mode = v; S.add.error = ''; if(v === 'library') S.lib = null; render(); } break;
@@ -128,9 +130,10 @@ document.addEventListener('click', e => {
     case 'useAuto': S.add = null; render(); break;
     case 'regenSteps': aiPropose('update'); break;
     case 'aiUpdate': aiPropose('update'); break;
-    case 'aiRetry': aiPropose(S.draft && S.draft.ai ? S.draft.ai.kind : 'update'); break;
+    case 'aiRetry': { const a = S.draft && S.draft.ai; aiPropose(a ? a.kind : 'update', a ? {save: a.save, after: a.after} : {}); break; }
+    case 'aiKeep': saveReviewed(true); break;
     case 'aiApprove': aiApprove(); break;
-    case 'aiBack': if(S.draft){ if(S.draft.ai && S.draft.ai.busy && S.draft.ai.ctl) S.draft.ai.ctl.abort(); S.draft.ai = null; } S.view = 'editRecipe'; render(); window.scrollTo(0,0); break;
+    case 'aiBack': if(S.draft){ const a = S.draft.ai; if(a && a.save) S.draft.plan = a.pre; S.draft.ai = null; if(a && a.busy && a.ctl) a.ctl.abort(); } S.view = 'editRecipe'; render(); window.scrollTo(0,0); break;
     case 'aiDiscard': if(S.draft && S.draft.ai){ if(S.draft.ai.busy && S.draft.ai.ctl) S.draft.ai.ctl.abort(); S.draft.plan = S.draft.ai.pre; S.draft.ai = null; } S.view = 'editRecipe'; toast('The Assistant\'s changes are undone. Your own edits are still here.'); render(); window.scrollTo(0,0); break;
     case 'reviewSend': reviewSend(); break;
     case 'reviewExample': reviewSend(v); break;

@@ -115,6 +115,58 @@ class HostFlows(AppTest):
         app.page.click('.subtab[data-v=general]')
         self.assertEqual(app.js("document.querySelector('.rhead h1').textContent"), 'Kitchen jobs')
 
+    def test_one_save_button_brings_in_the_assistant_only_for_ingredient_or_method_edits(self):
+        app = self.open(HOST, WEB)
+        # the Assistant, standing in: it makes the potatoes take 35 minutes
+        app.run("""sampleFn = {json: async () => { window.__asked = (window.__asked || 0) + 1; return {summary: 'More potatoes, so they cook longer.', changes: [{op: 'update', id: 't-potatoes', why: 'More potatoes', set: {dur: 35}}]}; }};""")
+        bar = lambda: app.js("[...document.querySelectorAll('.savebar .btn')].map(b => b.textContent.trim())")
+        dur = lambda: app.js("findTask(S.plan, 't-potatoes').dur")
+        saved_dur = dur()
+        # a new name doesn't need new steps: plain save, no Assistant
+        app.run("openRecipeEditor('mash');")
+        app.page.fill('[data-b="r.name"]', 'Buttermilk mash')
+        self.assertEqual(bar(), ['Discard', 'Save changes'])
+        app.page.click('.savebar [data-act=saveDraft]')
+        app.page.wait_for_timeout(150)
+        self.assertEqual([app.js("S.view"), app.js("window.__asked || 0"), app.js("S.plan.recipes.mash.name")], ['editRecipe', 0, 'Buttermilk mash'])
+        # an ingredient edit: still just two buttons, and Save opens the Assistant's review
+        app.page.fill('[data-b="ing.0.items"]', '7 lb russet potatoes')
+        self.assertEqual(bar(), ['Discard', 'Save changes'])
+        self.assertIn("you'll check the step updates first", app.js("document.querySelector('.savebar').innerText"))
+        app.page.click('.savebar [data-act=saveDraft]')
+        app.page.wait_for_function("S.view === 'aiReview' && S.draft.ai && !S.draft.ai.busy")
+        self.assertEqual(bar(), ['Keep my steps as they are', 'Approve and save'])
+        self.assertIn('1 step change from the Assistant', app.js("document.querySelector('.savebar').innerText"))
+        self.assertEqual(dur(), saved_dur)    # nothing saved yet
+        # back to the editor: the Assistant's change is gone, the edit is still there
+        app.page.click('[data-act=aiBack]')
+        self.assertEqual([app.js("S.view"), app.js("findTask(S.draft.plan, 't-potatoes').dur"), app.js("S.draft.plan.recipes.mash.ingredients[0].items[0]")], ['editRecipe', saved_dur, '7 lb russet potatoes'])
+        # keep my steps: the recipe saves, the steps don't change
+        app.page.click('.savebar [data-act=saveDraft]')
+        app.page.wait_for_function("S.view === 'aiReview' && S.draft.ai && !S.draft.ai.busy")
+        app.page.click('[data-act=aiKeep]')
+        app.page.wait_for_timeout(150)
+        self.assertEqual([app.js("S.view"), dur(), app.js("S.plan.recipes.mash.ingredients[0].items[0]")], ['editRecipe', saved_dur, '7 lb russet potatoes'])
+        self.assertIn('steps stay as they were', app.js("document.getElementById('toast').textContent"))
+        # approve: both save
+        app.page.fill('[data-b="ing.0.items"]', '8 lb russet potatoes')
+        app.page.click('.savebar [data-act=saveDraft]')
+        app.page.wait_for_function("S.view === 'aiReview' && S.draft.ai && !S.draft.ai.busy")
+        app.page.click('[data-act=aiApprove]')
+        app.page.wait_for_timeout(150)
+        self.assertEqual([app.js("S.view"), dur(), app.js("S.plan.recipes.mash.ingredients[0].items[0]")], ['editRecipe', 35, '8 lb russet potatoes'])
+        self.assertEqual(next(t for t in app.stored('plan/current')['plan']['tasks'] if t['id'] == 't-potatoes')['dur'], 35)
+        # leaving with an ingredient edit: Save and continue goes through the same review, then on
+        app.page.fill('[data-b="ing.0.items"]', '9 lb russet potatoes')
+        app.run("go('dashboard');")
+        app.page.click('.dialog [data-act=saveAndGo]')
+        app.page.wait_for_function("S.view === 'aiReview' && S.draft.ai && !S.draft.ai.busy")
+        self.assertEqual(bar(), ['Save'])    # the steps already match: nothing to keep or approve
+        self.assertIn('No step changes needed', app.js("document.querySelector('.savebar').innerText"))
+        app.page.click('[data-act=aiApprove]')
+        app.page.wait_for_timeout(150)
+        self.assertEqual([app.js("S.view"), app.js("S.plan.recipes.mash.ingredients[0].items[0]")], ['dashboard', '9 lb russet potatoes'])
+
     def test_editing_a_step_and_saving_updates_the_shared_plan(self):
         app = self.open(HOST, WEB)
         app.run("openRecipeEditor('mash'); S.openTask = 't-potatoes'; render();")

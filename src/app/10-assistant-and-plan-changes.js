@@ -293,6 +293,27 @@ function recipeText(r){
   if(!r) return '(this dish is new)';
   return `${r.name}\nQUICK FACTS: ${(r.meta||[]).join('; ') || '-'}\nNOTES: ${(r.notes||[]).join('; ') || '-'}\nINGREDIENTS\n${(r.ingredients||[]).map(g => g.g + ':\n' + g.items.map(i => '- ' + i).join('\n')).join('\n')}\nMETHOD\n${(r.steps||[]).map((st,i) => `${i+1}. ${st.h}: ${st.x}`).join('\n')}`;
 }
+/* One Save button: when the ingredients or method changed, Save first has the Assistant update this dish's plan
+   steps to match, and opens its review: approve to save everything, or keep your steps as they are. A new name,
+   notes or quick facts don't need new steps. */
+function recipeTextChanged(d){
+  if(!d || d.kind !== 'recipe' || d.recipeId === 'general' || (d.mode || 'edit') !== 'edit') return false;
+  const a = d.plan.recipes[d.recipeId], b = d.base.recipes[d.recipeId];
+  return !!a && !!b && JSON.stringify([a.ingredients || [], a.steps || []]) !== JSON.stringify([b.ingredients || [], b.steps || []]);
+}
+const saveNeedsReview = () => !S.noAI && recipeTextChanged(S.draft);
+// Finish a Save that went through the review: with the Assistant's step changes, or with the steps as you left them
+function saveReviewed(keep){
+  const d = S.draft, A = d && d.ai; if(!A) return;
+  const after = A.after;
+  if(keep) d.plan = A.pre;
+  d.ai = null;
+  if(A.busy && A.ctl) A.ctl.abort();
+  commitDraft();
+  toast(keep ? 'Saved. The steps stay as they were.' : 'Saved. The steps now match the recipe.');
+  if(after){ S.draft = null; afterLeave(after); return; }
+  S.view = 'editRecipe'; render(); window.scrollTo(0,0);
+}
 function recipeChanged(d){ if(!d || d.kind !== 'recipe' || d.recipeId === 'general') return false; return JSON.stringify(d.plan.recipes[d.recipeId]) !== JSON.stringify(d.base.recipes[d.recipeId]); }
 function proposePrompt(d, kind){
   const plan = d.plan, k = d.recipeId, r = plan.recipes[k], before = recipeText(d.base.recipes[k]), now = recipeText(r), same = before === now;
@@ -354,13 +375,16 @@ function aiErrText(e){
   if(c === 'daily_limit') return dailyLimitText();
   return (c === 'appcheck' ? 'Firebase App Check rejected the Assistant\'s request.' : c === 'ai_off' ? 'The Assistant isn\'t switched on in Firebase yet. Try again in a few minutes.' : c === 'paused' ? 'The Assistant is paused because its budget is used up. Everything else works as usual, and you can still make changes by hand.' : c === 'rate_limited' ? 'The Assistant is busy right now. Try again in a minute.' : c === 'invalid_json' ? 'The answer came back garbled. Try again.' : 'Something went wrong. Try again.') + (c && c !== 'paused' && S.aiErr ? ' Details: ' + S.aiErr : '');
 }
-async function aiPropose(kind){
+async function aiPropose(kind, o = {}){
   const d = S.draft; if(!d || d.kind !== 'recipe') return;
   syncInputs();
   const sample = await getSample();
-  if(!sample){ toast('The Assistant isn\'t available right now. You can still edit the steps by hand.'); return; }
+  if(!sample){
+    if(o.save){ d.ai = {pre: clone(d.plan), after: o.after}; saveReviewed(true); toast('Saved. The Assistant isn\'t available right now, so the steps weren\'t updated.'); return; }
+    toast('The Assistant isn\'t available right now. You can still edit the steps by hand.'); return;
+  }
   const pre = d.ai ? d.ai.pre : clone(d.plan);
-  d.ai = {kind, pre, why:{}, msgs:[], busy:true, error:'', input:'', ctl:new AbortController()};
+  d.ai = {kind, pre, why:{}, msgs:[], busy:true, error:'', input:'', ctl:new AbortController(), save: !!o.save, after: o.after || null};
   S.view = 'aiReview'; S.openTask = null; render(); window.scrollTo(0,0);
   const A = d.ai;
   try{
@@ -462,22 +486,26 @@ function dishCompare(base, plan, k){
 }
 function renderAIReview(){
   const d = S.draft, A = d.ai, plan = d.plan, base = d.base, k = d.recipeId, r = plan.recipes[k];
-  const editMode = (d.mode || 'edit') === 'edit';
-  const head = `${backRow('aiBack', 'Back to editor')}<section class="card"><div class="card-h pg-h"><h1 class="ed-h">Review the changes</h1></div>
-    <p class="sub" style="margin:0">${A.kind === 'fix' ? 'The Assistant rescheduled ' : 'The Assistant updated the plan for '}<b>${esc(r.name)}</b>. Nothing is saved until you approve it. Not quite right? Tell the Assistant below, or go back to the editor and change steps yourself.</p></section>`;
-  if(A.busy && !A.msgs.length) return `<div class="wrap review">${head}<section class="card"><div class="thinking-row"><span class="spinner" aria-hidden="true"></span><div><b>${A.kind === 'fix' ? 'Working out new times…' : 'Reading your changes and updating the steps…'}</b><p class="sub" style="margin:0">This usually takes 10 to 30 seconds.</p></div></div><div class="btns"><button class="btn" data-act="reviewStop">Stop</button></div></section></div>`;
-  if(A.error && !A.msgs.length) return `<div class="wrap review">${head}<section class="card"><div class="alert crit"><p>${esc(A.error)}</p></div><div class="btns"><button class="btn primary" data-act="aiRetry">Try again</button><button class="btn ghost" data-act="aiDiscard">Back to editor</button></div></section></div>`;
-  const df = stepDiff(base, plan, k), n = df.mine.length + df.other.length;
-  const iss = planIssues(plan), baseKeys = new Set(planIssues(base).map(i => i.text)), fresh = iss.filter(i => !baseKeys.has(i.text));
-  const pf = plannedFinish(plan), goal = dinnerAt(plan), pf0 = plannedFinish(base);
+  const editMode = (d.mode || 'edit') === 'edit', save = !!A.save;
+  // the review is about what the Assistant changed: compared with the plan as it was just before it ran
+  const ref = A.pre || base;
+  const keepBtn = '<button class="btn ghost" data-act="aiKeep">Keep my steps as they are</button>';
+  const head = `${backRow('aiBack', 'Back to editor')}<section class="card"><div class="card-h pg-h"><h1 class="ed-h">${save ? 'Check the step updates' : 'Review the changes'}</h1></div>
+    <p class="sub" style="margin:0">${save ? `You changed the recipe for <b>${esc(r.name)}</b>, so the Assistant updated its steps to match. Nothing is saved yet: approve to save it all, or keep your steps as they are and save the rest.${A.msgs.length ? ' Not quite right? Tell the Assistant below.' : ''}`
+      : `${A.kind === 'fix' ? 'The Assistant rescheduled ' : 'The Assistant updated the plan for '}<b>${esc(r.name)}</b>. Nothing is saved until you approve it. Not quite right? Tell the Assistant below, or go back to the editor and change steps yourself.`}</p></section>`;
+  if(A.busy && !A.msgs.length) return `<div class="wrap review">${head}<section class="card"><div class="thinking-row"><span class="spinner" aria-hidden="true"></span><div><b>${A.kind === 'fix' ? 'Working out new times…' : 'Reading your changes and updating the steps…'}</b><p class="sub" style="margin:0">This usually takes 10 to 30 seconds.</p></div></div><div class="btns">${save ? keepBtn : '<button class="btn" data-act="reviewStop">Stop</button>'}</div></section></div>`;
+  if(A.error && !A.msgs.length) return `<div class="wrap review">${head}<section class="card"><div class="alert crit"><p>${esc(A.error)}</p></div><div class="btns"><button class="btn primary" data-act="aiRetry">Try again</button>${save ? keepBtn : '<button class="btn ghost" data-act="aiDiscard">Back to editor</button>'}</div></section></div>`;
+  const df = stepDiff(ref, plan, k), n = df.mine.length + df.other.length;
+  const iss = planIssues(plan), baseKeys = new Set(planIssues(ref).map(i => i.text)), fresh = iss.filter(i => !baseKeys.has(i.text));
+  const pf = plannedFinish(plan), goal = dinnerAt(plan), pf0 = plannedFinish(ref);
   const fit = `<div class="fitrow">${pf > goal ? `<span class="pill crit">Food ready ${esc(fmtTime(pf))}, ${dur(mins(pf-goal))} after your ${esc(fmtTime(goal))} goal</span>` : `<span class="pill good">Everything ready by ${esc(fmtTime(goal))}</span>`}${pf !== pf0 ? ` <span class="sub">(was ${esc(fmtTime(pf0))})</span>` : ''}
     ${fresh.length ? `<span class="pill crit">${fresh.length} new conflict${fresh.length>1?'s':''}</span>` : iss.length ? `<span class="pill neutral">No new conflicts</span>` : `<span class="pill good">No conflicts</span>`}</div>
     ${fresh.length ? `<div class="alerts">${fresh.map(i => `<div class="alert ${i.lv}"><p>${esc(i.text)}</p></div>`).join('')}</div>` : ''}`;
-  const timing = `<section class="card"><div class="card-h"><h2>Timing, before and after</h2></div>${fit}${dishCompare(base, plan, k)}
+  const timing = `<section class="card"><div class="card-h"><h2>Timing, before and after</h2></div>${fit}${dishCompare(ref, plan, k)}
     <div class="legend t2-legend">${Object.values(KINDS).map(x => `<span class="lg"><i style="background:${x.color}"></i>${x.label}</span>`).join('')}</div></section>`;
   const list = `<section class="card"><div class="card-h"><h2>Step changes</h2><span class="sub">${n || 'None'}</span></div>
     ${df.mine.length ? `<ul class="clist">${df.mine.map(x => changeItem(x, A.why[x.id])).join('')}</ul>` : '<p class="empty">No steps for this dish changed.</p>'}
-    ${df.other.length ? `<h3 class="cother">Other dishes moved to make room <span class="sub">${df.other.length}</span></h3><ul class="clist">${df.other.map(x => { const rr = recipeOf(plan, (findTask(plan,x.id) || findTask(base,x.id) || {}).r); return changeItem(Object.assign({}, x, {title: rr.short + ': ' + x.title}), A.why[x.id]); }).join('')}</ul>` : ''}
+    ${df.other.length ? `<h3 class="cother">Other dishes moved to make room <span class="sub">${df.other.length}</span></h3><ul class="clist">${df.other.map(x => { const rr = recipeOf(plan, (findTask(plan,x.id) || findTask(ref,x.id) || {}).r); return changeItem(Object.assign({}, x, {title: rr.short + ': ' + x.title}), A.why[x.id]); }).join('')}</ul>` : ''}
   </section>`;
   const first = A.msgs[0];
   const summary = first ? `<section class="card ai-sum"><div class="ai-sum-h">${IC.chat}<b>What the Assistant changed</b></div><p>${esc(first.text)}</p></section>` : '';
@@ -493,11 +521,14 @@ function renderAIReview(){
       <textarea id="rv-input" rows="2" placeholder="e.g. Start the potatoes at 3:30 instead">${esc(A.input||'')}</textarea>
       ${A.busy ? '<button class="btn" data-act="reviewStop">Stop</button>' : '<button class="btn primary" data-act="reviewSend">Send</button>'}</div>
   </section>`;
-  const bar = `<div class="savebar rv-bar" role="region" aria-label="Approve changes"><div class="savebar-in"><span>${n ? `${n} change${n>1?'s':''} to review` : 'Nothing changed'}</span><div class="btns"><button class="btn ghost" data-act="aiDiscard" aria-label="Undo the Assistant\'s changes">Undo changes</button><button class="btn primary" data-act="aiApprove" ${A.busy?'disabled':''}>${editMode ? 'Approve and save' : 'Keep these changes'}</button></div></div></div>`;
+  const bar = save
+    ? `<div class="savebar rv-bar" role="region" aria-label="Save"><div class="savebar-in"><span>${n ? `${n} step change${n>1?'s':''} from the Assistant` : 'No step changes needed'}</span><div class="btns">${n ? keepBtn : ''}<button class="btn primary" data-act="aiApprove" ${A.busy?'disabled':''}>${n ? 'Approve and save' : 'Save'}</button></div></div></div>`
+    : `<div class="savebar rv-bar" role="region" aria-label="Approve changes"><div class="savebar-in"><span>${n ? `${n} change${n>1?'s':''} to review` : 'Nothing changed'}</span><div class="btns"><button class="btn ghost" data-act="aiDiscard" aria-label="Undo the Assistant\'s changes">Undo changes</button><button class="btn primary" data-act="aiApprove" ${A.busy?'disabled':''}>${editMode ? 'Approve and save' : 'Keep these changes'}</button></div></div></div>`;
   return `<div class="wrap review">${head}${summary}${timing}${list}${chat}</div>${bar}`;
 }
 function aiApprove(){
   const d = S.draft; if(!d || !d.ai) return;
+  if(d.ai.save) return saveReviewed(false);
   const k = d.recipeId;
   d.ai = null;
   if((d.mode || 'edit') !== 'edit'){ S.view = 'editRecipe'; toast(d.mode === 'review' ? 'Changes kept. Accept the dish when you\'re ready.' : 'Changes kept. Add the dish when you\'re ready.'); render(); window.scrollTo(0,0); return; }
