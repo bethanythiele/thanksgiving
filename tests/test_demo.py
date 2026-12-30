@@ -74,9 +74,14 @@ class Demo(unittest.TestCase):
         root = pathlib.Path(__file__).resolve().parent.parent
         for page, up in (('index.html', ''), ('demo/index.html', '../')):
             head = (root / page).read_text().split('</head>')[0]
-            self.assertIn(f'<link rel="icon" href="{up}favicon.svg" type="image/svg+xml">', head, page)
+            self.assertIn(f'<link rel="icon" href="{up}favicon.svg" type="image/svg+xml" sizes="any">', head, page)
+            self.assertIn(f'<link rel="icon" href="{up}favicon-32.png" type="image/png" sizes="32x32">', head, page)
             self.assertIn(f'<link rel="apple-touch-icon" href="{up}apple-touch-icon.png">', head, page)
-        self.assertTrue((root / 'favicon.svg').read_text().startswith('<svg'))
+        # the SVG has a size of its own: without one, Chrome drew it at about 10 of the tab's 16 points
+        self.assertTrue((root / 'favicon.svg').read_text().startswith('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"'))
+        png = (root / 'favicon-32.png').read_bytes()
+        self.assertEqual(png[:8], b'\x89PNG\r\n\x1a\n')
+        self.assertEqual(int.from_bytes(png[16:20], 'big'), 32)
         self.assertEqual((root / 'apple-touch-icon.png').read_bytes()[:8], b'\x89PNG\r\n\x1a\n')
 
     def test_it_opens_on_the_welcome_page_two_days_before_dinner(self):

@@ -40,7 +40,7 @@ def build(demo=False):
         data += read(SRC / 'demo' / 'prelude.js')
         app = ''.join(read(p) for p in app_files[:-1]) + read(SRC / 'demo' / 'ui.js') + read(app_files[-1])
         # the demo lives one folder down: its icons are the app's, up a level
-        shell = shell.replace('href="favicon.svg"', 'href="../favicon.svg"').replace('href="apple-touch-icon.png"', 'href="../apple-touch-icon.png"')
+        shell = shell.replace('href="favicon.svg"', 'href="../favicon.svg"').replace('href="favicon-32.png"', 'href="../favicon-32.png"').replace('href="apple-touch-icon.png"', 'href="../apple-touch-icon.png"')
         shell = shell.replace('<title>Sous Crew</title>', '<title>Sous Crew demo</title>\n<meta name="robots" content="noindex, nofollow">\n'
                               '<meta name="description" content="A demo of Sous Crew, a shared cooking planner. Changes stay in your browser.">')
     return shell.replace('/*CSS*/', css).replace('/*DATA*/', data).replace('/*APP*/', app)
