@@ -302,7 +302,8 @@ function recipeTextChanged(d){
   return !!a && !!b && JSON.stringify([a.ingredients || [], a.steps || []]) !== JSON.stringify([b.ingredients || [], b.steps || []]);
 }
 const saveNeedsReview = () => !S.noAI && recipeTextChanged(S.draft);
-// Finish a Save that went through the review: with the Assistant's step changes, or with the steps as you left them
+// Finish a Save that went through the review: with the Assistant's step updates, or without them (everything you
+// edited yourself still saves, your own step edits included)
 function saveReviewed(keep){
   const d = S.draft, A = d && d.ai; if(!A) return;
   const after = A.after;
@@ -310,7 +311,7 @@ function saveReviewed(keep){
   d.ai = null;
   if(A.busy && A.ctl) A.ctl.abort();
   commitDraft();
-  toast(keep ? 'Saved. The steps stay as they were.' : 'Saved. The steps now match the recipe.');
+  toast(keep ? 'Saved without the step updates.' : 'Saved. The steps now match the recipe.');
   if(after){ S.draft = null; afterLeave(after); return; }
   S.view = 'editRecipe'; render(); window.scrollTo(0,0);
 }
@@ -489,9 +490,9 @@ function renderAIReview(){
   const editMode = (d.mode || 'edit') === 'edit', save = !!A.save;
   // the review is about what the Assistant changed: compared with the plan as it was just before it ran
   const ref = A.pre || base;
-  const keepBtn = '<button class="btn ghost" data-act="aiKeep">Keep my steps as they are</button>';
+  const keepBtn = tipBtn('aiKeep', 'Save without the step updates', SKIP_TIP, 'tip-keep');
   const head = `${backRow('aiBack', 'Back to editor')}<section class="card"><div class="card-h pg-h"><h1 class="ed-h">${save ? 'Check the step updates' : 'Review the changes'}</h1></div>
-    <p class="sub" style="margin:0">${save ? `You changed the recipe for <b>${esc(r.name)}</b>, so the Assistant updated its steps to match. Nothing is saved yet: approve to save it all, or keep your steps as they are and save the rest.${A.msgs.length ? ' Not quite right? Tell the Assistant below.' : ''}`
+    <p class="sub" style="margin:0">${save ? `You changed the recipe for <b>${esc(r.name)}</b>, so the Assistant updated its steps to match. Nothing is saved yet: approve to save it all, or save your edits without these step updates.${A.msgs.length ? ' Not quite right? Tell the Assistant below.' : ''}`
       : `${A.kind === 'fix' ? 'The Assistant rescheduled ' : 'The Assistant updated the plan for '}<b>${esc(r.name)}</b>. Nothing is saved until you approve it. Not quite right? Tell the Assistant below, or go back to the editor and change steps yourself.`}</p></section>`;
   if(A.busy && !A.msgs.length) return `<div class="wrap review">${head}<section class="card"><div class="thinking-row"><span class="spinner" aria-hidden="true"></span><div><b>${A.kind === 'fix' ? 'Working out new times…' : 'Reading your changes and updating the steps…'}</b><p class="sub" style="margin:0">This usually takes 10 to 30 seconds.</p></div></div><div class="btns">${save ? keepBtn : '<button class="btn" data-act="reviewStop">Stop</button>'}</div></section></div>`;
   if(A.error && !A.msgs.length) return `<div class="wrap review">${head}<section class="card"><div class="alert crit"><p>${esc(A.error)}</p></div><div class="btns"><button class="btn primary" data-act="aiRetry">Try again</button>${save ? keepBtn : '<button class="btn ghost" data-act="aiDiscard">Back to editor</button>'}</div></section></div>`;

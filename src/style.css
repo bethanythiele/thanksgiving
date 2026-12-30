@@ -1106,3 +1106,11 @@ h2 .opt{font-size:var(--fs-caption);font-weight:500;color:var(--muted);margin-le
 .ch-step{display:grid;gap:8px}
 .ch-n{font-weight:600}
 .ch-step .formerr:empty{display:none}
+/* "Save without the step updates" explains itself, like the Key step pill: above the button, on hover or keyboard focus */
+.tipbtn{position:relative}
+@media (hover:hover) and (pointer:fine){
+  .tipbtn::after,.tipbtn::before{position:absolute;left:50%;transform:translateX(-50%);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .12s ease .15s,visibility 0s linear .27s;z-index:40}
+  .tipbtn::after{content:attr(data-tip);bottom:calc(100% + 20px);width:max-content;max-width:280px;white-space:normal;background:var(--ink);color:var(--white);font-size:var(--fs-caption);font-weight:500;line-height:1.35;text-align:left;padding:8px 12px;border-radius:10px;box-shadow:0 8px 20px rgba(57,23,19,.25)}
+  .tipbtn::before{content:"";bottom:calc(100% + 14px);border:6px solid transparent;border-top-color:var(--ink);border-bottom:0}
+  .tipbtn:hover::after,.tipbtn:hover::before,.tipbtn:focus-visible::after,.tipbtn:focus-visible::before{opacity:1;visibility:visible;transition-delay:.15s,0s}
+}

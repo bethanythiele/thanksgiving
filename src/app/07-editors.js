@@ -34,10 +34,16 @@ function saveBar(){
   let label = 'You have unsaved changes', btns;
   if(mode === 'new'){ label = isHost() ? 'Ready to add it?' : 'The host reviews new dishes before they join the plan.'; btns = `<button class="btn ghost" data-act="discard">Cancel</button><button class="btn primary" data-act="saveDraft">${isHost() ? 'Add to plan' : 'Send to host'}</button>`; }
   else if(mode === 'review'){ label = 'Accept this dish into the plan?'; btns = `<button class="btn ghost" data-act="declineSub">Decline</button><button class="btn primary" data-act="saveDraft">Accept</button>`; }
-  else if(d.kind === 'kitchen' && d.matching){ label = 'Finding the steps that use your new equipment…'; btns = `<button class="btn" data-act="stopMatch">Stop</button>`; }
-  else if(d.kind === 'kitchen' && !S.noAI && equipToMatch(d).length){ label = d.matchErr || 'Find the recipe steps that use your new equipment?'; btns = `<button class="btn ghost" data-act="discard">Discard</button><button class="btn" data-act="saveDraft">Save as is</button><button class="btn primary" data-act="matchEquip">Match with the Assistant</button>`; }
-  else { if(!dt) label = 'No unsaved changes'; else if(saveNeedsReview()) label = 'You changed the recipe. When you save, you\'ll check the step updates first.'; btns = `<button class="btn ghost" data-act="discard" ${dt?'':'disabled'}>Discard</button><button class="btn primary" data-act="saveDraft" ${dt?'':'disabled'}>Save changes</button>`; }
-  return `<div class="savebar" role="region" aria-label="Save changes"><div class="savebar-in"><span>${d && d.matching ? '<span class="spinner" aria-hidden="true"></span> ' : ''}${esc(label)}</span><div class="btns">${btns}</div></div></div>`;
+  // Kitchen setup, same one Save: with new pots, pans or tools, Save first has the Assistant find the steps that use
+  // them, shows them on the page, then approve and save, or save without those step updates
+  else if(d.kind === 'kitchen' && d.matching){ label = 'Finding the steps that use your new equipment…'; btns = `<button class="btn ghost" data-act="stopMatch">Stop</button>${tipBtn('kitSkip', 'Save without the step updates', KIT_SKIP_TIP, 'tip-kskip')}`; }
+  else if(d.kind === 'kitchen' && d.matchReview){ const n = d.matchReview.n; label = n ? `The Assistant matched your new equipment to ${n} step${n === 1 ? '' : 's'}. Check the list, then save.` : 'No steps need your new equipment, so it won\'t limit the plan.';
+    btns = n ? `${tipBtn('kitSkip', 'Save without the step updates', KIT_SKIP_TIP, 'tip-kskip')}<button class="btn primary" data-act="kitApprove">Approve and save</button>` : `<button class="btn primary" data-act="kitApprove">Save</button>`; }
+  else if(d.kind === 'kitchen' && d.matchErr && kitNeedsMatch()){ label = d.matchErr; btns = `${tipBtn('kitSkip', 'Save without the step updates', KIT_SKIP_TIP, 'tip-kskip')}<button class="btn primary" data-act="saveDraft">Try again</button>`; }
+  else { if(!dt) label = 'No unsaved changes'; else if(saveNeedsReview()) label = 'You changed the recipe. When you save, you\'ll check the step updates first.'; else if(kitNeedsMatch()) label = 'You added equipment. When you save, you\'ll check which steps use it first.'; btns = `<button class="btn ghost" data-act="discard" ${dt?'':'disabled'}>Discard</button><button class="btn primary" data-act="saveDraft" ${dt?'':'disabled'}>Save changes</button>`; }
+  // while Kitchen setup checks its new equipment, the bar lays out like the recipe review's (stacked on phones)
+  const rv = d && d.kind === 'kitchen' && (d.matching || d.matchReview || (d.matchErr && kitNeedsMatch()));
+  return `<div class="savebar${rv ? ' rv-bar' : ''}" role="region" aria-label="Save changes"><div class="savebar-in"><span>${d && d.matching ? '<span class="spinner" aria-hidden="true"></span> ' : ''}${esc(label)}</span><div class="btns">${btns}</div></div></div>`;
 }
 function editorPage(title, sub, body){
   return `<div class="wrap split editor">${backLink(S.view)}
@@ -199,20 +205,35 @@ function applyEquipMatches(plan, items, j){
   }
   return hit.size;
 }
-async function matchEquip(){
+const kitNeedsMatch = () => { const d = S.draft; return !!d && d.kind === 'kitchen' && !S.noAI && equipToMatch(d).length > 0; };
+async function matchEquip(after){
   const d = S.draft; if(!d || d.kind !== 'kitchen' || d.matching) return;
   syncInputs();
   const items = equipToMatch(d).map(x => ({id:x.id, name:str(x.name), count:x.count})); if(!items.length) return;
+  d.matchAfter = after || null;
   const sample = await getSample();
-  if(!sample || !sample.json){ d.matchErr = 'The Assistant isn\'t available right now. You can set this in each recipe\'s step editor.'; render(); return; }
-  d.matching = {ctl: new AbortController()}; d.matchErr = ''; render();
+  if(!sample || !sample.json){ kitFinish(false); toast('Saved. The Assistant isn\'t available right now, so no steps were matched.'); return; }
+  const run = d.matching = {ctl: new AbortController()}; d.matchErr = ''; render();
   try{
-    const j = await sample.json(equipPrompt(d.plan, items), {signal: d.matching.ctl.signal});
+    const j = await sample.json(equipPrompt(d.plan, items), {signal: run.ctl.signal});
+    if(d.matching !== run) return;
     const n = applyEquipMatches(d.plan, items, j);
     d.matched = d.matched || {}; for(const x of items) d.matched[x.id] = x.name;
-    toast(n ? `Matched to ${n} step${n === 1 ? '' : 's'}. Check the list, then save.` : 'No steps need it, so it won\'t limit the plan.');
-  }catch(e){ if(!(e && e.code === 'cancelled')) d.matchErr = aiErrText(e); }
-  finally{ d.matching = null; if(S.draft === d) render(); }
+    d.matchReview = {ids: items.map(x => x.id), n};
+  }catch(e){ if(d.matching === run && !(e && e.code === 'cancelled')) d.matchErr = aiErrText(e); }
+  finally{ if(d.matching === run){ d.matching = null; if(S.draft === d) render(); } }
+}
+// Save Kitchen setup after the match: with the steps the Assistant found (approve), or without them
+function kitFinish(approve){
+  const d = S.draft; if(!d || d.kind !== 'kitchen') return;
+  const r = d.matchReview, after = d.matchAfter;
+  if(d.matching){ const run = d.matching; d.matching = null; run.ctl.abort(); }
+  if(!approve && r) for(const t of d.plan.tasks) if(t.uses) for(const id of r.ids) delete t.uses[id];
+  d.matchReview = null; d.matchErr = ''; d.matchAfter = null;
+  commitDraft();
+  if(r) toast(approve ? (r.n ? 'Saved. Those steps now use your new equipment.' : 'Saved.') : 'Saved without the step updates.');
+  if(after){ S.draft = null; afterLeave(after); return; }
+  render();
 }
 /* Pots, pans and tools added in this draft that the Assistant hasn't matched to steps yet */
 function equipToMatch(d){

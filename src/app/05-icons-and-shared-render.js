@@ -127,6 +127,10 @@ function actionSet(list, id){
 function moreMenu(items, id){
   return `<div class="more"><button class="kebab" data-act="more" aria-haspopup="menu" aria-expanded="false" aria-label="More actions" title="More actions">${I_KEBAB}</button><div class="menu-pop" role="menu" hidden>${items.map(([k, act, label, ic]) => `<button role="menuitem" data-act="${act}" data-id="${id}"><span class="mi" aria-hidden="true">${ic || ''}</span>${esc(label)}</button>`).join('')}</div></div>`;
 }
+/* A button that explains itself on hover or keyboard focus (mouse and keyboard; screen readers get the same words) */
+const tipBtn = (act, label, tip, id) => `<button class="btn ghost tipbtn" data-act="${act}" data-tip="${esc(tip)}" aria-describedby="${id}">${label}</button><span class="sr" id="${id}">${esc(tip)}</span>`;
+const SKIP_TIP = 'Saves everything you edited, including any steps you changed yourself. Only the Assistant\'s step updates are left out.';
+const KIT_SKIP_TIP = 'Saves your kitchen setup, but doesn\'t link the new equipment to any steps, so the plan won\'t count it. You can link it later in a recipe\'s step editor.';
 function taskRow(t, opts={}){
   const plan = S.plan, s = prog(t.id), done = !!s.done, io = inOven(t), stt = started(t);
   const open = opts.forceOpen ? true : opts.open ? !S.collapsed.has(t.id) : S.expanded.has(t.id);

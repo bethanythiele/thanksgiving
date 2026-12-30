@@ -135,7 +135,11 @@ class HostFlows(AppTest):
         self.assertIn("you'll check the step updates first", app.js("document.querySelector('.savebar').innerText"))
         app.page.click('.savebar [data-act=saveDraft]')
         app.page.wait_for_function("S.view === 'aiReview' && S.draft.ai && !S.draft.ai.busy")
-        self.assertEqual(bar(), ['Keep my steps as they are', 'Approve and save'])
+        self.assertEqual(bar(), ['Save without the step updates', 'Approve and save'])
+        # what that means, on hover and for screen readers
+        tip = app.js("document.querySelector('[data-act=aiKeep]').dataset.tip")
+        self.assertIn('including any steps you changed yourself', tip)
+        self.assertEqual(app.js("document.getElementById(document.querySelector('[data-act=aiKeep]').getAttribute('aria-describedby')).textContent"), tip)
         self.assertIn('1 step change from the Assistant', app.js("document.querySelector('.savebar').innerText"))
         self.assertEqual(dur(), saved_dur)    # nothing saved yet
         # back to the editor: the Assistant's change is gone, the edit is still there
@@ -147,7 +151,7 @@ class HostFlows(AppTest):
         app.page.click('[data-act=aiKeep]')
         app.page.wait_for_timeout(150)
         self.assertEqual([app.js("S.view"), dur(), app.js("S.plan.recipes.mash.ingredients[0].items[0]")], ['editRecipe', saved_dur, '7 lb russet potatoes'])
-        self.assertIn('steps stay as they were', app.js("document.getElementById('toast').textContent"))
+        self.assertIn('Saved without the step updates', app.js("document.getElementById('toast').textContent"))
         # approve: both save
         app.page.fill('[data-b="ing.0.items"]', '8 lb russet potatoes')
         app.page.click('.savebar [data-act=saveDraft]')
@@ -214,26 +218,52 @@ class HostFlows(AppTest):
 
 
 class KitchenFlows(AppTest):
-    def test_add_a_pot_match_it_with_the_assistant_and_save(self):
+    def test_add_a_pot_and_save_checks_which_steps_use_it_first(self):
         app = self.open(HOST, WEB)
         app.run("go('kitchen')")
         app.page.click('[data-act=addEquip][data-v=pot]')
         self.assertEqual(app.js('document.activeElement.dataset.b'), 'pot.4.name')
         app.page.keyboard.type('Roasting pan')
         app.page.keyboard.press('Tab')
-        self.assertIn('Match with the Assistant', app.js("document.querySelector('.savebar').innerText"))
+        bar = lambda: app.js("[...document.querySelectorAll('.savebar .btn')].map(b => b.textContent.trim())")
+        # one Save, like the recipe editor, and the bar says what Save will do
+        self.assertEqual(bar(), ['Discard', 'Save changes'])
+        self.assertIn("you'll check which steps use it first", app.js("document.querySelector('.savebar').innerText"))
         pot = app.js('S.draft.plan.kitchen.pots.slice(-1)[0].id')
         app.stub_ai({'matches': [{'item': pot, 'steps': [{'id': 'w-braise', 'n': 1}, {'id': 't-reheat', 'n': 1}]}]})
-        app.page.click('[data-act=matchEquip]')
-        app.page.wait_for_function('!S.draft.matching')
+        app.page.click('.savebar [data-act=saveDraft]')
+        app.page.wait_for_function('!S.draft.matching && S.draft.matchReview')
         self.assertIn('Roasting pan', app.js('window.__lastPrompt'))
+        # the steps it found show on the page; nothing is saved yet
         pills = app.js("[...document.querySelectorAll('.toolrow')].find(r => r.querySelector('input').value === 'Roasting pan').querySelector('.tr-steps').innerText")
         self.assertIn('Braise the brisket', pills)
-        app.page.click('.savebar [data-act=saveDraft]')
+        self.assertNotIn('Roasting pan', [p['name'] for p in app.stored('plan/current')['plan']['kitchen']['pots']])
+        self.assertEqual(bar(), ['Save without the step updates', 'Approve and save'])
+        self.assertIn('matched your new equipment to 2 steps', app.js("document.querySelector('.savebar').innerText"))
+        self.assertIn("doesn't link the new equipment to any steps", app.js("document.querySelector('[data-act=kitSkip]').dataset.tip"))
+        app.page.click('.savebar [data-act=kitApprove]')
         app.page.wait_for_timeout(200)
         saved = app.stored('plan/current')['plan']
         self.assertIn('Roasting pan', [p['name'] for p in saved['kitchen']['pots']])
         self.assertEqual(sorted(t['id'] for t in saved['tasks'] if (t.get('uses') or {}).get(pot)), ['t-reheat', 'w-braise'])
+        self.assertEqual(bar(), ['Discard', 'Save changes'])    # saved, nothing left to save
+
+    def test_kitchen_save_without_the_step_updates_keeps_the_pot_but_links_no_steps(self):
+        app = self.open(HOST, WEB)
+        app.run("go('kitchen')")
+        app.page.click('[data-act=addEquip][data-v=tool]')
+        app.page.keyboard.type('Air fryer')
+        app.page.keyboard.press('Tab')
+        tool = app.js('S.draft.plan.kitchen.tools.slice(-1)[0].id')
+        app.stub_ai({'matches': [{'item': tool, 'steps': [{'id': 'w-braise', 'n': 1}]}]})
+        app.page.click('.savebar [data-act=saveDraft]')
+        app.page.wait_for_function('!S.draft.matching && S.draft.matchReview')
+        app.page.click('.savebar [data-act=kitSkip]')
+        app.page.wait_for_timeout(200)
+        saved = app.stored('plan/current')['plan']
+        self.assertIn('Air fryer', [p['name'] for p in saved['kitchen']['tools']])
+        self.assertEqual([t['id'] for t in saved['tasks'] if (t.get('uses') or {}).get(tool)], [])
+        self.assertIn('Saved without the step updates', app.js("document.getElementById('toast').textContent"))
 
     def test_removing_a_pot_removes_it_from_every_step(self):
         app = self.open(HOST, WEB)

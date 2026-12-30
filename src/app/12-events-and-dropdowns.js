@@ -111,15 +111,18 @@ document.addEventListener('click', e => {
     case 'delMethod': S.draft.plan.recipes[S.draft.recipeId].steps.splice(Number(el.dataset.i),1); render(); break;
     case 'addEquip': { syncInputs(); const k = S.draft.plan.kitchen, pot = v === 'pot', list = pot ? (k.pots = k.pots || []) : (k.tools = k.tools || []); list.push({id: rid(pot ? 'pot-' : 'tool-'), name:'', count:1}); render(); const f = document.querySelector(`[data-b="${v}.${list.length - 1}.name"]`); if(f) f.focus(); break; }
     case 'delEquip': { syncInputs(); const k = S.draft.plan.kitchen, list = v === 'pot' ? k.pots : k.tools, x = list && list.splice(Number(el.dataset.i), 1)[0]; if(x) for(const t of S.draft.plan.tasks) if(t.uses) delete t.uses[x.id]; render(); break; }
-    case 'matchEquip': matchEquip(); break;
-    case 'stopMatch': if(S.draft && S.draft.matching) S.draft.matching.ctl.abort(); break;
+    case 'kitApprove': kitFinish(true); break;
+    case 'kitSkip': kitFinish(false); break;
+    case 'stopMatch': if(S.draft && S.draft.matching){ const run = S.draft.matching; S.draft.matching = null; S.draft.matchAfter = null; run.ctl.abort(); render(); } break;
     case 'schedDay': S.schedDay = v; render(); break;
     case 'editTime': openModal('editTime', id); break;
     case 'applyTime': { const t = findTask(S.draft.plan, id); t.day = dayNum(document.getElementById('et-day').value); const tv = document.getElementById('et-time').value; if(tv) t.t = tv; const du = document.getElementById('et-dur'); if(du) t.dur = Math.max(0, Number(du.value)||0); closeModal(); if(t.day !== S.schedDay) toast(`Moved to ${DAY_NAME[t.day]}.`); render(); break; }
-    case 'discard': if(S.draft){ if(S.draft.mode === 'new'){ S.draft = null; go(isHost() ? 'recipes' : homeView(), true); toast('Dish not added.'); break; } S.draft.plan = clone(S.draft.base); if(S.draft.kind==='dinner') S.draft.shift = true; render(); toast('Changes discarded.'); } break;
-    case 'saveDraft': { if(!S.draft) break; if(saveNeedsReview()){ aiPropose('update', {save: true}); break; } const nv = commitDraft(); if(nv){ S.view = nv; window.scrollTo(0,0); } render(); break; }
+    case 'discard': if(S.draft){ if(S.draft.mode === 'new'){ S.draft = null; go(isHost() ? 'recipes' : homeView(), true); toast('Dish not added.'); break; } S.draft.plan = clone(S.draft.base); if(S.draft.kind==='dinner') S.draft.shift = true; if(S.draft.kind === 'kitchen'){ S.draft.matchReview = null; S.draft.matchErr = ''; S.draft.matched = {}; } render(); toast('Changes discarded.'); } break;
+    case 'saveDraft': { if(!S.draft) break; if(saveNeedsReview()){ aiPropose('update', {save: true}); break; } if(kitNeedsMatch()){ matchEquip(); break; } const nv = commitDraft(); if(nv){ S.view = nv; window.scrollTo(0,0); } render(); break; }
     case 'saveAndGo': if(S.draft && S.draft.ai && S.draft.ai.save && !S.draft.ai.busy){ closeModal(); S.draft.ai.after = v; saveReviewed(false); break; }
       if(saveNeedsReview()){ closeModal(); aiPropose('update', {save: true, after: v}); break; }
+      if(S.draft && S.draft.kind === 'kitchen' && S.draft.matchReview){ closeModal(); S.draft.matchAfter = v; kitFinish(true); break; }
+      if(kitNeedsMatch()){ closeModal(); matchEquip(v); break; }
       if(S.draft && S.draft.kind === 'chat') chatSettle('applied'); if(S.draft && (dirty() || S.draft.mode === 'new')) commitDraft(); S.draft = null; afterLeave(v); break;
     case 'declineSub': if(S.draft && S.draft.subId){ removeSub(S.draft.subId); S.draft = null; toast('Declined. It won\'t be added.'); go('recipes', true); } break;
     case 'reviewSub': openReview(id); break;
