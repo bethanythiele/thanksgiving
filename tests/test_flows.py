@@ -84,6 +84,8 @@ class HostFlows(AppTest):
         app.page.click(f'[aria-labelledby=nx-h] [data-act=claim][data-id="{job}"]')
         app.page.wait_for_timeout(150)
         self.assertEqual(app.js(f"prog('{job}').assignee"), 'local-fig-bethany')
+        # yours reads all green, with no initial
+        self.assertEqual(app.js("(() => { const b = document.querySelector('[aria-labelledby=nx-h] .claimbar.mine'); return [b.querySelectorAll('.avatar').length, getComputedStyle(b).backgroundColor, b.innerText.split('\\n')[0].trim()]; })()"), [0, 'rgb(225, 241, 230)', "You're doing this"])
         # still in Up next, in the same place, showing the same start (other open jobs can move up: one fewer is waiting)
         self.assertEqual(order().index(job), before.index(job))
         app.run(f"document.body.insertAdjacentHTML('beforeend', '<button id=rel data-act=release data-id={job}></button>');")   # Give it back

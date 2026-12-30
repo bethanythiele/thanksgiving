@@ -115,7 +115,8 @@ function claimBar(t, s, done){
   if(!a && s.offer && s.offer.to){ const to = s.offer.to; return `<div class="claimbar asked" style="--pc:${colorFor(to)}">${av(to)}<span>${to === S.key ? '<b>You\'ve</b> been asked' : 'Asked <b>' + esc(personName(to)) + '</b>'}</span><span class="cb-sep" aria-hidden="true">·</span><span class="cb-when">waiting for an answer</span></div>`; }
   if(!a){ const left = dueOf(S.plan, t) - now(), no = s.declined && s.declined.by && now() - s.declined.at < 3*3600000 ? ` · ${esc(personName(s.declined.by))} said no` : ''; return `<div class="claimbar open${left < 0 ? ' late' : ''}">${left < 0 ? I_ALERT : I_OPEN}<span>${left < 0 ? 'Nobody claimed this, and it\'s late' : 'Open · nobody has claimed it'}${no}</span></div>`; }
   const when = s.claimedAt ? `<span class="cb-sep" aria-hidden="true">·</span><span class="cb-when">since ${esc(fmtTime(s.claimedAt))}</span>` : '';
-  if(a === S.key) return `<div class="claimbar mine" style="--pc:${colorFor(a)}">${av(a)}<span><b>You're</b> doing this</span>${when}</div>`;
+  // yours: all green, no initial (it's you)
+  if(a === S.key) return `<div class="claimbar mine"><span><b>You're</b> doing this</span>${when}</div>`;
   return `<div class="claimbar taken" style="--pc:${colorFor(a)}">${av(a)}<span><b>${esc(personName(a))}</b> is doing this</span>${when}</div>`;
 }
 /* Visible actions stay as buttons; the rest go into a menu behind the ⋮ button */

@@ -663,7 +663,7 @@ ul.taken b{font-weight:600}
 .claimbar{display:flex;align-items:center;gap:8px;margin-top:6px;padding:5px 12px 5px 5px;border-radius:999px;font-size:var(--fs-body-sm);width:fit-content;max-width:100%;line-height:1.25}
 .claimbar b{font-weight:700}
 .claimbar.taken{background:color-mix(in srgb,var(--pc) 13%,white);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--pc) 50%,white);color:var(--ink)}
-.claimbar.mine{background:var(--good-soft);color:var(--good);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--good) 35%,white)}
+.claimbar.mine{background:var(--good-soft);color:var(--good);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--good) 35%,white);padding:5px 12px}
 .claimbar.open{padding:5px 12px;border:1.5px dashed var(--orange);color:var(--orange-ink);background:var(--white)}
 .claimbar.open{flex-wrap:nowrap}
 .claimbar.open svg{width:15px;height:19px;flex:0 0 auto;color:var(--orange)}
@@ -684,6 +684,8 @@ ul.taken b{font-weight:600}
   .claimbar.taken .avatar,.claimbar.mine .avatar{grid-row:1 / span 2;align-self:center}
   .claimbar .cb-when{grid-column:2;line-height:1.2}
   .claimbar .cb-sep{display:none}
+  .claimbar.mine{grid-template-columns:auto;padding:6px 14px}
+  .claimbar.mine .cb-when{grid-column:1}
 }
 /* ---- v27: Assistant conversation ---- */
 .chat-solo{max-width:760px;margin:0 auto}
